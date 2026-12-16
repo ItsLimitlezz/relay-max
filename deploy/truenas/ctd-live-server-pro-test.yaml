@@ -65,7 +65,7 @@ services:
       #   - Let's Encrypt's port 80 (HTTP_PORT is off), SRTLA (off) and Overlay's own port (overlays
       #     open through /o/ on 31443).
     environment:
-      TZ: America/Toronto # your time zone
+      TZ: Etc/UTC # your time zone
       # Server mode: CTD OBS runs headless as a child process Relay Pro supervises, beside Overlay.
       RELAY_PRO_OBS: "1"
       # LAN-only test: Relay's self-signed certificate, no Let's Encrypt, no plain-HTTP listener.
