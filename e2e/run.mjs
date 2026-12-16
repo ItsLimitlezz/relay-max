@@ -349,7 +349,19 @@ async function main() {
       const [w, h] = feed === 'landscape' ? DIMS.land : DIMS.vert;
       if (p.video?.codec !== 'h264' || p.video.width !== w || p.video.height !== h) throw new Error(`${feed} sink: ${JSON.stringify(p.video)}, expected h264 ${w}x${h}`);
       if (p.audio?.codec !== 'aac') throw new Error(`${feed} sink: audio ${JSON.stringify(p.audio)}, expected aac`);
-      if (!(p.durationSec >= HOLD_SEC * 0.6)) throw new Error(`${feed} sink: only ${p.durationSec} s recorded`);
+      // How much picture arrived per second of wall clock. The stand-in (FFmpeg) keeps real time on any
+      // runner, so there it is a pass criterion. The real CTD OBS composites two canvases in software:
+      // on a 2-core runner without a GPU it reaches a few frames a second, so in image mode the speed is
+      // MEASURED AND REPORTED, not required. Whether it holds 30 fps is the dev machine's benchmark, not this test.
+      p.speed = Math.round(((p.durationSec ?? 0) / HOLD_SEC) * 100) / 100;
+      if (MODE === 'image') {
+        if (!(p.durationSec > 0.5)) throw new Error(`${feed} sink: only ${p.durationSec} s recorded`);
+      } else if (!(p.durationSec >= HOLD_SEC * 0.6)) throw new Error(`${feed} sink: only ${p.durationSec} s recorded`);
+    }
+    if (MODE === 'image') {
+      const slowest = Math.min(out.landscape.speed, out.vertical.speed);
+      report.obs.restreamSpeed = { landscape: out.landscape.speed, vertical: out.vertical.speed, cpus: os.cpus().length };
+      if (slowest < 0.9) report.obs.tooSlowHere = `The real CTD OBS delivered ${slowest}x real time on this ${os.cpus().length}-CPU runner without a GPU: the chain works, the speed does not. Not judged here.`;
     }
     report.sinks.firstPass = out;
     fs.writeFileSync(path.join(ARTIFACTS, 'ffprobe-sinks.json'), JSON.stringify(out, null, 2));
@@ -506,7 +518,8 @@ function writeReport(error) {
     '',
     `**Timings:** ${Object.entries(report.timings).map(([k, v]) => `${k} ${(v / 1000).toFixed(1)} s`).join(' · ')}`,
     '',
-    `**CTD OBS (${report.obs.entry ?? '?'}; ${report.obs.supervisedByRelay ? 'Relay-supervised' : 'harness-supervised'}):** avg ${report.obsPerf.avgFps ?? '–'} fps (min ${report.obsPerf.minFps ?? '–'}), compositor CPU ${report.obsPerf.avgCpuPctOneCore ?? '–'}% of one core, ${report.obsPerf.samples} samples, ${os.cpus().length} CPUs on this runner. Stub numbers (FFmpeg), not CTD OBS: L4 owns the benchmark.`,
+    `**CTD OBS (${MODE === 'image' ? 'the real CTD OBS in the image' : (report.obs.entry ?? '?')}; ${report.obs.supervisedByRelay ? 'Relay-supervised' : 'harness-supervised'}):** avg ${report.obsPerf.avgFps ?? '–'} fps (min ${report.obsPerf.minFps ?? '–'}), ${MODE === 'image' ? 'CTD OBS' : 'compositor'} CPU ${report.obsPerf.avgCpuPctOneCore ?? '–'}% of one core, ${report.obsPerf.samples} samples, ${os.cpus().length} CPUs on this runner. ${MODE === 'image' ? 'The real CTD OBS on a CI runner without a GPU: a number to read, not the benchmark.' : 'Stub numbers (FFmpeg), not CTD OBS: L4 owns the benchmark.'}`,
+    ...(report.obs.tooSlowHere ? ['', `**⚠ Speed:** ${report.obs.tooSlowHere} Restream speed: landscape ${report.obs.restreamSpeed.landscape}x, vertical ${report.obs.restreamSpeed.vertical}x.`] : []),
     ...(error ? ['', `**Error:** ${report.error}`] : []),
   ];
   fs.writeFileSync(path.join(ARTIFACTS, 'summary.md'), `${redact(lines.join('\n'), secrets)}\n`);
