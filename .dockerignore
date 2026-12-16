@@ -1,10 +1,9 @@
-# Relay Pro Max's image (the root Dockerfile) builds from this repository with both submodules checked out
-# (git submodule update --init --recursive). It needs:
+# Relay Pro Max's image (the root Dockerfile) builds from this repository with relay-pro checked out. It needs:
 #   relay-pro/relay/{package*.json, tsconfig.json, vite.config.ts, shared, server, web, scripts, LICENSE}
 #   relay-pro/overlay/{package.json, src, templates, scripts, docs/standard/schemas}
-#   ctd-obs/{CMakeLists.txt, CMakePresets.json, CTD-VERSION, AUTHORS, COPYING, cmake, deps, libobs, libobs-opengl,
-#            shared, test, plugins (with their submodules), frontend}
-#   image/ (the CTD OBS launcher and the smoke test), LICENSES/ and docs/LICENSES.md (the image's licence notices)
+#   image/entrypoint.sh, LICENSES/ and docs/LICENSES.md (the image's licence notices)
+# CTD OBS comes in as the named context "ctd-obs" (docker-bake.hcl), built from the ctd-obs submodule as its own
+# context.
 # Keep the rest out: small, cache-friendly, and free of local state and secrets. The relay-pro/ rules mirror
 # relay-pro/.dockerignore.
 
@@ -33,7 +32,6 @@ relay-pro/data*
 relay-pro/relay/data*
 relay-pro/overlay/data*
 relay-pro/relay/tools
-!relay-pro/relay/tools/ctd-obs-stub
 relay-pro/**/.env
 relay-pro/**/.env.*
 relay-pro/**/*.log
@@ -52,13 +50,5 @@ relay-pro/overlay/docs
 relay-pro/overlay/docs/standard/*
 !relay-pro/overlay/docs/standard/schemas
 
-# --- ctd-obs/: local builds and what the Linux build doesn't read --------------------------------------------------------
-ctd-obs/.deps
-ctd-obs/build
-ctd-obs/build_*
-ctd-obs/**/build_*
-ctd-obs/libobs-d3d11
-ctd-obs/libobs-metal
-ctd-obs/libobs-winrt
-ctd-obs/server/web/node_modules
-ctd-obs/server/web/test-results
+# ctd-obs/ is its own build context (docker-bake.hcl, target ctd-obs); none of it is read from here
+ctd-obs

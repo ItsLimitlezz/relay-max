@@ -1,17 +1,19 @@
-# Relay Pro Max's image: the root Dockerfile (relay-pro/ + ctd-obs/ submodules) -> ghcr.io/itslimitlezz/relay-pro.
-#   pull request    -> build amd64 (not pushed) + smoke test (image/test/smoke.sh)
-#   push to main    -> build amd64 + smoke test, then publish :max-sha-<short commit>
-#   run by hand     -> the same as a push to main, for the chosen branch
-# amd64 only for now (arm64 later: the Dockerfile already takes TARGETARCH for Relay's tools and CEF).
-# Never :latest: Relay Pro's own releases (relay-pro, tag v*) own :latest and :X.Y.Z; the Max line is :max-*.
+# Relay Pro Max's image: the root Dockerfile + ctd-obs's own CTD OBS stage (docker-bake.hcl) -> ghcr.io/itslimitlezz/relay-pro.
+#   pull request    -> checks; build amd64 (not pushed); no-AVX2 check; smoke test
+#   push to main    -> the same, then the publish job pushes :max-sha-<short commit>
+#   run by hand     -> the same; it publishes only when run on main
+# amd64 only for now (arm64 later). Never :latest: Relay Pro's own releases (relay-pro, tag v*) own :latest and :X.Y.Z;
+# this repository owns the :max-sha-* line (Relay-Pro's stand-in test builds are :max-stub-sha-*).
 #
-# Build time: CTD OBS is a big build. Three caches keep it short: BuildKit's layer cache (type=gha, scope
-# relay-pro-max; the CTD OBS stage only reads ctd-obs/, so a Relay change never rebuilds it), and ccache, whose
-# BuildKit cache mount (id=ctd-obs-ccache) is carried between runs with actions/cache + buildkit-cache-dance, so a
-# CTD OBS bump recompiles only what changed.
+# Rights: only the publish job can write packages, only on main, only after the checks and the tested build pass. The
+# jobs that run the pull request's own Dockerfile and scripts have read access only. Every action is pinned by SHA.
 #
-# Submodules: relay-pro and ctd-obs (and ctd-obs's own) are checked out with SUBMODULES_TOKEN when that secret is set
-# (a read-only token for private ItsLimitlezz repositories), else with the workflow's own token.
+# Build time: CTD OBS is a big build. BuildKit's layer cache (type=gha, one scope per bake target) keeps a CTD OBS
+# that didn't change from being rebuilt; ccache (ctd-obs's /ccache cache mount, carried between runs with actions/cache
+# + buildkit-cache-dance) keeps a CTD OBS bump to what changed.
+#
+# Submodules: checked out with SUBMODULES_TOKEN when that secret is set (a read-only token for private ItsLimitlezz
+# repositories), else with the workflow's own token.
 name: Image
 
 on:
@@ -28,6 +30,9 @@ concurrency:
   group: image-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+env:
+  IMAGE_LOCAL: relay-pro-max:ci
+
 jobs:
   checks:
     name: Launcher checks
@@ -37,24 +42,25 @@ jobs:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
       - name: shellcheck
-        run: shellcheck image/ctd-obs-server image/runtime-packages.sh image/test/smoke.sh
-      - name: /healthz stand-in unit tests
-        run: node --test image/test/*.test.mjs
+        run: shellcheck image/entrypoint.sh image/test/*.sh
+      - name: Entrypoint tests (CPU line)
+        run: sh image/test/entrypoint.test.sh
+      - name: obs-check.mjs parses
+        run: node --check image/test/obs-check.mjs
 
   image:
-    name: Build, smoke test${{ github.event_name != 'pull_request' && ', publish' || '' }} (amd64)
+    name: Build, no-AVX2 check, smoke test (amd64)
     runs-on: ubuntu-24.04
     timeout-minutes: 180
-    permissions:
-      contents: read
-      packages: write
-    env:
-      IMAGE_LOCAL: relay-pro-max:ci
-      PUBLISH: ${{ github.event_name != 'pull_request' }}
+    outputs:
+      short: ${{ steps.v.outputs.short }}
+      epoch: ${{ steps.v.outputs.epoch }}
+      date: ${{ steps.v.outputs.date }}
+      image_id: ${{ steps.size.outputs.image_id }}
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
@@ -65,14 +71,15 @@ jobs:
       - name: Versions
         id: v
         run: |
-          echo "short=$(git rev-parse --short=7 HEAD)" >> "$GITHUB_OUTPUT"
-          echo "obs=$(git -C ctd-obs rev-parse --short=7 HEAD)" >> "$GITHUB_OUTPUT"
-          echo "obs_full=$(git -C ctd-obs rev-parse HEAD)" >> "$GITHUB_OUTPUT"
-          echo "date=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
-          echo "image=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/relay-pro" >> "$GITHUB_OUTPUT"
+          {
+            echo "short=$(git rev-parse --short=7 HEAD)"
+            echo "epoch=$(git log -1 --format=%ct HEAD)"
+            echo "date=$(git log -1 --format=%cI HEAD)"
+            echo "obs=$(git -C ctd-obs rev-parse HEAD)"
+          } >> "$GITHUB_OUTPUT"
           git submodule status --recursive
 
-      # The runner has ~14 GB free; CTD OBS's build stage, CEF and the image need more.
+      # The runner has ~14 GB free; CTD OBS's build stages and the image need more.
       - name: Free disk space
         run: |
           df -h /
@@ -83,20 +90,20 @@ jobs:
 
       - uses: docker/setup-buildx-action@594f3bf4285d9ea8dc53c9a0c9c4092420091003 # v4.4.0
 
-      # ccache for the CTD OBS stage: restored by the CTD OBS commit, falling back to the newest one.
       - name: ccache (restore)
         id: ccache
-        uses: actions/cache@v4
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ccache
-          key: ctd-obs-ccache-amd64-${{ steps.v.outputs.obs_full }}
+          key: ctd-obs-ccache-amd64-${{ steps.v.outputs.obs }}
           restore-keys: ctd-obs-ccache-amd64-
 
+      # ctd-obs/server/Dockerfile's build stage mounts its ccache at /ccache (no id: the id is the target)
       - name: ccache (into BuildKit)
-        uses: reproducible-containers/buildkit-cache-dance@v3
+        uses: reproducible-containers/buildkit-cache-dance@5422eac04292c961a382e0f584ea0f03ad9da723 # v3.4.0
         with:
           cache-map: |
-            { "ccache": { "target": "/ccache", "id": "ctd-obs-ccache" } }
+            { "ccache": "/ccache" }
           skip-extraction: ${{ steps.ccache.outputs.cache-hit }}
 
       - name: Build start
@@ -104,64 +111,114 @@ jobs:
         run: echo "t=$(date +%s)" >> "$GITHUB_OUTPUT"
 
       - name: Build (amd64)
-        uses: docker/build-push-action@53b7df96c91f9c12dcc8a07bcb9ccacbed38856a # v7.3.0
+        uses: docker/bake-action@59cb1203cd42bcefd40a1b6d73b589e48c86040e # v7.5.0
+        env:
+          TAG: ${{ env.IMAGE_LOCAL }}
+          CTD_BUILD_COMMIT: ${{ github.sha }}
+          CTD_BUILD_DATE: ${{ steps.v.outputs.date }}
+          SOURCE_DATE_EPOCH: ${{ steps.v.outputs.epoch }}
         with:
-          context: .
-          platforms: linux/amd64
-          build-args: |
-            CTD_OBS_COMMIT=${{ steps.v.outputs.obs }}
-            CTD_BUILD_COMMIT=${{ github.sha }}
-            CTD_BUILD_DATE=${{ steps.v.outputs.date }}
-          labels: |
-            org.opencontainers.image.title=Relay Pro Max
-            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
-            org.opencontainers.image.revision=${{ github.sha }}
-            org.opencontainers.image.licenses=AGPL-3.0-only AND GPL-2.0-or-later
-          tags: ${{ env.IMAGE_LOCAL }}
+          source: .
+          files: docker-bake.hcl
+          targets: image
           load: true
-          push: false
-          cache-from: type=gha,scope=relay-pro-max
-          cache-to: type=gha,mode=max,scope=relay-pro-max
+          set: |
+            ctd-obs.cache-from=type=gha,scope=max-ctd-obs
+            ctd-obs.cache-to=type=gha,mode=max,scope=max-ctd-obs
+            image.cache-from=type=gha,scope=max-image
+            image.cache-to=type=gha,mode=max,scope=max-image
 
       - name: Build time and image size
         id: size
         run: |
           secs=$(( $(date +%s) - ${{ steps.t0.outputs.t }} ))
           bytes=$(docker image inspect -f '{{.Size}}' "$IMAGE_LOCAL")
-          mb=$(( bytes / 1024 / 1024 ))
-          echo "build=${secs}" >> "$GITHUB_OUTPUT"
-          echo "mb=${mb}" >> "$GITHUB_OUTPUT"
+          id=$(docker image inspect -f '{{.Id}}' "$IMAGE_LOCAL")
+          echo "image_id=${id}" >> "$GITHUB_OUTPUT"
           {
             echo "### Relay Pro Max image (amd64)"
             echo ""
             echo "| | |"
             echo "| --- | --- |"
             echo "| Build time | $(( secs / 60 ))m $(( secs % 60 ))s (ccache restored: ${{ steps.ccache.outputs.cache-matched-key != '' && 'yes' || 'no' }}) |"
-            echo "| Image size (uncompressed) | ${mb} MB |"
-            echo "| CTD OBS commit | \`${{ steps.v.outputs.obs }}\` |"
-            echo "| Launcher mode | \`$(docker run --rm --entrypoint /opt/ctd-obs/bin/ctd-obs-server "$IMAGE_LOCAL" mode)\` |"
+            echo "| Image size (uncompressed) | $(( bytes / 1024 / 1024 )) MB |"
             echo "| CTD OBS | $(docker run --rm --entrypoint /opt/ctd-obs/bin/obs "$IMAGE_LOCAL" --version) |"
+            echo "| Relay Pro | $(git -C relay-pro rev-parse --short=7 HEAD) |"
+            echo "| Image id | \`${id}\` |"
           } >> "$GITHUB_STEP_SUMMARY"
-          echo "build ${secs}s, image ${mb} MB"
+          echo "build ${secs}s, image $(( bytes / 1024 / 1024 )) MB"
+
+      - name: No-AVX2 check (image/test/no-avx2.sh)
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq qemu-user-static >/dev/null
+          image/test/no-avx2.sh "$IMAGE_LOCAL" /usr/bin/qemu-x86_64-static
 
       - name: Smoke test (image/test/smoke.sh)
         run: image/test/smoke.sh "$IMAGE_LOCAL"
 
-      - name: Log in to GHCR
-        if: env.PUBLISH == 'true'
-        uses: docker/login-action@v4
+  publish:
+    name: Publish :max-sha-${{ needs.image.outputs.short }}
+    needs: [checks, image]
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          submodules: recursive
+          token: ${{ secrets.SUBMODULES_TOKEN || github.token }}
+          persist-credentials: false
+
+      - name: Image name
+        id: name
+        run: echo "tag=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/relay-pro:max-sha-${{ needs.image.outputs.short }}" >> "$GITHUB_OUTPUT"
+
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL \
+            /usr/local/share/boost /usr/share/swift
+          sudo docker image prune --all --force >/dev/null
+
+      - uses: docker/setup-buildx-action@594f3bf4285d9ea8dc53c9a0c9c4092420091003 # v4.4.0
+
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      # Publishes exactly the image the smoke test ran.
-      - name: Publish :max-sha-${{ steps.v.outputs.short }}
-        if: env.PUBLISH == 'true'
+      # The tested build, again from its layer cache (same commit, same build date and SOURCE_DATE_EPOCH), pushed.
+      - name: Build from the tested cache and push
+        uses: docker/bake-action@59cb1203cd42bcefd40a1b6d73b589e48c86040e # v7.5.0
         env:
-          TAG: ${{ steps.v.outputs.image }}:max-sha-${{ steps.v.outputs.short }}
-        run: |
-          docker tag "$IMAGE_LOCAL" "$TAG"
-          docker push "$TAG"
-          echo "| Published | \`$TAG\` |" >> "$GITHUB_STEP_SUMMARY"
+          TAG: ${{ steps.name.outputs.tag }}
+          CTD_BUILD_COMMIT: ${{ github.sha }}
+          CTD_BUILD_DATE: ${{ needs.image.outputs.date }}
+          SOURCE_DATE_EPOCH: ${{ needs.image.outputs.epoch }}
+        with:
+          source: .
+          files: docker-bake.hcl
+          targets: image
+          push: true
+          set: |
+            ctd-obs.cache-from=type=gha,scope=max-ctd-obs
+            image.cache-from=type=gha,scope=max-image
 
+      - name: Published = tested
+        env:
+          TAG: ${{ steps.name.outputs.tag }}
+          TESTED: ${{ needs.image.outputs.image_id }}
+        run: |
+          docker pull -q "$TAG" >/dev/null
+          published=$(docker image inspect -f '{{.Id}}' "$TAG")
+          echo "tested image id:    ${TESTED}"
+          echo "published image id: ${published}"
+          if [ "$published" = "$TESTED" ]; then
+            echo "| Published | \`$TAG\` = the tested image (${published}) |" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::warning::the published image (${published}) is not byte-identical to the tested one (${TESTED})"
+            echo "| Published | \`$TAG\` (${published}; tested ${TESTED}) |" >> "$GITHUB_STEP_SUMMARY"
+          fi
