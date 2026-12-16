@@ -1,0 +1,8 @@
+[submodule "relay-pro"]
+	path = relay-pro
+	url = https://github.com/ItsLimitlezz/relay-pro
+	branch = main
+[submodule "ctd-obs"]
+	path = ctd-obs
+	url = https://github.com/ItsLimitlezz/ctd-obs
+	branch = ctd/main
