@@ -1,0 +1,108 @@
+== main: 46 passed, 0 failed, 1 skipped
+PASS  sealed              Nothing outside is reachable from the test network
+      two outside connections and one outside name lookup all failed, as they must
+PASS  health              Server answers its health check
+      version 0.2.120, studio=running, obs=running
+PASS  setup               First-run setup creates the admin with the one-time code
+      wrong code refused (403), right code made the admin, second setup refused (409)
+PASS  auth                Sign-out, sign-in and the signed-out wall
+      signed in as an admin; signed-out read 401; change without CSRF token 403
+PASS  ingest              OBS setup lists RTMP, SRT and SRTLA addresses for both feeds
+      RTMP on 1935, SRT on (port 8890), SRTLA on (port 5000)
+PASS  sink                Simulated platform starts (local MediaMTX, any publisher)
+      listening for RTMP on port 1935 inside the test network only
+PASS  destinations        Two Custom RTMP destinations point at the simulated platform
+      2 destinations, both Custom RTMP to the simulated platform
+PASS  defaults            Fresh-instance defaults; auto go-live is off before OBS starts sending
+      session offline; auto go-live default is off; test mode default is off; left untouched, because off is the required default when CTD OBS is on
+PASS  obs-state           CTD OBS runs inside the server under the supervisor
+      state running, switched on by the container setting, feeds profile "default", restarts 0; inside: obs running, 30 fps, cpu 3.2; its own two ports are closed to other machines
+PASS  obs-feeds           CTD OBS feeds both inputs by itself over the loopback
+      landscape h264 1280x720 + aac, fed by ctd-obs-server; vertical h264 720x1280 + aac, fed by ctd-obs-server
+PASS  obs-proxy           CTD OBS Web opens only through Relay and only when signed in
+      signed in: page 200, identity accepted, role admin; signed out: page redirects to sign-in, API 401; WebSocket: own page 101, no Origin 403, foreign Origin 403, signed out 401; stand-in control API HTTP 404
+PASS  obs-no-auto-live    CTD OBS sending does not go live until someone presses Go live
+      CTD OBS fed both inputs for 15 s, the session stayed offline and the simulated platform received nothing; turning auto go-live on without the confirm is refused (409)
+PASS  obs-go-live         Go live with CTD OBS as the source: both destinations reach "live"
+      live after 6.1 s; session status live
+PASS  obs-platform-gets   Simulated platform receives the CTD OBS picture and sound
+      landscape: h264 1280x720@30 + aac 48000Hz 1ch; vertical: h264 720x1280@30 + aac 48000Hz 1ch
+PASS  obs-soak            CTD OBS as the source stays live for 600 s with no reconnects
+      240 samples: lowest 30.1 fps, lowest speed 1.01x, average 2646 kbps per destination, 0 reconnects; CTD OBS reported 30 to 30 fps, cpu up to 3.2, 0 skipped frames, 0 restarts
+PASS  obs-restart         CTD OBS restarts while live: feeds return and destinations recover
+      a new CTD OBS process was feeding both inputs and both destinations were live 7 s after the restart; destinations dropped and reconnected; the platform keeps receiving
+PASS  obs-stop            Stop ends the session while CTD OBS keeps running
+      session offline; destination phases idle; simulated platform receives nothing; CTD OBS still running
+PASS  obs-auto-go-live    With the explicit confirm, auto go-live starts the session when CTD OBS sends
+      went live by itself right after the switch, because CTD OBS was already sending (4 s)
+PASS  obs-takeover        An outside OBS with the stream key on an input CTD OBS feeds
+      the outside OBS took the input after 1 s, then CTD OBS took it back and the outside OBS was disconnected at 4 s: the newest sender wins, so the two fight until the input is unlinked
+PASS  obs-unlink          Unlinking both inputs frees them for an outside OBS
+      both inputs offline and unmarked, and they stayed free; CTD OBS keeps running
+PASS  bad-key             A wrong stream key is refused
+      the sender was disconnected and no feed came online
+PASS  feeds-rtmp          Simulated OBS sends landscape and vertical over RTMP
+      landscape h264 1280x720@? + aac 3256 kbps; vertical h264 720x1280@? + aac 2807 kbps
+PASS  no-auto-live        Feeds arriving do not start the session while auto go-live is off
+      both feeds online for 15 s, the session stayed offline and the simulated platform received nothing (auto go-live off by default with CTD OBS on)
+PASS  test-mode           Test mode sends nothing to Custom RTMP destinations
+      start answered HTTP 200; destination phases disabled/disabled; simulated platform received nothing
+PASS  go-live             Session goes live and both destinations reach "live"
+      live after 5 s; session status live
+PASS  platform-gets       Simulated platform receives the right picture and sound
+      landscape: h264 1280x720@30 + aac 48000Hz 2ch; vertical: h264 720x1280@30 + aac 48000Hz 2ch
+PASS  soak                Stays live for 60 s with steady frame rate and no reconnects
+      24 samples: lowest 30.7 fps, lowest speed 1.04x, average 2926 kbps per destination, 0 reconnects
+PASS  obs-drops           OBS feed drops and returns: destination waits, then recovers
+      feed gone -> "retrying"; vertical stayed live; back to live 8 s after the feed returned
+PASS  platform-drops      Platform drops and returns: destination retries, then recovers
+      platform gone -> "retrying"; OBS feeds stayed online; live again 6 s after it returned (most retries seen: 1)
+PASS  stop                Stop ends the session and the platform stops receiving
+      session offline; destination phases idle; simulated platform receives nothing
+PASS  auto-go-live        Auto go-live starts the session when OBS starts sending
+      live 8 s after OBS started sending, with nobody pressing Go live
+PASS  feeds-srt           Simulated OBS sends both feeds over SRT (encrypted)
+      landscape h264 1280x720; vertical h264 720x1280; address carries a passphrase: yes
+PASS  thumbnail           Dashboard thumbnails for both feeds
+      landscape 15 KB, vertical 41 KB; signed-out request refused (401)
+PASS  live-preview        Live preview (Watch) playlist for the landscape feed
+      playlist served, 6 lines
+PASS  pull-link           Pull link: read a feed back over RTMP and SRT; wrong and revoked keys refused
+      RTMP read h264 1280x720@30 + aac 48000Hz 2ch; SRT read h264 1280x720@30 + aac 48000Hz 2ch; wrong key refused; revoked link refused (limit 2 readers)
+PASS  transcode           A destination re-encoded smaller on the server CPU (no GPU)
+      platform receives h264 540x960@30 + aac 48000Hz 2ch; encoder libx264, speed ?x; working encoders: libx264, libx265, libsvtav1
+PASS  guest-feed          Extra (guest) feed: make a slot and send to it
+      guest online: h264 960x540; limit 4 slots
+PASS  guest-route-out     Guest feed sent on to a custom RTMP target
+      loopback target refused (400); platform receives h264 960x540@30 + aac 48000Hz 2ch
+PASS  guest-route-in      Guest feed used as the profile's landscape input
+      landscape input now shows the guest picture (960x540); route and slot removed again
+PASS  api-token           API token: v1 answers with it, refuses without it and outside its scope
+      version 0.2.120, API 1.23, build e738946; 1 profile(s); no token 401; stream keys without the scope 403
+PASS  studio              Studio (CTD Overlay) runs inside and is linked to Relay
+      Studio running, restarts 0; /studio/ signed in 200, signed out 401; connected app "CTD Overlay" 0.25.0 online
+PASS  token-revoke        A revoked API token stops working
+      the revoked token is refused (401)
+PASS  srtla               SRTLA receiver is up and every feed has a bonded address
+      receiver on UDP 5000, up to 4 bonded senders
+SKIP  srtla-send          Bonded send over several links
+      the image has no bonded sender (srtla_send), so this is not simulated; plain SRT covers the same key and passphrase path
+PASS  obs-in-server       CTD OBS inside the server (Relay Pro Max only)
+      switched on: state running, restarts since the server started 0; /obs/ signed in 200, signed out 401
+PASS  obs-relink          Linking the inputs again makes CTD OBS the source again
+      CTD OBS fed both inputs again 3 s after linking; session still offline
+PASS  save-state          Remember settings for the restart check
+      2 destinations and 2 stream keys noted (as fingerprints only)
+
+== after-restart: 5 passed, 0 failed, 0 skipped
+PASS  r-health            Server is healthy after a restart
+      version 0.2.120
+PASS  r-setup             No new first-run setup after a restart
+      the admin account survived
+PASS  r-login             The same admin can sign in
+      signed in
+PASS  r-settings          Stream keys, SRT passphrase and destinations are unchanged
+      2 destinations, both stream keys and the SRT passphrase identical; session offline
+PASS  r-obs               After a server restart CTD OBS runs and feeds again, and nothing goes live by itself
+      CTD OBS running and feeding both inputs 0 s into the check; auto go-live still off; session stayed offline for 15 s with the feeds online
+
