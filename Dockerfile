@@ -317,6 +317,11 @@ COPY relay-pro/overlay/templates ./overlay/templates
 COPY relay-pro/overlay/scripts ./overlay/scripts
 COPY relay-pro/overlay/docs/standard/schemas ./overlay/docs/standard/schemas
 
+# Licences (docs/LICENSES.md, L3): each component's licence text and where its source is, and CTD OBS's own notice.
+COPY LICENSES/ /usr/share/doc/ctd-live-server-pro/LICENSES/
+COPY docs/LICENSES.md /usr/share/doc/ctd-live-server-pro/LICENSES.md
+COPY --from=ctd-obs /out/opt/ctd-obs/share/doc/ctd-obs/ /usr/share/doc/ctd-obs/
+
 ARG CTD_BUILD_COMMIT=""
 ARG CTD_BUILD_DATE=""
 ENV CTD_BUILD_COMMIT=${CTD_BUILD_COMMIT} \

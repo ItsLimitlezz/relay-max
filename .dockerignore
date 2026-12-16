@@ -4,7 +4,7 @@
 #   relay-pro/overlay/{package.json, src, templates, scripts, docs/standard/schemas}
 #   ctd-obs/{CMakeLists.txt, CMakePresets.json, CTD-VERSION, AUTHORS, COPYING, cmake, deps, libobs, libobs-opengl,
 #            shared, test, plugins (with their submodules), frontend}
-#   image/ (the CTD OBS launcher and the smoke test)
+#   image/ (the CTD OBS launcher and the smoke test), LICENSES/ and docs/LICENSES.md (the image's licence notices)
 # Keep the rest out: small, cache-friendly, and free of local state and secrets. The relay-pro/ rules mirror
 # relay-pro/.dockerignore.
 
@@ -17,9 +17,13 @@
 **/.DS_Store
 **/Thumbs.db
 .dockerignore
-docs
 e2e
 deploy
+sim
+scripts
+# docs: only the licences page goes into the image (with LICENSES/), at /usr/share/doc/ctd-live-server-pro/
+docs/*
+!docs/LICENSES.md
 
 # --- relay-pro/ (as relay-pro/.dockerignore) ---------------------------------------------------------------------------
 relay-pro/**/node_modules
