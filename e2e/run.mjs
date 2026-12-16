@@ -112,6 +112,16 @@ async function main() {
     CTD_OBS_COMMAND: `${process.execPath} ${obsCmd}`,
     ...obsEnv,
   };
+  // Relay Pro's supervisor (relay-pro `max`, R1) reads RELAY_PRO_OBS_CMD (one program: no shell, no arguments) and
+  // RELAY_PRO_OBS_WEB_PORT / RELAY_PRO_OBS_WS_PORT; its own CTD_OBS_* values win over the ones above.
+  relayEnv.RELAY_PRO_OBS_WEB_PORT = String(obsWebPort);
+  relayEnv.RELAY_PRO_OBS_WS_PORT = String(obsWsPort);
+  if (MODE !== 'image') {
+    const sq = (v) => `'${String(v).replace(/'/g, `'\\''`)}'`;
+    const launcher = path.join(dataDir, 'ctd-obs-stub-launcher.sh');
+    fs.writeFileSync(launcher, `#!/bin/sh\nFFMPEG_BIN=${sq(FFMPEG)}; FFMPEG_PATH=${sq(FFMPEG)}; export FFMPEG_BIN FFMPEG_PATH\nexec ${sq(process.execPath)} ${sq(obsCmd)} "$@"\n`, { mode: 0o755 });
+    relayEnv.RELAY_PRO_OBS_CMD = launcher;
+  }
   if (MODE === 'image') {
     delete relayEnv.CTD_OBS_COMMAND; // the image's own CTD OBS
     delete relayEnv.CTD_OBS_STUB_SIZE;
@@ -339,7 +349,8 @@ async function main() {
 
   await steps.run('5', `Live-app path /api/v1/apps/{appId}/obs/socket reaches the local CTD OBS (GetSceneList)`, async (pending) => {
     try {
-      const r = await obsSession(`${wsBase}/api/v1/apps/${appId}/obs/socket`, { bearer, requests });
+      // {appId} is the OBS the phone picks (API 1.23): `ctd-obs-server`, the CTD OBS inside Relay Pro (relay-pro obs-local.ts)
+      const r = await obsSession(`${wsBase}/api/v1/apps/ctd-obs-server/obs/socket`, { bearer, requests });
       const s = sceneCheck(r);
       return { summary: `scenes [${s.names.join(', ')}], program ${s.program}, ${s.obsVersion}` };
     } catch (err) {
@@ -427,7 +438,9 @@ async function main() {
   });
   await steps.run('7b', 'the CTD OBS child is restarted by Relay Pro itself (supervisor backoff)', async (pending) => {
     if (!supervisedByRelay) pending('restarted by the harness, not Relay: relay-pro has no CTD OBS supervisor yet');
-    const st = await relayObsStatus();
+    // the restart count is in GET /api/system/obs (Relay's /healthz carries the state only)
+    const r = await admin.raw('GET', '/api/system/obs');
+    const st = r.ok ? await r.json() : null;
     if (!(st?.restarts >= 1)) throw new Error(`Relay's OBS status shows no restart: ${JSON.stringify(st)}`);
     return { summary: `restarts ${st.restarts}` };
   });

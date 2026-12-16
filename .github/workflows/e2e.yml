@@ -166,15 +166,21 @@ jobs:
       - name: ctd-obs (submodule, for the combined image)
         if: steps.which.outputs.kind == 'max'
         run: git submodule update --init --recursive --depth 1 ctd-obs
-      - name: Build the combined image (root Dockerfile, L1)
+      # The root Dockerfile takes ctd-obs's own CTD OBS stage as a named context: docker-bake.hcl wires it (L1).
+      # Reads the Image workflow's layer caches (max-ctd-obs, max-image) rather than keeping a second copy.
+      - name: Build the combined image (docker-bake.hcl, L1)
         if: steps.which.outputs.kind == 'max'
-        uses: docker/build-push-action@v6
+        uses: docker/bake-action@59cb1203cd42bcefd40a1b6d73b589e48c86040e # v7.5.0
+        env:
+          TAG: ${{ steps.which.outputs.ref }}
         with:
-          context: .
+          source: .
+          files: docker-bake.hcl
+          targets: image
           load: true
-          tags: ${{ steps.which.outputs.ref }}
-          cache-from: type=gha,scope=e2e-max
-          cache-to: type=gha,mode=max,scope=e2e-max
+          set: |
+            ctd-obs.cache-from=type=gha,scope=max-ctd-obs
+            image.cache-from=type=gha,scope=max-image
       - name: Build Relay Pro's image (relay-pro/Dockerfile; no CTD OBS inside until L1's lands)
         if: steps.which.outputs.kind == 'relay-pro'
         uses: docker/build-push-action@v6
