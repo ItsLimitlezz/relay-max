@@ -1,0 +1,55 @@
+# Sealed simulation for CTD Relay / Relay Pro images.
+# Two containers from the SAME image under test, on a network with no route to the outside:
+#   relay : the server under test, with a fresh data folder
+#   sim   : simulated OBS (ffmpeg test patterns), simulated platforms (a local MediaMTX that accepts
+#           any RTMP publish) and the checks, all with the tools already inside the image
+# Start it with ./run-sim.sh, not by hand.
+name: relaysim
+
+services:
+  relay:
+    image: ${SIM_IMAGE:?run this through run-sim.sh}
+    init: true
+    restart: "no"
+    shm_size: ${SIM_SHM:-1gb}
+    mem_limit: ${SIM_MEM:-10g}
+    memswap_limit: ${SIM_MEM:-10g}
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    stop_grace_period: 30s
+    environment:
+      TLS_MODE: self-signed
+      TZ: UTC
+      # Relay Pro Max only: "1" starts CTD OBS inside the container. Empty = off.
+      RELAY_PRO_OBS: ${SIM_OBS:-}
+    volumes:
+      - ${SIM_RUN:?}/data:/data
+    networks: [sealed]
+
+  sim:
+    image: ${SIM_IMAGE:?}
+    profiles: [tools]
+    init: true
+    entrypoint: ["node", "/sim/sim.mjs"]
+    mem_limit: 3g
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      # The server's certificate is self-signed and only ever reached inside this sealed network.
+      NODE_TLS_REJECT_UNAUTHORIZED: "0"
+      NODE_NO_WARNINGS: "1"
+      SIM_BASE: https://relay:8443
+      SIM_SELF: sim
+      SIM_SECONDS: ${SIM_SECONDS:-60}
+      SIM_PHASE: main
+      SIM_OBS: ${SIM_OBS:-}
+    env_file:
+      - ${SIM_RUN:?}/secrets/sim.env
+    volumes:
+      - ./sim.mjs:/sim/sim.mjs:ro
+      - ${SIM_RUN:?}/out:/out
+    networks: [sealed]
+
+networks:
+  sealed:
+    internal: true
