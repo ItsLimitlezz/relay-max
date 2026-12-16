@@ -84,11 +84,15 @@ docker logs "$RID" 2>&1 | mask > "$RUN/host/relay.log"
 docker inspect -f 'oom={{.State.OOMKilled}} restarts={{.RestartCount}} exit={{.State.ExitCode}}' "$RID" > "$RUN/host/state.txt" 2>&1
 sudo -n dmesg 2>/dev/null | grep -Eic 'invalid opcode|illegal instruction|out of memory|oom-kill' > "$RUN/host/kernel-bad-events.txt" 2>/dev/null
 
+# The checks that read the server log of the whole run, the restart included (Relay Pro Max only).
+RC3=0
+if [ -n "${SIM_OBS:-}" ]; then dc --profile tools run --rm --use-aliases -e SIM_PHASE=server-log sim; RC3=$?; fi
+
 echo
 echo "relay container: $(cat "$RUN/host/state.txt") | kernel bad events: $(cat "$RUN/host/kernel-bad-events.txt" 2>/dev/null)"
 awk -F, 'NR>0{gsub("%","",$2); c=$2+0; if(c>m)m=c; s+=c; n++} END{if(n)printf "relay cpu: avg %.0f%% peak %.0f%% over %d samples (100%% = one core)\n", s/n, m, n}' "$RUN/host/stats.csv" 2>/dev/null
 echo "relay memory, last sample: $(tail -1 "$RUN/host/stats.csv" 2>/dev/null | cut -d, -f3)"
 echo "warning or error lines in the relay log: $(grep -cE '"level":(4|5|6)0' "$RUN/host/relay.log")"
 echo "report: runs/$STAMP/out/report.txt"
-[ "$RC1" = 0 ] && [ "$RC2" = 0 ] && { echo "RESULT: PASS"; exit 0; }
-echo "RESULT: FAIL (main=$RC1 after-restart=$RC2)"; exit 1
+[ "$RC1" = 0 ] && [ "$RC2" = 0 ] && [ "$RC3" = 0 ] && { echo "RESULT: PASS"; exit 0; }
+echo "RESULT: FAIL (main=$RC1 after-restart=$RC2 server-log=$RC3)"; exit 1
