@@ -112,6 +112,29 @@ async function raw(method, path, { auth = true } = {}) {
   return { status: res.status, headers: res.headers, buf: Buffer.from(await res.arrayBuffer()) };
 }
 const session = () => ok('GET', '/api/session');
+
+// ---------------------------------------------------------------- CTD OBS inside the server
+// With CTD OBS on in the server (SIM_OBS=1 on a Max image), IT is the OBS that feeds the profile:
+// Relay marks both inputs as fed by it, gives it its own key, and refuses the profile's own key on
+// those inputs (one publisher per input, so two can never kick each other off mid-show). The checks
+// below that are about "OBS sends" or "OBS stops sending" then act on that child, the way an admin
+// does in Settings, instead of on a simulated desktop OBS.
+const serverObs = () => ctx.obsInServer === true;
+const obsState = async () => (await ok('GET', '/api/system/obs')).state;
+const feedsOnline = async () => ((await session()).feeds ?? []).filter((f) => f.online && f.video).length;
+async function serverObsStop() {
+  await ok('POST', '/api/system/obs/stop');
+  await until(async () => (await feedsOnline()) === 0, 45000, 1000, 'the inputs to go offline after CTD OBS was stopped');
+}
+async function serverObsStart() {
+  await ok('POST', '/api/system/obs/start');
+  await until(async () => (await obsState()) === 'running', 120000, 1000, 'CTD OBS to run again');
+}
+/** Picture size: exact for the simulated OBS; for CTD OBS in the server its own canvas, right way up. */
+function sizeOk(feed, w, h) {
+  if (!serverObs()) return w === FEEDS[feed].w && h === FEEDS[feed].h;
+  return feed === 'vertical' ? h > w : w > h;
+}
 const destOf = (state, id) => (state.destinations ?? []).find((d) => d.destinationId === id);
 
 // ---------------------------------------------------------------- child processes
@@ -369,19 +392,29 @@ test('bad-key', 'A wrong stream key is refused', async () => {
   const online = ((await session()).feeds ?? []).some((f) => f.online);
   await kill(c);
   need(refused, 'the server kept a sender with a wrong key connected for 20 s');
+  if (serverObs()) {
+    // The inputs are CTD OBS's here (it may already be sending, with its own key), so "no feed came
+    // online" says nothing. What must hold instead: the profile's own, right key is refused too.
+    const d = sendRtmp('landscape', good);
+    const alsoRefused = await until(async () => !alive(d), 20000, 500, "the profile's own key to be refused").catch(() => false);
+    await kill(d);
+    need(alsoRefused, "the profile's own key was accepted on an input CTD OBS in the server feeds: two publishers would fight over it mid-show");
+    return "a wrong key was disconnected, and so was the profile's own key: CTD OBS in the server is the one publisher of this input";
+  }
   need(!online, 'a feed came online with a wrong key');
   return 'the sender was disconnected and no feed came online';
 });
 
 test('feeds-rtmp', 'Simulated OBS sends landscape and vertical over RTMP', async () => {
-  for (const feed of ['landscape', 'vertical']) ctx.senders[feed] = sendRtmp(feed, ctx.feedInfo[feed].fullUrl);
+  // CTD OBS in the server sends by itself (over loopback SRT): nothing is sent from here.
+  if (!serverObs()) for (const feed of ['landscape', 'vertical']) ctx.senders[feed] = sendRtmp(feed, ctx.feedInfo[feed].fullUrl);
   let state = await until(
     async () => {
       const s = await session();
-      for (const feed of ['landscape', 'vertical']) if (!alive(ctx.senders[feed])) throw new Fatal(`the ${feed} sender stopped: ${ctx.senders[feed].tail.slice(-2).join(' | ')}`);
+      if (!serverObs()) for (const feed of ['landscape', 'vertical']) if (!alive(ctx.senders[feed])) throw new Fatal(`the ${feed} sender stopped: ${ctx.senders[feed].tail.slice(-2).join(' | ')}`);
       return (s.feeds ?? []).filter((f) => f.online && f.video).length >= 2 ? s : null;
     },
-    45000, 1000, 'both feeds to come online',
+    serverObs() ? 180000 : 45000, 1000, serverObs() ? 'CTD OBS in the server to feed both inputs' : 'both feeds to come online',
   );
   const measured = await until(async () => {
     const s = await session();
@@ -392,8 +425,13 @@ test('feeds-rtmp', 'Simulated OBS sends landscape and vertical over RTMP', async
   for (const f of state.feeds) {
     const want = FEEDS[f.feed];
     need(/264/i.test(f.video?.codec ?? ''), `${f.feed}: video codec is ${f.video?.codec}`);
-    if (f.video.width) need(f.video.width === want.w && f.video.height === want.h, `${f.feed}: ${f.video.width}x${f.video.height}, expected ${want.size}`);
+    if (f.video.width) need(sizeOk(f.feed, f.video.width, f.video.height), `${f.feed}: ${f.video.width}x${f.video.height}, expected ${serverObs() ? `a ${f.feed} picture` : want.size}`);
     parts.push(`${f.feed} ${f.video.codec} ${f.video.width ?? '?'}x${f.video.height ?? '?'}@${f.video.fps ?? '?'} + ${f.audio?.codec ?? 'no audio'} ${f.bitrateKbps ?? '?'} kbps`);
+  }
+  if (serverObs()) {
+    const fed = (await ok('GET', '/api/obs-local/default')).inputs ?? {};
+    for (const feed of ['landscape', 'vertical']) need(fed[feed]?.fedBy === 'ctd-obs-server' && fed[feed]?.publishing, `${feed} is online but Relay does not see CTD OBS in the server publishing it (${JSON.stringify(fed[feed] ?? null)})`);
+    return `fed by CTD OBS in the server, nothing sent from here: ${parts.join('; ')}`;
   }
   return parts.join('; ');
 });
@@ -464,7 +502,7 @@ test('platform-gets', 'Simulated platform receives the right picture and sound',
     const a = streams.find((s) => s.codec_type === 'audio');
     const want = FEEDS[feed];
     need(v && a, `${feed}: the platform sees ${describe(streams)} (tracks ${JSON.stringify(p.tracks ?? [])})`);
-    need(v.codec_name === 'h264' && v.width === want.w && v.height === want.h, `${feed}: video is ${describe([v])}, expected h264 ${want.size}`);
+    need(v.codec_name === 'h264' && sizeOk(feed, v.width, v.height), `${feed}: video is ${describe([v])}, expected h264 ${serverObs() ? `, a ${feed} picture` : want.size}`);
     need(Math.abs(fpsOf(v) - want.fps) < 1.5, `${feed}: ${fpsOf(v).toFixed(1)} fps, expected ${want.fps}`);
     need(a.codec_name === 'aac', `${feed}: audio is ${a.codec_name}`);
     parts.push(`${feed}: ${describe(streams)}`);
@@ -507,6 +545,28 @@ test('soak', `Stays live for ${SECONDS} s with steady frame rate and no reconnec
 
 test('obs-drops', 'OBS feed drops and returns: destination waits, then recovers', async () => {
   need(ctx.live, 'not run: the session is not live');
+  if (serverObs()) {
+    // CTD OBS in the server feeds both inputs: stopping it takes both pictures away. It is started
+    // again as soon as the destinations noticed, well inside the 15 s Relay waits before it ends the show.
+    const sessionId = (await session()).sessionId;
+    await ok('POST', '/api/system/obs/stop');
+    const tGone = Date.now();
+    const noticed = await until(async () => {
+      const s = await session();
+      const ds = [ctx.dest.landscape, ctx.dest.vertical].map((id) => destOf(s, id));
+      return ds.every((d) => d && d.phase !== 'live') ? ds : null;
+    }, 45000, 500, 'both destinations to notice that CTD OBS stopped');
+    await ok('POST', '/api/system/obs/start');
+    const t0 = Date.now();
+    await until(async () => {
+      const s = await session();
+      need(s.status !== 'offline', `the show ended ${Math.round((Date.now() - tGone) / 1000)} s after CTD OBS stopped, before it was back`);
+      return [ctx.dest.landscape, ctx.dest.vertical].every((id) => destOf(s, id)?.phase === 'live') ? s : null;
+    }, 120000, 1000, 'both destinations to be live again');
+    const after = await session();
+    need(after.sessionId === sessionId, 'the show was ended and started again, not kept');
+    return `CTD OBS stopped -> destinations "${noticed.map((d) => d.phase).join('/')}"; started again: both live ${Math.round((Date.now() - t0) / 1000)} s later, the same show`;
+  }
   await kill(ctx.senders.landscape);
   const waiting = await until(async () => {
     const d = destOf(await session(), ctx.dest.landscape);
@@ -555,6 +615,29 @@ test('stop', 'Stop ends the session and the platform stops receiving', async () 
 test('auto-go-live', 'Auto go-live starts the session when OBS starts sending', async () => {
   need(ctx.guarded, 'not run: destinations were not verified');
   need((await session()).status === 'offline', 'the session is not offline');
+  if (serverObs()) {
+    // Live safety: for the profile CTD OBS in the server feeds, auto go-live is an explicit choice.
+    // Without the confirmation it is refused and nothing changes; with it, it is on, and because CTD
+    // OBS is already sending, the show starts at once.
+    need((await feedsOnline()) === 2, 'CTD OBS in the server is not feeding both inputs');
+    const plain = await http('PUT', '/api/session/auto', { autoGoLive: true });
+    need(plain.status === 409, `turning auto go-live on without the confirmation answered HTTP ${plain.status}, expected 409`);
+    const still = await session();
+    need(!still.autoGoLive && still.status === 'offline', 'auto go-live changed, or a show started, without the confirmation');
+    const t1 = Date.now();
+    try {
+      await ok('PUT', '/api/session/auto', { autoGoLive: true, confirm: true });
+      await until(async () => {
+        const s = await session();
+        return s.status === 'live' && [ctx.dest.landscape, ctx.dest.vertical].every((id) => destOf(s, id)?.phase === 'live') ? s : null;
+      }, 90000, 1000, 'the session to go live once auto go-live was confirmed');
+      return `refused without the confirmation (409, nothing changed); confirmed: live ${Math.round((Date.now() - t1) / 1000)} s later, because CTD OBS in the server was already sending`;
+    } finally {
+      await http('PUT', '/api/session/auto', { autoGoLive: false });
+      await http('POST', '/api/session/stop');
+      await until(async () => (await session()).status === 'offline', 45000, 1000, 'the session to stop').catch(() => {});
+    }
+  }
   await kill(ctx.senders.landscape);
   await kill(ctx.senders.vertical);
   await until(async () => ((await session()).feeds ?? []).every((f) => !f.online), 45000, 1000, 'the feeds to go offline');
@@ -575,6 +658,22 @@ test('auto-go-live', 'Auto go-live starts the session when OBS starts sending', 
 });
 
 test('feeds-srt', 'Simulated OBS sends both feeds over SRT (encrypted)', async () => {
+  if (serverObs()) {
+    // CTD OBS in the server already sends over SRT, on loopback, with its own key and the passphrase.
+    // It is stopped and started once: both inputs must go offline and come back fed by it.
+    await serverObsStop();
+    await serverObsStart();
+    const state = await until(async () => {
+      const s = await session();
+      return (s.feeds ?? []).filter((f) => f.online && f.video).length >= 2 ? s : null;
+    }, 120000, 1000, 'CTD OBS in the server to feed both inputs again');
+    const fed = (await ok('GET', '/api/obs-local/default')).inputs ?? {};
+    for (const feed of ['landscape', 'vertical']) need(fed[feed]?.fedBy === 'ctd-obs-server' && fed[feed]?.publishing, `${feed} is not published by CTD OBS in the server after its restart`);
+    need((await session()).status === 'offline', 'a show started by itself when CTD OBS came back');
+    ctx.srtFeeds = true;
+    const hasPass = /passphrase=/.test(ctx.feedInfo.landscape.srtUrl);
+    return `CTD OBS in the server stopped and started: ${state.feeds.map((f) => `${f.feed} ${f.video.codec} ${f.video.width ?? '?'}x${f.video.height ?? '?'}`).join('; ')} over loopback SRT, no show started by itself; SRT passphrase on: ${hasPass ? 'yes' : 'NO'}`;
+  }
   await kill(ctx.senders.landscape);
   await kill(ctx.senders.vertical);
   await until(async () => ((await session()).feeds ?? []).every((f) => !f.online), 45000, 1000, 'the RTMP feeds to go offline');
@@ -719,7 +818,12 @@ test('guest-route-in', "Guest feed used as the profile's landscape input", async
   need(ctx.guest, 'not run: there is no guest feed');
   const { base } = ctx.guest;
   const landscape = async () => ((await session()).feeds ?? []).find((f) => f.feed === 'landscape');
-  await kill(ctx.senders.landscape);
+  if (serverObs()) {
+    // The landscape input is CTD OBS's. An admin hands it over by unmarking it (CTD OBS is disconnected
+    // from it at once); it is given back at the end.
+    need((await session()).status === 'offline', 'the session is not offline');
+    await ok('PUT', '/api/obs-local/default', { landscape: false });
+  } else await kill(ctx.senders.landscape);
   await until(async () => !(await landscape())?.online, 45000, 1000, 'the landscape input to be free');
   const made = await ok('POST', `${base}/routes`, { kind: 'profile', profileId: 'default', feed: 'landscape', auto: true });
   const id = (made.route ?? made).id;
@@ -732,6 +836,15 @@ test('guest-route-in', "Guest feed used as the profile's landscape input", async
   await kill(ctx.senders.guest);
   const gone = await http('DELETE', base);
   need(gone.status === 204 || gone.status === 200, `deleting the guest slot got HTTP ${gone.status}`);
+  if (serverObs()) {
+    await until(async () => !(await landscape())?.online, 45000, 1000, 'the landscape input to be free again');
+    await ok('PUT', '/api/obs-local/default', { landscape: true });
+    const back = await until(async () => {
+      const x = await landscape();
+      return x?.online && x.video?.width !== FEEDS.guest.w ? x : null;
+    }, 120000, 1000, 'CTD OBS in the server to feed the landscape input again');
+    return `landscape handed to the guest picture (${f.video.width}x${f.video.height}) and given back to CTD OBS in the server (${back.video.width}x${back.video.height}); route and slot removed again`;
+  }
   return `landscape input now shows the guest picture (${f.video.width}x${f.video.height}); route and slot removed again`;
 });
 
