@@ -213,6 +213,9 @@ async function main() {
     secrets.push(...[...pull.srtUrl.matchAll(/key=([^&:]+)/g)].map((m) => m[1]));
     const loopback = (u) => u.replace(/^srt:\/\/[^:/?]+/, 'srt://127.0.0.1');
     // What the CTD Relay Feed source gets from Relay in the real thing; the stub reads it from its data dir.
+    // The two outputs here are the profile's own addresses: a stand-in that Relay runs with the built-in
+    // connection asks Relay for its own instead (an input marked as fed by CTD OBS (server) takes that
+    // key only), and uses these only for an input Relay gives it no address for.
     writeSecret(path.join(obsDataDir, 'stub-media.json'), JSON.stringify({ input: loopback(pull.srtUrl), landscape: loopback(feedSrt.landscape), vertical: loopback(feedSrt.vertical) }));
     fs.chmodSync(obsDataDir, 0o700);
 
@@ -277,9 +280,8 @@ async function main() {
       }, wait, 'both profile feeds online');
     } catch (err) {
       // Say why, from both sides: what CTD OBS reports for its outputs, and what Relay sees of them.
-      // No address or key is in either answer (outputs are words; Relay's answer has marks and states).
       const h = await obsHealth().catch(() => null);
-      const local = await admin.raw('GET', `/api/obs-local/${PROFILE}`).then((r) => (r.ok ? r.json() : { status: r.status })).catch(() => null);
+      const local = await admin.raw('GET', `/api/obs-local/${PROFILE}`).then(async (r) => (r.ok ? (await r.json()).inputs : { status: r.status })).catch(() => null);
       const x = await session().catch(() => null);
       const seen = { ctdObsHealth: h ? { ok: h.ok, obs: h.obs, outputs: h.outputs, outputReasons: h.outputReasons, fps: h.fps, cpu: h.cpu, skippedFrames: h.skippedFrames } : null, relayObsLocal: local, relayFeeds: x?.feeds?.map((y) => ({ feed: y.feed, online: y.online, video: y.video ?? null })) ?? null };
       report.obs.atFeedsTimeout = seen;

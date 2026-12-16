@@ -140,15 +140,41 @@ function cpuTicks(pid) {
   }
 }
 
+/**
+ * Where a CTD OBS that Relay Pro runs publishes its two canvases: the loopback SRT addresses Relay
+ * gives its built-in connection (GET /profiles/{profile}/ingest → feeds[].srtUrl, with the token in
+ * CTD_OBS_RELAY_TOKEN_FILE, on CTD_OBS_RELAY_URL). An input Relay marked as fed by CTD OBS (server)
+ * takes that key only: the profile's own key is refused there. Null per input when Relay gives none
+ * (not marked, SRT off, no built-in connection): the address from stub-media.json is used then.
+ */
+async function relayOutputs() {
+  const base = env.CTD_OBS_RELAY_URL;
+  const token = readSecret(env.CTD_OBS_RELAY_TOKEN_FILE);
+  const out = { landscape: null, vertical: null };
+  if (!base || !token || !/^http:\/\/(127\.0\.0\.1|\[::1\]|localhost)[:/]/.test(base)) return out;
+  try {
+    const res = await fetch(`${base.replace(/\/+$/, '')}/profiles/${encodeURIComponent(env.CTD_OBS_RELAY_PROFILE || 'default')}/ingest`, { headers: { authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(3000) });
+    if (!res.ok) return out;
+    for (const f of (await res.json()).feeds ?? []) if ((f.feed === 'landscape' || f.feed === 'vertical') && typeof f.srtUrl === 'string' && f.srtUrl) out[f.feed] = f.srtUrl;
+  } catch {
+    /* Relay not answering yet: the next start asks again */
+  }
+  return out;
+}
+
 let delay = 1000;
-function startMedia() {
+async function startMedia() {
   if (stopping) return;
-  const cfg = mediaConfig();
+  let cfg = mediaConfig();
   if (!cfg) {
     media.state = 'starting';
     setTimeout(startMedia, 1000);
     return;
   }
+  const own = await relayOutputs();
+  if (stopping) return;
+  cfg = { ...cfg, landscape: own.landscape ?? cfg.landscape, vertical: own.vertical ?? cfg.vertical };
+  media.publishesWith = { landscape: own.landscape ? 'own key' : 'stub-media.json', vertical: own.vertical ? 'own key' : 'stub-media.json' };
   // The compositor dies with the stub (as OBS's canvases die with OBS): setpriv --pdeathsig where there is one.
   const [cmd, args] = SETPRIV ? [SETPRIV, ['--pdeathsig', 'KILL', '--', FFMPEG, ...compositorArgs(cfg)]] : [FFMPEG, compositorArgs(cfg)];
   const child = spawn(cmd, args, { stdio: ['ignore', 'pipe', 'pipe'] });
