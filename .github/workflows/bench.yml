@@ -1,0 +1,116 @@
+# L4: CPU-only benchmark of headless OBS (bench/). Can a server with no GPU composite and encode
+# landscape 1080p30 + vertical 1080x1920@30 with x264 in real time, and how many cores does it take?
+#
+#   manual (workflow_dispatch) -> the sweep you pick (full by default)
+#   weekly (schedule)          -> the full sweep
+#   pull request touching bench/ -> a short smoke run, so the harness is proven on the runner
+#
+# Numbers from this workflow are GitHub-hosted runner numbers (a private repo gets a small shared VM) and are
+# labelled as such in the report. Use `runner` to pick a bigger runner label if the org has one.
+# Nothing streams anywhere: outputs are local files, the SRT camera is on 127.0.0.1.
+name: bench
+
+on:
+  workflow_dispatch:
+    inputs:
+      kinds:
+        description: "Run kinds: cost (per-frame cost, projected to 30 fps) and/or realtime (30 fps on this runner)"
+        default: "cost,realtime"
+      presets:
+        description: "x264 presets"
+        default: "veryfast,superfast,ultrafast"
+      lp_threads:
+        description: "Extra llvmpipe thread counts on the full config ('none' = skip)"
+        default: "1,2,8"
+      duration:
+        description: "Measured seconds per realtime run"
+        default: "120"
+      cost_duration:
+        description: "Measured seconds per cost run"
+        default: "90"
+      runner:
+        description: "runs-on label"
+        default: "ubuntu-24.04"
+  schedule:
+    - cron: "41 2 * * 1"   # Mondays 02:41 UTC
+  pull_request:
+    paths:
+      - "bench/**"
+      - ".github/workflows/bench.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bench-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  bench:
+    runs-on: ${{ inputs.runner || 'ubuntu-24.04' }}
+    timeout-minutes: 200
+    env:
+      # Launchpad PPA "obsproject/obs-studio" signing key (public). Pinned so apt verifies the packages.
+      OBS_PPA_KEY_FPR: BC7345F522079769F5BBE987EFC71127F425E228
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install OBS (upstream PPA), Xvfb, Mesa llvmpipe, FFmpeg
+        run: |
+          set -euo pipefail
+          sudo install -d -m 0755 /etc/apt/keyrings
+          curl -fsSL "https://keyserver.ubuntu.com/pks/lookup?op=get&search=0x${OBS_PPA_KEY_FPR}" \
+            | gpg --dearmor | sudo tee /etc/apt/keyrings/obs.gpg >/dev/null
+          gpg --show-keys --with-colons /etc/apt/keyrings/obs.gpg | grep -q "fpr:::::::::${OBS_PPA_KEY_FPR}:"
+          echo "deb [signed-by=/etc/apt/keyrings/obs.gpg] https://ppa.launchpadcontent.net/obsproject/obs-studio/ubuntu $(lsb_release -cs) main" \
+            | sudo tee /etc/apt/sources.list.d/obs.list
+          sudo apt-get update -qq
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends \
+            obs-studio xvfb ffmpeg libgl1-mesa-dri mesa-utils
+          obs --version
+          nproc; lscpu | grep -E "Model name|^CPU\(s\)"; free -m
+
+      - name: Smoke (pull request)
+        if: github.event_name == 'pull_request'
+        run: |
+          set -euo pipefail
+          python3 bench/sweep.py --out results --host-label "GitHub-hosted runner (PR smoke, short runs)" \
+            --kinds cost,realtime --presets ultrafast --lp-threads "" --duration 30 --cost-duration 30 \
+            --warmup 10 --only "ultrafast_1080p_v1_lp0"
+
+      - name: Sweep (manual / weekly)
+        if: github.event_name != 'pull_request'
+        env:
+          KINDS: ${{ inputs.kinds || 'cost,realtime' }}
+          PRESETS: ${{ inputs.presets || 'veryfast,superfast,ultrafast' }}
+          LP: ${{ inputs.lp_threads || '1,2,8' }}
+          DURATION: ${{ inputs.duration || '120' }}
+          COST_DURATION: ${{ inputs.cost_duration || '90' }}
+        run: |
+          set -euo pipefail
+          python3 bench/sweep.py --out results --host-label "GitHub-hosted runner" \
+            --kinds "$KINDS" --presets "$PRESETS" --lp-threads "$LP" \
+            --duration "$DURATION" --cost-duration "$COST_DURATION"
+
+      - name: Report
+        if: always()
+        run: |
+          if [ -f results/REPORT.md ]; then
+            cat results/REPORT.md >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "No report (see the logs)." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: bench-results-${{ github.run_id }}
+          path: |
+            results/REPORT.md
+            results/*/result.json
+            results/*/stats.jsonl
+            results/*/harness.log
+            results/*/config/obs-studio/logs/*.txt
+          if-no-files-found: warn
+          retention-days: 30

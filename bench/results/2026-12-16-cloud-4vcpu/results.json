@@ -1,0 +1,3606 @@
+{
+ "cost_superfast_1080p_v0_lp0": {
+  "avg_frame_ms": 100.08257585555556,
+  "config": {
+   "bitrate": 6000,
+   "cpus": "",
+   "duration": 90,
+   "fps": 5,
+   "land": "1080",
+   "lp_threads": 0,
+   "preset": "superfast",
+   "scale": "bicubic",
+   "scene": "a,b,c,img,web",
+   "v_bitrate": 6000,
+   "vertical": 0,
+   "warmup": 15
+  },
+  "cpu_cores": {
+   "OBS main/UI": 0.016,
+   "Xvfb": 0.01,
+   "audio": 0.03,
+   "browser (CEF)": 0.045,
+   "compositing (graphics thread + llvmpipe)": 1.232,
+   "media decode (ffmpeg sources)": 0.821,
+   "other OBS": 0.068,
+   "video output threads": 0.009,
+   "x264 landscape": 0.096
+  },
+  "cpu_cores_obs_total": 2.316,
+  "cpu_threads": {
+   "obs-browser-pag/VizCompositorTh": 0.022,
+   "obs-browser-pag/obs-browser-pag": 0.01,
+   "obs/CrBrowserMain": 0.028,
+   "obs/audio-io: audio": 0.03,
+   "obs/av:h264:dfN": 0.743,
+   "obs/libobs: graphic": 0.033,
+   "obs/llvmpipe-N": 1.232,
+   "obs/mp_media_thread": 0.071,
+   "obs/obs": 0.016,
+   "obs/x264-land": 0.096
+  },
+  "encoding_lag_log": [],
+  "fps": {
+   "mean": 5.0,
+   "min": 5.0
+  },
+  "gl_renderer": "Mesa llvmpipe (LLVM 20.1.2, 256 bits)",
+  "host": {
+   "affinity": 4,
+   "cpus": 4,
+   "model": "Intel(R) Xeon(R) Processor @ 2.10GHz"
+  },
+  "label": "cost_superfast_1080p_v0_lp0",
+  "land_out_fps": 5.0,
+  "land_out_frames": 445,
+  "mem_mb": {
+   "pss_max": 1092,
+   "rss_max": 1503
+  },
+  "obs_version": "32.2.0",
+  "outputs_log": {
+   "Landscape recording": {
+    "output": 531
+   }
+  },
+  "render_frames": 445,
+  "render_lagged": 0,
+  "vert_out_fps": null,
+  "vert_out_frames": null
+ },
+ "cost_superfast_1080p_v1_lp0": {
+  "avg_frame_ms": 158.71074537777778,
+  "config": {
+   "bitrate": 6000,
+   "cpus": "",
+   "duration": 90,
+   "fps": 5,
+   "land": "1080",
+   "lp_threads": 0,
+   "preset": "superfast",
+   "scale": "bicubic",
+   "scene": "a,b,c,img,web",
+   "v_bitrate": 6000,
+   "vertical": 1,
+   "warmup": 15
+  },
+  "cpu_cores": {
+   "OBS main/UI": 0.014,
+   "Xvfb": 0.007,
+   "audio": 0.044,
+   "browser (CEF)": 0.077,
+   "compositing (graphics thread + llvmpipe)": 1.688,
+   "media decode (ffmpeg sources)": 0.733,
+   "other OBS": 0.099,
+   "video output threads": 0.019,
+   "x264 landscape": 0.088,
+   "x264 vertical": 0.097
+  },
+  "cpu_cores_obs_total": 2.858,
+  "cpu_threads": {
+   "obs-browser-pag/Compositor": 0.011,
+   "obs-browser-pag/VizCompositorTh": 0.04,
+   "obs-browser-pag/obs-browser-pag": 0.018,
+   "obs/CrBrowserMain": 0.052,
+   "obs/audio-io: audio": 0.044,
+   "obs/av:h264:dfN": 0.659,
+   "obs/libobs: graphic": 0.041,
+   "obs/llvmpipe-N": 1.688,
+   "obs/mp_media_thread": 0.067,
+   "obs/obs": 0.014,
+   "obs/video-io: video": 0.019,
+   "obs/x264-land": 0.088,
+   "obs/x264-vert": 0.097
+  },
+  "encoding_lag_log": [],
+  "fps": {
+   "mean": 5.0,
+   "min": 5.0
+  },
+  "gl_renderer": "Mesa llvmpipe (LLVM 20.1.2, 256 bits)",
+  "host": {
+   "affinity": 4,
+   "cpus": 4,
+   "model": "Intel(R) Xeon(R) Processor @ 2.10GHz"
+  },
+  "label": "cost_superfast_1080p_v1_lp0",
+  "land_out_fps": 4.98876404494382,
+  "land_out_frames": 444,
+  "mem_mb": {
+   "pss_max": 1472,
+   "rss_max": 2005
+  },
+  "obs_version": "32.2.0",
+  "outputs_log": {
+   "Landscape recording": {
+    "output": 531
+   },
+   "Vertical recording": {
+    "output": 531
+   }
+  },
+  "render_frames": 445,
+  "render_lagged": 0,
+  "vert_out_fps": 5.0,
+  "vert_out_frames": 445
+ },
+ "cost_superfast_1080p_v1_lp0_cam720": {
+  "avg_frame_ms": 150.67044443333333,
+  "config": {
+   "bitrate": 6000,
+   "cam_res": "720",
+   "cpus": "",
+   "duration": 90,
+   "fps": 5,
+   "land": "1080",
+   "lp_threads": 0,
+   "no_avx2": false,
+   "preset": "superfast",
+   "scale": "bicubic",
+   "scene": "a,b,c,img,web",
+   "v_bitrate": 6000,
+   "v_res": "1080",
+   "vertical": 1,
+   "warmup": 15
+  },
+  "cpu_cores": {
+   "OBS main/UI": 0.023,
+   "Xvfb": 0.011,
+   "audio": 0.055,
+   "browser (CEF)": 0.102,
+   "compositing (graphics thread + llvmpipe)": 1.643,
+   "media decode (ffmpeg sources)": 0.69,
+   "other OBS": 0.118,
+   "video output threads": 0.024,
+   "x264 landscape": 0.121,
+   "x264 vertical": 0.138
+  },
+  "cpu_cores_obs_total": 2.913,
+  "cpu_threads": {
+   "Xvfb/Xvfb": 0.011,
+   "obs-browser-pag/Compositor": 0.015,
+   "obs-browser-pag/VizCompositorTh": 0.051,
+   "obs-browser-pag/obs-browser-pag": 0.024,
+   "obs/CrBrowserMain": 0.066,
+   "obs/audio-io: audio": 0.055,
+   "obs/av:h264:dfN": 0.626,
+   "obs/libobs: graphic": 0.043,
+   "obs/llvmpipe-N": 1.643,
+   "obs/mp_media_thread": 0.054,
+   "obs/obs": 0.023,
+   "obs/video-io: video": 0.024,
+   "obs/x264-land": 0.121,
+   "obs/x264-vert": 0.138
+  },
+  "encoding_lag_log": [],
+  "fps": {
+   "mean": 5.0,
+   "min": 5.0
+  },
+  "gl_renderer": "Mesa llvmpipe (LLVM 20.1.2, 256 bits)",
+  "host": {
+   "affinity": 4,
+   "cpus": 4,
+   "model": "Intel(R) Xeon(R) Processor @ 2.10GHz"
+  },
+  "label": "cost_superfast_1080p_v1_lp0_cam720",
+  "land_enc_skipped": 0,
+  "land_out_fps": 4.999438265363443,
+  "land_out_frames": 445,
+  "land_video_total": 445,
+  "mem_mb": {
+   "pss_max": 1284,
+   "rss_max": 1815
+  },
+  "obs_version": "32.2.0",
+  "outputs_log": {
+   "Landscape recording": {
+    "output": 531
+   },
+   "Vertical recording": {
+    "output": 531
+   }
+  },
+  "render_frames": 445,
+  "render_lagged": 0,
+  "render_ticks": 445,
+  "vert_enc_skipped": 0,
+  "vert_out_fps": 4.999438265363443,
+  "vert_out_frames": 445,
+  "vert_video_total": 445
+ },
+ "cost_superfast_1080p_v1_lp0_v720": {
+  "avg_frame_ms": 156.7404169666667,
+  "config": {
+   "bitrate": 6000,
+   "cam_res": "1080",
+   "cpus": "",
+   "duration": 90,
+   "fps": 5,
+   "land": "1080",
+   "lp_threads": 0,
+   "no_avx2": false,
+   "preset": "superfast",
+   "scale": "bicubic",
+   "scene": "a,b,c,img,web",
+   "v_bitrate": 4500,
+   "v_res": "720",
+   "vertical": 1,
+   "warmup": 15
+  },
+  "cpu_cores": {
+   "OBS main/UI": 0.022,
+   "Xvfb": 0.011,
+   "audio": 0.054,
+   "browser (CEF)": 0.088,
+   "compositing (graphics thread + llvmpipe)": 1.643,
+   "media decode (ffmpeg sources)": 0.888,
+   "other OBS": 0.102,
+   "video output threads": 0.016,
+   "x264 landscape": 0.109,
+   "x264 vertical": 0.061
+  },
+  "cpu_cores_obs_total": 2.982,
+  "cpu_threads": {
+   "Xvfb/Xvfb": 0.011,
+   "obs-browser-pag/Compositor": 0.014,
+   "obs-browser-pag/VizCompositorTh": 0.042,
+   "obs-browser-pag/obs-browser-pag": 0.022,
+   "obs/CrBrowserMain": 0.046,
+   "obs/audio-io: audio": 0.054,
+   "obs/av:h264:dfN": 0.797,
+   "obs/libobs: graphic": 0.048,
+   "obs/llvmpipe-N": 1.643,
+   "obs/mp_media_thread": 0.081,
+   "obs/obs": 0.022,
+   "obs/video-io: video": 0.016,
+   "obs/x264-land": 0.109,
+   "obs/x264-vert": 0.061
+  },
+  "encoding_lag_log": [],
+  "fps": {
+   "mean": 5.0,
+   "min": 5.0
+  },
+  "gl_renderer": "Mesa llvmpipe (LLVM 20.1.2, 256 bits)",
+  "host": {
+   "affinity": 4,
+   "cpus": 4,
+   "model": "Intel(R) Xeon(R) Processor @ 2.10GHz"
+  },
+  "label": "cost_superfast_1080p_v1_lp0_v720",
+  "land_enc_skipped": 0,
+  "land_out_fps": 5.01123595505618,
+  "land_out_frames": 446,
+  "land_video_total": 445,
+  "mem_mb": {
+   "pss_max": 1326,
+   "rss_max": 1853
+  },
+  "obs_version": "32.2.0",
+  "outputs_log": {
+   "Landscape recording": {
+    "output": 531
+   },
+   "Vertical recording": {
+    "output": 531
+   }
+  },
+  "render_frames": 445,
+  "render_lagged": 0,
+  "render_ticks": 445,
+  "vert_enc_skipped": 0,
+  "vert_out_fps": 5.0,
+  "vert_out_frames": 445,
+  "vert_video_total": 445
+ },
+ "cost_superfast_1080p_v1_lp0_v720_cam720": {
+  "avg_frame_ms": 119.77799334444444,
+  "config": {
+   "bitrate": 6000,
+   "cam_res": "720",
+   "cpus": "",
+   "duration": 90,
+   "fps": 5,
+   "land": "1080",
+   "lp_threads": 0,
+   "no_avx2": false,
+   "preset": "superfast",
+   "scale": "bicubic",
+   "scene": "a,b,c,img,web",
+   "v_bitrate": 4500,
+   "v_res": "720",
+   "vertical": 1,
+   "warmup": 15
+  },
+  "cpu_cores": {
+   "OBS main/UI": 0.024,
+   "Xvfb": 0.013,
+   "audio": 0.057,
+   "browser (CEF)": 0.093,
+   "compositing (graphics thread + llvmpipe)": 1.302,
+   "media decode (ffmpeg sources)": 0.689,
+   "other OBS": 0.097,
+   "video output threads": 0.016,
+   "x264 landscape": 0.119,
+   "x264 vertical": 0.068
+  },
+  "cpu_cores_obs_total": 2.466,
+  "cpu_threads": {
+   "Xvfb/Xvfb": 0.013,
+   "obs-browser-pag/Compositor": 0.014,
+   "obs-browser-pag/VizCompositorTh": 0.044,
+   "obs-browser-pag/obs-browser-pag": 0.023,
+   "obs/CrBrowserMain": 0.05,
+   "obs/audio-io: audio": 0.057,
+   "obs/av:h264:dfN": 0.624,
+   "obs/libobs: graphic": 0.037,
+   "obs/llvmpipe-N": 1.302,
+   "obs/mp_media_thread": 0.055,
+   "obs/obs": 0.024,
+   "obs/video-io: video": 0.016,
+   "obs/x264-land": 0.119,
+   "obs/x264-vert": 0.068
+  },
+  "encoding_lag_log": [],
+  "fps": {
+   "mean": 5.0,
+   "min": 5.0
+  },
+  "gl_renderer": "Mesa llvmpipe (LLVM 20.1.2, 256 bits)",
+  "host": {
+   "affinity": 4,
+   "cpus": 4,
+   "model": "Intel(R) Xeon(R) Processor @ 2.10GHz"
+  },
+  "label": "cost_superfast_1080p_v1_lp0_v720_cam720",
+  "land_enc_skipped": 0,
+  "land_out_fps": 5.0,
+  "land_out_frames": 445,
+  "land_video_total": 445,
+  "mem_mb": {
+   "pss_max": 1118,
+   "rss_max": 1646
+  },
+  "obs_version": "32.2.0",
+  "outputs_log": {
+   "Landscape recording": {
+    "output": 531
+   },
+   "Vertical recording": {
+    "output": 531
+   }
+  },
+  "render_frames": 445,
+  "render_lagged": 0,
+  "render_ticks": 445,
+  "vert_enc_skipped": 0,
+  "vert_out_fps": 5.0,
+  "vert_out_frames": 445,
+  "vert_video_total": 445
+ },
+ "cost_superfast_1080p_v1_lp0_v720_cam720_noavx2": {
+  "avg_frame_ms": 182.9462503,
+  "config": {
+   "bitrate": 6000,
+   "cam_res": "720",
+   "cpus": "",
+   "duration": 90,
+   "fps": 3,
+   "land": "1080",
+   "lp_threads": 0,
+   "no_avx2": true,
+   "preset": "superfast",
+   "scale": "bicubic",
+   "scene": "a,b,c,img,web",
+   "v_bitrate": 4500,
+   "v_res": "720",
+   "vertical": 1,
+   "warmup": 15
+  },
+  "cpu_cores": {
+   "OBS main/UI": 0.023,
+   "Xvfb": 0.012,
+   "audio": 0.058,
+   "browser (CEF)": 0.053,
+   "compositing (graphics thread + llvmpipe)": 1.309,
+   "media decode (ffmpeg sources)": 0.685,
+   "other OBS": 0.06,
+   "video output threads": 0.011,
+   "x264 landscape": 0.072,
+   "x264 vertical": 0.04
+  },
+  "cpu_cores_obs_total": 2.311,
+  "cpu_threads": {
+   "Xvfb/Xvfb": 0.012,
+   "obs-browser-pag/VizCompositorTh": 0.025,
+   "obs-browser-pag/obs-browser-pag": 0.014,
+   "obs/CrBrowserMain": 0.029,
+   "obs/audio-io: audio": 0.058,
+   "obs/av:h264:dfN": 0.622,
+   "obs/libobs: graphic": 0.023,
+   "obs/llvmpipe-N": 1.309,
+   "obs/mp_media_thread": 0.054,
+   "obs/obs": 0.023,
+   "obs/video-io: video": 0.011,
+   "obs/x264-land": 0.072,
+   "obs/x264-vert": 0.04
+  },
+  "encoding_lag_log": [],
+  "fps": {
+   "mean": 3.000000003,
+   "min": 3.000000003
+  },
+  "gl_renderer": "Mesa llvmpipe (LLVM 20.1.2, 128 bits)",
+  "host": {
+   "affinity": 4,
+   "cpus": 4,
+   "model": "Intel(R) Xeon(R) Processor @ 2.10GHz"
+  },
+  "label": "cost_superfast_1080p_v1_lp0_v720_cam720_noavx2",
+  "land_enc_skipped": 0,
+  "land_out_fps": 2.9887640449438204,
+  "land_out_frames": 266,
+  "land_video_total": 267,
+  "mem_mb": {
+   "pss_max": 1120,
+   "rss_max": 1646
+  },
+  "obs_version": "32.2.0",
+  "outputs_log": {
+   "Landscape recording": {
+    "output": 319
+   },
+   "Vertical recording": {
+    "output": 319
+   }
+  },
+  "render_frames": 267,
+  "render_lagged": 0,
+  "render_ticks": 267,
+  "vert_enc_skipped": 0,
+  "vert_out_fps": 3.0,
+  "vert_out_frames": 267,
+  "vert_video_total": 267
+ },
+ "cost_superfast_1080p_v1_lp0_v720_noavx2": {
+  "avg_frame_ms": 225.9583456,
+  "config": {
+   "bitrate": 6000,
+   "cam_res": "1080",
+   "cpus": "",
+   "duration": 90,
+   "fps": 3,
+   "land": "1080",
+   "lp_threads": 0,
+   "no_avx2": true,
+   "preset": "superfast",
+   "scale": "bicubic",
+   "scene": "a,b,c,img,web",
+   "v_bitrate": 4500,
+   "v_res": "720",
+   "vertical": 1,
+   "warmup": 15
+  },
+  "cpu_cores": {
+   "OBS main/UI": 0.023,
+   "Xvfb": 0.011,
+   "audio": 0.053,
+   "browser (CEF)": 0.054,
+   "compositing (graphics thread + llvmpipe)": 1.566,
+   "media decode (ffmpeg sources)": 0.869,
+   "other OBS": 0.065,
+   "video output threads": 0.01,
+   "x264 landscape": 0.067,
+   "x264 vertical": 0.036
+  },
+  "cpu_cores_obs_total": 2.743,
+  "cpu_threads": {
+   "Xvfb/Xvfb": 0.011,
+   "obs-browser-pag/VizCompositorTh": 0.025,
+   "obs-browser-pag/obs-browser-pag": 0.014,
+   "obs/CrBrowserMain": 0.029,
+   "obs/audio-io: audio": 0.053,
+   "obs/av:h264:dfN": 0.777,
+   "obs/libobs: graphic": 0.029,
+   "obs/llvmpipe-N": 1.566,
+   "obs/mp_media_thread": 0.083,
+   "obs/obs": 0.023,
+   "obs/video-io: video": 0.01,
+   "obs/x264-land": 0.067,
+   "obs/x264-vert": 0.036
+  },
+  "encoding_lag_log": [],
+  "fps": {
+   "mean": 3.000000003,
+   "min": 3.000000003
+  },
+  "gl_renderer": "Mesa llvmpipe (LLVM 20.1.2, 128 bits)",
+  "host": {
+   "affinity": 4,
+   "cpus": 4,
+   "model": "Intel(R) Xeon(R) Processor @ 2.10GHz"
+  },
+  "label": "cost_superfast_1080p_v1_lp0_v720_noavx2",
+  "land_enc_skipped": 0,
+  "land_out_fps": 2.9887640449438204,
+  "land_out_frames": 266,
+  "land_video_total": 267,
+  "mem_mb": {
+   "pss_max": 1313,
+   "rss_max": 1839
+  },
+  "obs_version": "32.2.0",
+  "outputs_log": {
+   "Landscape recording": {
+    "output": 319
+   },
+   "Vertical recording": {
+    "output": 319
+   }
+  },
+  "render_frames": 267,
+  "render_lagged": 0,
+  "render_ticks": 267,
+  "vert_enc_skipped": 0,
+  "vert_out_fps": 3.0,
+  "vert_out_frames": 267,
+  "vert_video_total": 267
+ },
+ "cost_superfast_720p_v0_lp0": {
+  "avg_frame_ms": 125.5611749888889,
+  "config": {
+   "bitrate": 6000,
+   "cpus": "",
+   "duration": 90,
+   "fps": 5,
+   "land": "720",
+   "lp_threads": 0,
+   "preset": "superfast",
+   "scale": "bicubic",
+   "scene": "a,b,c,img,web",
+   "v_bitrate": 6000,
+   "vertical": 0,
+   "warmup": 15
+  },
+  "cpu_cores": {
+   "OBS main/UI": 0.017,
+   "Xvfb": 0.009,
+   "audio": 0.029,
+   "browser (CEF)": 0.045,
+   "compositing (graphics thread + llvmpipe)": 1.468,
+   "media decode (ffmpeg sources)": 0.837,
+   "other OBS": 0.068,
+   "video output threads": 0.005,
+   "x264 landscape": 0.06
+  },
+  "cpu_cores_obs_total": 2.53,
+  "cpu_threads": {
+   "obs-browser-pag/VizCompositorTh": 0.023,
+   "obs-browser-pag/obs-browser-pag": 0.011,
+   "obs/CrBrowserMain": 0.03,
+   "obs/audio-io: audio": 0.029,
+   "obs/av:h264:dfN": 0.757,
+   "obs/libobs: graphic": 0.032,
+   "obs/llvmpipe-N": 1.468,
+   "obs/mp_media_thread": 0.072,
+   "obs/obs": 0.017,
+   "obs/x264-land": 0.06
+  },
+  "encoding_lag_log": [],
+  "fps": {
+   "mean": 5.0,
+   "min": 5.0
+  },
+  "gl_renderer": "Mesa llvmpipe (LLVM 20.1.2, 256 bits)",
+  "host": {
+   "affinity": 4,
+   "cpus": 4,
+   "model": "Intel(R) Xeon(R) Processor @ 2.10GHz"
+  },
+  "label": "cost_superfast_720p_v0_lp0",
+  "land_out_fps": 5.0,
+  "land_out_frames": 445,
+  "mem_mb": {
+   "pss_max": 981,
+   "rss_max": 1392
+  },
+  "obs_version": "32.2.0",
+  "outputs_log": {
+   "Landscape recording": {
+    "output": 531
+   }
+  },
+  "render_frames": 445,
+  "render_lagged": 0,
+  "vert_out_fps": null,
+  "vert_out_frames": null
+ },
+ "cost_superfast_720p_v1_lp0": {
+  "avg_frame_ms": 191.96518663333333,
+  "config": {
+   "bitrate": 6000,
+   "cpus": "",
+   "duration": 90,
+   "fps": 5,
+   "land": "720",
+   "lp_threads": 0,
+   "preset": "superfast",
+   "scale": "bicubic",
+   "scene": "a,b,c,img,web",
+   "v_bitrate": 6000,
+   "vertical": 1,
+   "warmup": 15
+  },
+  "cpu_cores": {
+   "OBS main/UI": 0.017,
+   "Xvfb": 0.008,
+   "audio": 0.048,
+   "browser (CEF)": 0.088,
+   "compositing (graphics thread + llvmpipe)": 2.076,
+   "media decode (ffmpeg sources)": 0.85,
+   "other OBS": 0.11,
+   "video output threads": 0.016,
+   "x264 landscape": 0.063,
+   "x264 vertical": 0.113
+  },
+  "cpu_cores_obs_total": 3.379,
+  "cpu_threads": {
+   "obs-browser-pag/Compositor": 0.013,
+   "obs-browser-pag/VizCompositorTh": 0.044,
+   "obs-browser-pag/obs-browser-pag": 0.02,
+   "obs/CrBrowserMain": 0.061,
+   "obs/audio-io: audio": 0.048,
+   "obs/av:h264:dfN": 0.768,
+   "obs/libobs: graphic": 0.042,
+   "obs/llvmpipe-N": 2.076,
+   "obs/mp_media_thread": 0.074,
+   "obs/obs": 0.017,
+   "obs/video-io: video": 0.016,
+   "obs/x264-land": 0.063,
+   "obs/x264-vert": 0.113
+  },
+  "encoding_lag_log": [],
+  "fps": {
+   "mean": 4.885185185185185,
+   "min": 4.0
+  },
+  "gl_renderer": "Mesa llvmpipe (LLVM 20.1.2, 256 bits)",
+  "host": {
+   "affinity": 4,
+   "cpus": 4,
+   "model": "Intel(R) Xeon(R) Processor @ 2.10GHz"
+  },
+  "label": "cost_superfast_720p_v1_lp0",
+  "land_out_fps": 4.98876404494382,
+  "land_out_frames": 444,
+  "mem_mb": {
+   "pss_max": 1344,
+   "rss_max": 1877
+  },
+  "obs_version": "32.2.0",
+  "outputs_log": {
+   "Landscape recording": {
+    "attempted": 545,
+    "drawn": 536,
+    "encoder_skipped": 5,
+    "lagged": 9,
+    "output": 531
+   },
+   "Vertical recording": {
+    "attempted": 546,
+    "drawn": 537,
+    "encoder_skipped": 6,
+    "lagged": 9,
+    "output": 531
+   }
+  },
+  "render_frames": 445,
+  "render_lagged": 9,
+  "vert_out_fps": 5.0,
+  "vert_out_frames": 445
+ },
+ "cost_ultrafast_1080p_v0_lp0": {
+  "avg_frame_ms": 102.90740647777778,
+  "config": {
+   "bitrate": 6000,
+   "cpus": "",
+   "duration": 90,
+   "fps": 5,
+   "land": "1080",
+   "lp_threads": 0,
+   "preset": "ultrafast",
+   "scale": "bicubic",
+   "scene": "a,b,c,img,web",
+   "v_bitrate": 6000,
+   "vertical": 0,
+   "warmup": 15
+  },
+  "cpu_cores": {
+   "OBS main/UI": 0.017,
+   "Xvfb": 0.01,
+   "audio": 0.032,
+   "browser (CEF)": 0.046,
+   "compositing (graphics thread + llvmpipe)": 1.292,
+   "media decode (ffmpeg sources)": 0.863,
+   "other OBS": 0.07,
+   "video output threads": 0.006,
+   "x264 landscape": 0.042
+  },
+  "cpu_cores_obs_total": 2.368,
+  "cpu_threads": {
+   "Xvfb/Xvfb": 0.01,
+   "obs-browser-pag/VizCompositorTh": 0.022,
+   "obs-browser-pag/obs-browser-pag": 0.011,
+   "obs/CrBrowserMain": 0.029,
+   "obs/audio-io: audio": 0.032,
+   "obs/av:h264:dfN": 0.783,
+   "obs/libobs: graphic": 0.033,
+   "obs/llvmpipe-N": 1.292,
+   "obs/mp_media_thread": 0.072,
+   "obs/obs": 0.017,
+   "obs/x264-land": 0.042
+  },
+  "encoding_lag_log": [],
+  "fps": {
+   "mean": 5.0,
+   "min": 5.0
+  },
+  "gl_renderer": "Mesa llvmpipe (LLVM 20.1.2, 256 bits)",
+  "host": {
+   "affinity": 4,
+   "cpus": 4,
+   "model": "Intel(R) Xeon(R) Processor @ 2.10GHz"
+  },
+  "label": "cost_ultrafast_1080p_v0_lp0",
+  "land_out_fps": 5.0,
+  "land_out_frames": 445,
+  "mem_mb": {
+   "pss_max": 962,
+   "rss_max": 1375
+  },
+  "obs_version": "32.2.0",
+  "outputs_log": {
+   "Landscape recording": {
+    "output": 530
+   }
+  },
+  "render_frames": 445,
+  "render_lagged": 0,
+  "vert_out_fps": null,
+  "vert_out_frames": null
+ },
+ "cost_ultrafast_1080p_v1_lp0": {
+  "avg_frame_ms": 172.16131723333334,
+  "config": {
+   "bitrate": 6000,
+   "cpus": "",
+   "duration": 90,
+   "fps": 5,
+   "land": "1080",
+   "lp_threads": 0,
+   "preset": "ultrafast",
+   "scale": "bicubic",
+   "scene": "a,b,c,img,web",
+   "v_bitrate": 6000,
+   "vertical": 1,
+   "warmup": 15
+  },
+  "cpu_cores": {
+   "OBS main/UI": 0.016,
+   "Xvfb": 0.008,
+   "audio": 0.051,
+   "browser (CEF)": 0.088,
+   "compositing (graphics thread + llvmpipe)": 1.905,
+   "media decode (ffmpeg sources)": 0.865,
+   "other OBS": 0.113,
+   "video output threads": 0.014,
+   "x264 landscape": 0.041,
+   "x264 vertical": 0.04
+  },
+  "cpu_cores_obs_total": 3.134,
+  "cpu_threads": {
+   "obs-browser-pag/Compositor": 0.013,
+   "obs-browser-pag/VizCompositorTh": 0.045,
+   "obs-browser-pag/obs-browser-pag": 0.021,
+   "obs/CrBrowserMain": 0.061,
+   "obs/audio-io: audio": 0.051,
+   "obs/av:h264:dfN": 0.785,
+   "obs/libobs: graphic": 0.045,
+   "obs/llvmpipe-N": 1.905,
+   "obs/mp_media_thread": 0.073,
+   "obs/obs": 0.016,
+   "obs/video-io: video": 0.014,
+   "obs/x264-land": 0.041,
+   "obs/x264-vert": 0.04
+  },
+  "encoding_lag_log": [],
+  "fps": {
+   "mean": 4.988888888888889,
+   "min": 4.0
+  },
+  "gl_renderer": "Mesa llvmpipe (LLVM 20.1.2, 256 bits)",
+  "host": {
+   "affinity": 4,
+   "cpus": 4,
+   "model": "Intel(R) Xeon(R) Processor @ 2.10GHz"
+  },
+  "label": "cost_ultrafast_1080p_v1_lp0",
+  "land_out_fps": 5.0,
+  "land_out_frames": 445,
+  "mem_mb": {
+   "pss_max": 1166,
+   "rss_max": 1697
+  },
+  "obs_version": "32.2.0",
+  "outputs_log": {
+   "Landscape recording": {
+    "attempted": 538,
+    "drawn": 537,
+    "encoder_skipped": 7,
+    "lagged": 1,
+    "output": 530
+   },
+   "Vertical recording": {
+    "attempted": 538,
+    "drawn": 537,
+    "encoder_skipped": 7,
+    "lagged": 1,
+    "output": 530
+   }
+  },
+  "render_frames": 445,
+  "render_lagged": 1,
+  "vert_out_fps": 5.0,
+  "vert_out_frames": 445
+ },
+ "cost_ultrafast_720p_v0_lp0": {
+  "avg_frame_ms": 127.24208171111111,
+  "config": {
+   "bitrate": 6000,
+   "cpus": "",
+   "duration": 90,
+   "fps": 5,
+   "land": "720",
+   "lp_threads": 0,
+   "preset": "ultrafast",
+   "scale": "bicubic",
+   "scene": "a,b,c,img,web",
+   "v_bitrate": 6000,
+   "vertical": 0,
+   "warmup": 15
+  },
+  "cpu_cores": {
+   "OBS main/UI": 0.017,
+   "Xvfb": 0.01,
+   "audio": 0.031,
+   "browser (CEF)": 0.045,
+   "compositing (graphics thread + llvmpipe)": 1.519,
+   "media decode (ffmpeg sources)": 0.869,
+   "other OBS": 0.069,
+   "video output threads": 0.004,
+   "x264 landscape": 0.022
+  },
+  "cpu_cores_obs_total": 2.575,
+  "cpu_threads": {
+   "obs-browser-pag/VizCompositorTh": 0.023,
+   "obs-browser-pag/obs-browser-pag": 0.01,
+   "obs/CrBrowserMain": 0.03,
+   "obs/audio-io: audio": 0.031,
+   "obs/av:h264:dfN": 0.789,
+   "obs/libobs: graphic": 0.032,
+   "obs/llvmpipe-N": 1.519,
+   "obs/mp_media_thread": 0.072,
+   "obs/obs": 0.017,
+   "obs/x264-land": 0.022
+  },
+  "encoding_lag_log": [],
+  "fps": {
+   "mean": 5.0,
+   "min": 5.0
+  },
+  "gl_renderer": "Mesa llvmpipe (LLVM 20.1.2, 256 bits)",
+  "host": {
+   "affinity": 4,
+   "cpus": 4,
+   "model": "Intel(R) Xeon(R) Processor @ 2.10GHz"
+  },
+  "label": "cost_ultrafast_720p_v0_lp0",
+  "land_out_fps": 5.0,
+  "land_out_frames": 445,
+  "mem_mb": {
+   "pss_max": 901,
+   "rss_max": 1312
+  },
+  "obs_version": "32.2.0",
+  "outputs_log": {
+   "Landscape recording": {
+    "output": 530
+   }
+  },
+  "render_frames": 445,
+  "render_lagged": 0,
+  "vert_out_fps": null,
+  "vert_out_frames": null
+ },
+ "cost_ultrafast_720p_v1_lp0": {
+  "avg_frame_ms": 185.17506884444444,
+  "config": {
+   "bitrate": 6000,
+   "cpus": "",
+   "duration": 90,
+   "fps": 5,
+   "land": "720",
+   "lp_threads": 0,
+   "preset": "ultrafast",
+   "scale": "bicubic",
+   "scene": "a,b,c,img,web",
+   "v_bitrate": 6000,
+   "vertical": 1,
+   "warmup": 15
+  },
+  "cpu_cores": {
+   "OBS main/UI": 0.016,
+   "Xvfb": 0.008,
+   "audio": 0.051,
+   "browser (CEF)": 0.084,
+   "compositing (graphics thread + llvmpipe)": 2.146,
+   "media decode (ffmpeg sources)": 0.862,
+   "other OBS": 0.11,
+   "video output threads": 0.011,
+   "x264 landscape": 0.022,
+   "x264 vertical": 0.041
+  },
+  "cpu_cores_obs_total": 3.341,
+  "cpu_threads": {
+   "obs-browser-pag/Compositor": 0.012,
+   "obs-browser-pag/VizCompositorTh": 0.044,
+   "obs-browser-pag/obs-browser-pag": 0.019,
+   "obs/CrBrowserMain": 0.061,
+   "obs/audio-io: audio": 0.051,
+   "obs/av:h264:dfN": 0.781,
+   "obs/libobs: graphic": 0.043,
+   "obs/llvmpipe-N": 2.146,
+   "obs/mp_media_thread": 0.073,
+   "obs/obs": 0.016,
+   "obs/video-io: video": 0.011,
+   "obs/x264-land": 0.022,
+   "obs/x264-vert": 0.041
+  },
+  "encoding_lag_log": [],
+  "fps": {
+   "mean": 4.979629629629629,
+   "min": 4.0
+  },
+  "gl_renderer": "Mesa llvmpipe (LLVM 20.1.2, 256 bits)",
+  "host": {
+   "affinity": 4,
+   "cpus": 4,
+   "model": "Intel(R) Xeon(R) Processor @ 2.10GHz"
+  },
+  "label": "cost_ultrafast_720p_v1_lp0",
+  "land_out_fps": 5.013489208633094,
+  "land_out_frames": 446,
+  "mem_mb": {
+   "pss_max": 1127,
+   "rss_max": 1663
+  },
+  "obs_version": "32.2.0",
+  "outputs_log": {
+   "Landscape recording": {
+    "attempted": 538,
+    "drawn": 535,
+    "encoder_skipped": 5,
+    "lagged": 3,
+    "output": 530
+   },
+   "Vertical recording": {
+    "attempted": 539,
+    "drawn": 536,
+    "encoder_skipped": 6,
+    "lagged": 3,
+    "output": 530
+   }
+  },
+  "render_frames": 445,
+  "render_lagged": 2,
+  "vert_out_fps": 5.002248201438849,
+  "vert_out_frames": 445
+ },
+ "cost_veryfast_1080p_v0_lp0": {
+  "avg_frame_ms": 100.99458975555555,
+  "config": {
+   "bitrate": 6000,
+   "cpus": "",
+   "duration": 90,
+   "fps": 5,
+   "land": "1080",
+   "lp_threads": 0,
+   "preset": "veryfast",
+   "scale": "bicubic",
+   "scene": "a,b,c,img,web",
+   "v_bitrate": 6000,
+   "vertical": 0,
+   "warmup": 15
+  },
+  "cpu_cores": {
+   "OBS main/UI": 0.016,
+   "Xvfb": 0.009,
+   "audio": 0.029,
+   "browser (CEF)": 0.043,
+   "compositing (graphics thread + llvmpipe)": 1.19,
+   "media decode (ffmpeg sources)": 0.791,
+   "other OBS": 0.067,
+   "video output threads": 0.009,
+   "x264 landscape": 0.186
+  },
+  "cpu_cores_obs_total": 2.33,
+  "cpu_threads": {
+   "obs-browser-pag/VizCompositorTh": 0.022,
+   "obs/CrBrowserMain": 0.028,
+   "obs/audio-io: audio": 0.029,
+   "obs/av:h264:dfN": 0.715,
+   "obs/libobs: graphic": 0.032,
+   "obs/llvmpipe-N": 1.19,
+   "obs/mp_media_thread": 0.07,
+   "obs/obs": 0.016,
+   "obs/x264-land": 0.186
+  },
+  "encoding_lag_log": [],
+  "fps": {
+   "mean": 5.0,
+   "min": 5.0
+  },
+  "gl_renderer": "Mesa llvmpipe (LLVM 20.1.2, 256 bits)",
+  "host": {
+   "affinity": 4,
+   "cpus": 4,
+   "model": "Intel(R) Xeon(R) Processor @ 2.10GHz"
+  },
+  "label": "cost_veryfast_1080p_v0_lp0",
+  "land_out_fps": 5.0,
+  "land_out_frames": 445,
+  "mem_mb": {
+   "pss_max": 1164,
+   "rss_max": 1575
+  },
+  "obs_version": "32.2.0",
+  "outputs_log": {
+   "Landscape recording": {
+    "output": 531
+   }
+  },
+  "render_frames": 445,
+  "render_lagged": 0,
+  "vert_out_fps": null,
+  "vert_out_frames": null
+ },
+ "cost_veryfast_1080p_v0_lp0_cam720": {
+  "avg_frame_ms": 76.40301713333334,
+  "config": {
+   "bitrate": 6000,
+   "cam_res": "720",
+   "cpus": "",
+   "duration": 90,
+   "fps": 5,
+   "land": "1080",
+   "lp_threads": 0,
+   "preset": "veryfast",
+   "scale": "bicubic",
+   "scene": "a,b,c,img,web",
+   "v_bitrate": 6000,
+   "vertical": 0,
+   "warmup": 15
+  },
+  "cpu_cores": {
+   "OBS main/UI": 0.018,
+   "Xvfb": 0.011,
+   "audio": 0.032,
+   "browser (CEF)": 0.046,
+   "compositing (graphics thread + llvmpipe)": 0.971,
+   "media decode (ffmpeg sources)": 0.652,
+   "other OBS": 0.062,
+   "video output threads": 0.01,
+   "x264 landscape": 0.23
+  },
+  "cpu_cores_obs_total": 2.02,
+  "cpu_threads": {
+   "Xvfb/Xvfb": 0.011,
+   "obs-browser-pag/VizCompositorTh": 0.023,
+   "obs-browser-pag/obs-browser-pag": 0.01,
+   "obs/CrBrowserMain": 0.029,
+   "obs/audio-io: audio": 0.032,
+   "obs/av:h264:dfN": 0.597,
+   "obs/libobs: graphic": 0.024,
+   "obs/llvmpipe-N": 0.971,
+   "obs/mp_media_thread": 0.047,
+   "obs/obs": 0.018,
+   "obs/x264-land": 0.23
+  },
+  "encoding_lag_log": [],
+  "fps": {
+   "mean": 5.0,
+   "min": 5.0
+  },
+  "gl_renderer": "Mesa llvmpipe (LLVM 20.1.2, 256 bits)",
+  "host": {
+   "affinity": 4,
+   "cpus": 4,
+   "model": "Intel(R) Xeon(R) Processor @ 2.10GHz"
+  },
+  "label": "cost_veryfast_1080p_v0_lp0_cam720",
+  "land_enc_skipped": 0,
+  "land_out_fps": 5.0,
+  "land_out_frames": 445,
+  "land_video_total": 445,
+  "mem_mb": {
+   "pss_max": 1000,
+   "rss_max": 1412
+  },
+  "obs_version": "32.2.0",
+  "outputs_log": {
+   "Landscape recording": {
+    "output": 531
+   }
+  },
+  "render_frames": 445,
+  "render_lagged": 0,
+  "render_ticks": 445,
+  "vert_enc_skipped": null,
+  "vert_out_fps": null,
+  "vert_out_frames": null,
+  "vert_video_total": null
+ },
+ "cost_veryfast_1080p_v0_lp0_scene-a": {
+  "avg_frame_ms": 36.82404894444444,
+  "config": {
+   "bitrate": 6000,
+   "cam_res": "1080",
+   "cpus": "",
+   "duration": 90,
+   "fps": 5,
+   "land": "1080",
+   "lp_threads": 0,
+   "preset": "veryfast",
+   "scale": "bicubic",
+   "scene": "a",
+   "v_bitrate": 6000,
+   "vertical": 0,
+   "warmup": 15
+  },
+  "cpu_cores": {
+   "OBS main/UI": 0.016,
+   "Xvfb": 0.011,
+   "audio": 0.031,
+   "compositing (graphics thread + llvmpipe)": 0.537,
+   "media decode (ffmpeg sources)": 0.24,
+   "other OBS": 0.025,
+   "video output threads": 0.01,
+   "x264 landscape": 0.168
+  },
+  "cpu_cores_obs_total": 1.028,
+  "cpu_threads": {
+   "Xvfb/Xvfb": 0.011,
+   "obs/audio-io: audio": 0.031,
+   "obs/av:h264:dfN": 0.214,
+   "obs/libobs: graphic": 0.017,
+   "obs/llvmpipe-N": 0.537,
+   "obs/mp_media_thread": 0.025,
+   "obs/obs": 0.016,
+   "obs/x264-land": 0.168
+  },
+  "encoding_lag_log": [],
+  "fps": {
+   "mean": 5.0,
+   "min": 5.0
+  },
+  "gl_renderer": "Mesa llvmpipe (LLVM 20.1.2, 256 bits)",
+  "host": {
+   "affinity": 4,
+   "cpus": 4,
+   "model": "Intel(R) Xeon(R) Processor @ 2.10GHz"
+  },
+  "label": "cost_veryfast_1080p_v0_lp0_scene-a",
+  "land_enc_skipped": 0,
+  "land_out_fps": 5.0,
+  "land_out_frames": 445,
+  "land_video_total": 445,
+  "mem_mb": {
+   "pss_max": 698,
+   "rss_max": 759
+  },
+  "obs_version": "32.2.0",
+  "outputs_log": {
+   "Landscape recording": {
+    "output": 531
+   }
+  },
+  "render_frames": 445,
+  "render_lagged": 0,
+  "render_ticks": 445,
+  "vert_enc_skipped": null,
+  "vert_out_fps": null,
+  "vert_out_frames": null,
+  "vert_video_total": null
+ },
+ "cost_veryfast_1080p_v0_lp0_scene-a+b+c": {
+  "avg_frame_ms": 80.09243397777777,
+  "config": {
+   "bitrate": 6000,
+   "cam_res": "1080",
+   "cpus": "",
+   "duration": 90,
+   "fps": 5,
+   "land": "1080",
+   "lp_threads": 0,
+   "preset": "veryfast",
+   "scale": "bicubic",
+   "scene": "a,b,c",
+   "v_bitrate": 6000,
+   "vertical": 0,
+   "warmup": 15
+  },
+  "cpu_cores": {
+   "OBS main/UI": 0.017,
+   "Xvfb": 0.011,
+   "audio": 0.031,
+   "compositing (graphics thread + llvmpipe)": 0.94,
+   "media decode (ffmpeg sources)": 0.824,
+   "other OBS": 0.038,
+   "video output threads": 0.009,
+   "x264 landscape": 0.175
+  },
+  "cpu_cores_obs_total": 2.035,
+  "cpu_threads": {
+   "Xvfb/Xvfb": 0.011,
+   "obs/audio-io: audio": 0.031,
+   "obs/av:h264:dfN": 0.743,
+   "obs/libobs: graphic": 0.032,
+   "obs/llvmpipe-N": 0.94,
+   "obs/mp_media_thread": 0.073,
+   "obs/obs": 0.017,
+   "obs/x264-land": 0.175
+  },
+  "encoding_lag_log": [],
+  "fps": {
+   "mean": 5.0,
+   "min": 5.0
+  },
+  "gl_renderer": "Mesa llvmpipe (LLVM 20.1.2, 256 bits)",
+  "host": {
+   "affinity": 4,
+   "cpus": 4,
+   "model": "Intel(R) Xeon(R) Processor @ 2.10GHz"
+  },
+  "label": "cost_veryfast_1080p_v0_lp0_scene-a+b+c",
+  "land_enc_skipped": 0,
+  "land_out_fps": 5.0,
+  "land_out_frames": 445,
+  "land_video_total": 445,
+  "mem_mb": {
+   "pss_max": 937,
+   "rss_max": 997
+  },
+  "obs_version": "32.2.0",
+  "outputs_log": {
+   "Landscape recording": {
+    "output": 531
+   }
+  },
+  "render_frames": 445,
+  "render_lagged": 0,
+  "render_ticks": 445,
+  "vert_enc_skipped": null,
+  "vert_out_fps": null,
+  "vert_out_frames": null,
+  "vert_video_total": null
+ },
+ "cost_veryfast_1080p_v0_lp0_scene-img": {
+  "avg_frame_ms": 17.16527417777778,
+  "config": {
+   "bitrate": 6000,
+   "cam_res": "1080",
+   "cpus": "",
+   "duration": 90,
+   "fps": 5,
+   "land": "1080",
+   "lp_threads": 0,
+   "preset": "veryfast",
+   "scale": "bicubic",
+   "scene": "img",
+   "v_bitrate": 6000,
+   "vertical": 0,
+   "warmup": 15
+  },
+  "cpu_cores": {
+   "OBS main/UI": 0.001,
+   "Xvfb": 0.006,
+   "audio": 0.01,
+   "compositing (graphics thread + llvmpipe)": 0.269,
+   "media decode (ffmpeg sources)": 0.001,
+   "other OBS": 0.017,
+   "video output threads": 0.01,
+   "x264 landscape": 0.057
+  },
+  "cpu_cores_obs_total": 0.364,
+  "cpu_threads": {
+   "obs/audio-io: audio": 0.01,
+   "obs/libobs: graphic": 0.01,
+   "obs/llvmpipe-N": 0.269,
+   "obs/x264-land": 0.057
+  },
+  "encoding_lag_log": [],
+  "fps": {
+   "mean": 5.0,
+   "min": 5.0
+  },
+  "gl_renderer": "Mesa llvmpipe (LLVM 20.1.2, 256 bits)",
+  "host": {
+   "affinity": 4,
+   "cpus": 4,
+   "model": "Intel(R) Xeon(R) Processor @ 2.10GHz"
+  },
+  "label": "cost_veryfast_1080p_v0_lp0_scene-img",
+  "land_enc_skipped": 0,
+  "land_out_fps": 5.0,
+  "land_out_frames": 445,
+  "land_video_total": 445,
+  "mem_mb": {
+   "pss_max": 599,
+   "rss_max": 659
+  },
+  "obs_version": "32.2.0",
+  "outputs_log": {
+   "Landscape recording": {
+    "output": 531
+   }
+  },
+  "render_frames": 445,
+  "render_lagged": 0,
+  "render_ticks": 445,
+  "vert_enc_skipped": null,
+  "vert_out_fps": null,
+  "vert_out_frames": null,
+  "vert_video_total": null
+ },
+ "cost_veryfast_1080p_v0_lp0_scene-img+web": {
+  "avg_frame_ms": 26.92234407777778,
+  "config": {
+   "bitrate": 6000,
+   "cam_res": "1080",
+   "cpus": "",
+   "duration": 90,
+   "fps": 5,
+   "land": "1080",
+   "lp_threads": 0,
+   "preset": "veryfast",
+   "scale": "bicubic",
+   "scene": "img,web",
+   "v_bitrate": 6000,
+   "vertical": 0,
+   "warmup": 15
+  },
+  "cpu_cores": {
+   "OBS main/UI": 0.005,
+   "Xvfb": 0.006,
+   "audio": 0.011,
+   "browser (CEF)": 0.046,
+   "compositing (graphics thread + llvmpipe)": 0.437,
+   "media decode (ffmpeg sources)": 0.001,
+   "other OBS": 0.049,
+   "video output threads": 0.01,
+   "x264 landscape": 0.105
+  },
+  "cpu_cores_obs_total": 0.664,
+  "cpu_threads": {
+   "obs-browser-pag/VizCompositorTh": 0.023,
+   "obs-browser-pag/obs-browser-pag": 0.011,
+   "obs/CrBrowserMain": 0.029,
+   "obs/audio-io: audio": 0.011,
+   "obs/libobs: graphic": 0.011,
+   "obs/llvmpipe-N": 0.437,
+   "obs/video-io: video": 0.01,
+   "obs/x264-land": 0.105
+  },
+  "encoding_lag_log": [],
+  "fps": {
+   "mean": 5.0,
+   "min": 5.0
+  },
+  "gl_renderer": "Mesa llvmpipe (LLVM 20.1.2, 256 bits)",
+  "host": {
+   "affinity": 4,
+   "cpus": 4,
+   "model": "Intel(R) Xeon(R) Processor @ 2.10GHz"
+  },
+  "label": "cost_veryfast_1080p_v0_lp0_scene-img+web",
+  "land_enc_skipped": 0,
+  "land_out_fps": 5.0,
+  "land_out_frames": 445,
+  "land_video_total": 445,
+  "mem_mb": {
+   "pss_max": 808,
+   "rss_max": 1218
+  },
+  "obs_version": "32.2.0",
+  "outputs_log": {
+   "Landscape recording": {
+    "output": 531
+   }
+  },
+  "render_frames": 445,
+  "render_lagged": 0,
+  "render_ticks": 445,
+  "vert_enc_skipped": null,
+  "vert_out_fps": null,
+  "vert_out_frames": null,
+  "vert_video_total": null
+ },
+ "cost_veryfast_1080p_v1_lp0": {
+  "avg_frame_ms": 184.05278926966292,
+  "config": {
+   "bitrate": 6000,
+   "cpus": "",
+   "duration": 90,
+   "fps": 5,
+   "land": "1080",
+   "lp_threads": 0,
+   "preset": "veryfast",
+   "scale": "bicubic",
+   "scene": "a,b,c,img,web",
+   "v_bitrate": 6000,
+   "vertical": 1,
+   "warmup": 15
+  },
+  "cpu_cores": {
+   "OBS main/UI": 0.016,
+   "Xvfb": 0.007,
+   "audio": 0.047,
+   "browser (CEF)": 0.086,
+   "compositing (graphics thread + llvmpipe)": 1.859,
+   "media decode (ffmpeg sources)": 0.844,
+   "other OBS": 0.109,
+   "video output threads": 0.021,
+   "x264 landscape": 0.202,
+   "x264 vertical": 0.215
+  },
+  "cpu_cores_obs_total": 3.398,
+  "cpu_threads": {
+   "obs-browser-pag/Compositor": 0.013,
+   "obs-browser-pag/VizCompositorTh": 0.044,
+   "obs-browser-pag/obs-browser-pag": 0.02,
+   "obs/CrBrowserMain": 0.059,
+   "obs/audio-io: audio": 0.047,
+   "obs/av:h264:dfN": 0.763,
+   "obs/libobs: graphic": 0.044,
+   "obs/llvmpipe-N": 1.859,
+   "obs/mp_media_thread": 0.073,
+   "obs/obs": 0.016,
+   "obs/video-io: video": 0.021,
+   "obs/x264-land": 0.202,
+   "obs/x264-vert": 0.215
+  },
+  "encoding_lag_log": [],
+  "fps": {
+   "mean": 4.977528089887641,
+   "min": 4.0
+  },
+  "gl_renderer": "Mesa llvmpipe (LLVM 20.1.2, 256 bits)",
+  "host": {
+   "affinity": 4,
+   "cpus": 4,
+   "model": "Intel(R) Xeon(R) Processor @ 2.10GHz"
+  },
+  "label": "cost_veryfast_1080p_v1_lp0",
+  "land_out_fps": 4.977324263038549,
+  "land_out_frames": 439,
+  "mem_mb": {
+   "pss_max": 1592,
+   "rss_max": 2127
+  },
+  "obs_version": "32.2.0",
+  "outputs_log": {
+   "Landscape recording": {
+    "attempted": 552,
+    "drawn": 548,
+    "encoder_skipped": 17,
+    "lagged": 4,
+    "output": 531
+   },
+   "Vertical recording": {
+    "attempted": 552,
+    "drawn": 548,
+    "encoder_skipped": 17,
+    "lagged": 4,
+    "output": 531
+   }
+  },
+  "render_frames": 441,
+  "render_lagged": 3,
+  "vert_out_fps": 4.988662131519274,
+  "vert_out_frames": 440
+ },
+ "cost_veryfast_1080p_v1_lp0_cam720": {
+  "avg_frame_ms": 131.31434533333334,
+  "config": {
+   "bitrate": 6000,
+   "cam_res": "720",
+   "cpus": "",
+   "duration": 90,
+   "fps": 5,
+   "land": "1080",
+   "lp_threads": 0,
+   "preset": "veryfast",
+   "scale": "bicubic",
+   "scene": "a,b,c,img,web",
+   "v_bitrate": 6000,
+   "vertical": 1,
+   "warmup": 15
+  },
+  "cpu_cores": {
+   "OBS main/UI": 0.016,
+   "Xvfb": 0.009,
+   "audio": 0.049,
+   "browser (CEF)": 0.082,
+   "compositing (graphics thread + llvmpipe)": 1.449,
+   "media decode (ffmpeg sources)": 0.608,
+   "other OBS": 0.097,
+   "video output threads": 0.02,
+   "x264 landscape": 0.209,
+   "x264 vertical": 0.224
+  },
+  "cpu_cores_obs_total": 2.755,
+  "cpu_threads": {
+   "obs-browser-pag/Compositor": 0.012,
+   "obs-browser-pag/VizCompositorTh": 0.042,
+   "obs-browser-pag/obs-browser-pag": 0.019,
+   "obs/CrBrowserMain": 0.055,
+   "obs/audio-io: audio": 0.049,
+   "obs/av:h264:dfN": 0.556,
+   "obs/libobs: graphic": 0.034,
+   "obs/llvmpipe-N": 1.449,
+   "obs/mp_media_thread": 0.044,
+   "obs/obs": 0.016,
+   "obs/video-io: video": 0.02,
+   "obs/x264-land": 0.209,
+   "obs/x264-vert": 0.224
+  },
+  "encoding_lag_log": [],
+  "fps": {
+   "mean": 5.0,
+   "min": 5.0
+  },
+  "gl_renderer": "Mesa llvmpipe (LLVM 20.1.2, 256 bits)",
+  "host": {
+   "affinity": 4,
+   "cpus": 4,
+   "model": "Intel(R) Xeon(R) Processor @ 2.10GHz"
+  },
+  "label": "cost_veryfast_1080p_v1_lp0_cam720",
+  "land_enc_skipped": 0,
+  "land_out_fps": 4.98876404494382,
+  "land_out_frames": 444,
+  "land_video_total": 445,
+  "mem_mb": {
+   "pss_max": 1382,
+   "rss_max": 1915
+  },
+  "obs_version": "32.2.0",
+  "outputs_log": {
+   "Landscape recording": {
+    "output": 531
+   },
+   "Vertical recording": {
+    "output": 531
+   }
+  },
+  "render_frames": 445,
+  "render_lagged": 0,
+  "render_ticks": 445,
+  "vert_enc_skipped": 0,
+  "vert_out_fps": 5.0,
+  "vert_out_frames": 445,
+  "vert_video_total": 445
+ },
+ "cost_veryfast_1080p_v1_lp0_noavx2": {
+  "avg_frame_ms": 308.71183346153845,
+  "config": {
+   "bitrate": 6000,
+   "cam_res": "1080",
+   "cpus": "",
+   "duration": 90,
+   "fps": 3,
+   "land": "1080",
+   "lp_threads": 0,
+   "no_avx2": true,
+   "preset": "veryfast",
+   "scale": "bicubic",
+   "scene": "a,b,c,img,web",
+   "v_bitrate": 6000,
+   "v_res": "1080",
+   "vertical": 1,
+   "warmup": 15
+  },
+  "cpu_cores": {
+   "OBS main/UI": 0.022,
+   "Xvfb": 0.009,
+   "audio": 0.051,
+   "browser (CEF)": 0.062,
+   "compositing (graphics thread + llvmpipe)": 2.004,
+   "media decode (ffmpeg sources)": 0.921,
+   "other OBS": 0.08,
+   "video output threads": 0.017,
+   "x264 landscape": 0.142,
+   "x264 vertical": 0.152
+  },
+  "cpu_cores_obs_total": 3.451,
+  "cpu_threads": {
+   "obs-browser-pag/VizCompositorTh": 0.031,
+   "obs-browser-pag/obs-browser-pag": 0.015,
+   "obs/CrBrowserMain": 0.042,
+   "obs/audio-io: audio": 0.051,
+   "obs/av:h264:dfN": 0.826,
+   "obs/libobs: graphic": 0.032,
+   "obs/llvmpipe-N": 2.004,
+   "obs/mp_media_thread": 0.086,
+   "obs/obs": 0.022,
+   "obs/video-io: video": 0.017,
+   "obs/x264-land": 0.142,
+   "obs/x264-vert": 0.152
+  },
+  "encoding_lag_log": [],
+  "fps": {
+   "mean": 2.9835164864999997,
+   "min": 2.2500000022499997
+  },
+  "gl_renderer": "Mesa llvmpipe (LLVM 20.1.2, 128 bits)",
+  "host": {
+   "affinity": 4,
+   "cpus": 4,
+   "model": "Intel(R) Xeon(R) Processor @ 2.10GHz"
+  },
+  "label": "cost_veryfast_1080p_v1_lp0_noavx2",
+  "land_enc_skipped": 0,
+  "land_out_fps": 3.027941667594345,
+  "land_out_frames": 272,
+  "land_video_total": 270,
+  "mem_mb": {
+   "pss_max": 1624,
+   "rss_max": 2154
+  },
+  "obs_version": "32.2.0",
+  "outputs_log": {},
+  "render_frames": 268,
+  "render_lagged": 2,
+  "render_ticks": 270,
+  "vert_enc_skipped": 0,
+  "vert_out_fps": 3.0168095291105423,
+  "vert_out_frames": 271,
+  "vert_video_total": 271
+ },
+ "cost_veryfast_1080p_v1_lp1": {
+  "avg_frame_ms": 395.79586413333334,
+  "config": {
+   "bitrate": 6000,
+   "cpus": "",
+   "duration": 90,
+   "fps": 5,
+   "land": "1080",
+   "lp_threads": 1,
+   "preset": "veryfast",
+   "scale": "bicubic",
+   "scene": "a,b,c,img,web",
+   "v_bitrate": 6000,
+   "vertical": 1,
+   "warmup": 15
+  },
+  "cpu_cores": {
+   "OBS main/UI": 0.018,
+   "Xvfb": 0.01,
+   "audio": 0.02,
+   "browser (CEF)": 0.069,
+   "compositing (graphics thread + llvmpipe)": 0.872,
+   "media decode (ffmpeg sources)": 0.873,
+   "other OBS": 0.076,
+   "video output threads": 0.021,
+   "x264 landscape": 0.179,
+   "x264 vertical": 0.202
+  },
+  "cpu_cores_obs_total": 2.33,
+  "cpu_threads": {
+   "Xvfb/Xvfb": 0.01,
+   "obs-browser-pag/Compositor": 0.012,
+   "obs-browser-pag/VizCompositorTh": 0.033,
+   "obs-browser-pag/obs-browser-pag": 0.016,
+   "obs/CrBrowserMain": 0.045,
+   "obs/audio-io: audio": 0.02,
+   "obs/av:h264:dfN": 0.79,
+   "obs/libobs: graphic": 0.024,
+   "obs/llvmpipe-N": 0.872,
+   "obs/mp_media_thread": 0.076,
+   "obs/obs": 0.018,
+   "obs/video-io: video": 0.021,
+   "obs/x264-land": 0.179,
+   "obs/x264-vert": 0.202
+  },
+  "encoding_lag_log": [],
+  "fps": {
+   "mean": 2.5476190476190474,
+   "min": 2.0
+  },
+  "gl_renderer": "Mesa llvmpipe (LLVM 20.1.2, 256 bits)",
+  "host": {
+   "affinity": 4,
+   "cpus": 4,
+   "model": "Intel(R) Xeon(R) Processor @ 2.10GHz"
+  },
+  "label": "cost_veryfast_1080p_v1_lp1",
+  "land_out_fps": 1.8449769377882776,
+  "land_out_frames": 164,
+  "mem_mb": {
+   "pss_max": 1667,
+   "rss_max": 2202
+  },
+  "obs_version": "32.2.0",
+  "outputs_log": {
+   "Landscape recording": {
+    "attempted": 555,
+    "drawn": 281,
+    "encoder_skipped": 0,
+    "lagged": 274,
+    "output": 285
+   }
+  },
+  "render_frames": 445,
+  "render_lagged": 219,
+  "vert_out_fps": 1.8449769377882776,
+  "vert_out_frames": 164
+ },
+ "cost_veryfast_1080p_v1_lp2": {
+  "avg_frame_ms": 242.17168497777777,
+  "config": {
+   "bitrate": 6000,
+   "cpus": "",
+   "duration": 90,
+   "fps": 5,
+   "land": "1080",
+   "lp_threads": 2,
+   "preset": "veryfast",
+   "scale": "bicubic",
+   "scene": "a,b,c,img,web",
+   "v_bitrate": 6000,
+   "vertical": 1,
+   "warmup": 15
+  },
+  "cpu_cores": {
+   "OBS main/UI": 0.017,
+   "Xvfb": 0.008,
+   "audio": 0.026,
+   "browser (CEF)": 0.083,
+   "compositing (graphics thread + llvmpipe)": 1.541,
+   "media decode (ffmpeg sources)": 0.85,
+   "other OBS": 0.101,
+   "video output threads": 0.021,
+   "x264 landscape": 0.199,
+   "x264 vertical": 0.209
+  },
+  "cpu_cores_obs_total": 3.046,
+  "cpu_threads": {
+   "obs-browser-pag/Compositor": 0.013,
+   "obs-browser-pag/VizCompositorTh": 0.042,
+   "obs-browser-pag/obs-browser-pag": 0.019,
+   "obs/CrBrowserMain": 0.058,
+   "obs/audio-io: audio": 0.026,
+   "obs/av:h264:dfN": 0.769,
+   "obs/libobs: graphic": 0.037,
+   "obs/llvmpipe-N": 1.541,
+   "obs/mp_media_thread": 0.074,
+   "obs/obs": 0.017,
+   "obs/video-io: video": 0.021,
+   "obs/x264-land": 0.199,
+   "obs/x264-vert": 0.209
+  },
+  "encoding_lag_log": [],
+  "fps": {
+   "mean": 4.144444444444445,
+   "min": 3.0
+  },
+  "gl_renderer": "Mesa llvmpipe (LLVM 20.1.2, 256 bits)",
+  "host": {
+   "affinity": 4,
+   "cpus": 4,
+   "model": "Intel(R) Xeon(R) Processor @ 2.10GHz"
+  },
+  "label": "cost_veryfast_1080p_v1_lp2",
+  "land_out_fps": 2.3224503534163583,
+  "land_out_frames": 207,
+  "mem_mb": {
+   "pss_max": 1649,
+   "rss_max": 2185
+  },
+  "obs_version": "32.2.0",
+  "outputs_log": {
+   "Landscape recording": {
+    "attempted": 550,
+    "drawn": 455,
+    "encoder_skipped": 0,
+    "lagged": 95,
+    "output": 526
+   },
+   "Vertical recording": {
+    "attempted": 550,
+    "drawn": 455,
+    "encoder_skipped": 0,
+    "lagged": 95,
+    "output": 486
+   }
+  },
+  "render_frames": 445,
+  "render_lagged": 75,
+  "vert_out_fps": 2.3224503534163583,
+  "vert_out_frames": 207
+ },
+ "cost_veryfast_1080p_v1_lp8": {
+  "avg_frame_ms": 168.63274016666668,
+  "config": {
+   "bitrate": 6000,
+   "cpus": "",
+   "duration": 90,
+   "fps": 5,
+   "land": "1080",
+   "lp_threads": 8,
+   "preset": "veryfast",
+   "scale": "bicubic",
+   "scene": "a,b,c,img,web",
+   "v_bitrate": 6000,
+   "vertical": 1,
+   "warmup": 15
+  },
+  "cpu_cores": {
+   "OBS main/UI": 0.015,
+   "Xvfb": 0.007,
+   "audio": 0.048,
+   "browser (CEF)": 0.081,
+   "compositing (graphics thread + llvmpipe)": 1.812,
+   "media decode (ffmpeg sources)": 0.789,
+   "other OBS": 0.108,
+   "video output threads": 0.02,
+   "x264 landscape": 0.189,
+   "x264 vertical": 0.199
+  },
+  "cpu_cores_obs_total": 3.261,
+  "cpu_threads": {
+   "obs-browser-pag/Compositor": 0.012,
+   "obs-browser-pag/VizCompositorTh": 0.042,
+   "obs-browser-pag/obs-browser-pag": 0.019,
+   "obs/CrBrowserMain": 0.056,
+   "obs/audio-io: audio": 0.048,
+   "obs/av:h264:dfN": 0.712,
+   "obs/libobs: graphic": 0.046,
+   "obs/llvmpipe-N": 1.812,
+   "obs/mp_media_thread": 0.07,
+   "obs/obs": 0.015,
+   "obs/video-io: video": 0.02,
+   "obs/x264-land": 0.189,
+   "obs/x264-vert": 0.199
+  },
+  "encoding_lag_log": [],
+  "fps": {
+   "mean": 4.988888888888889,
+   "min": 4.0
+  },
+  "gl_renderer": "Mesa llvmpipe (LLVM 20.1.2, 256 bits)",
+  "host": {
+   "affinity": 4,
+   "cpus": 4,
+   "model": "Intel(R) Xeon(R) Processor @ 2.10GHz"
+  },
+  "label": "cost_veryfast_1080p_v1_lp8",
+  "land_out_fps": 5.026425278308783,
+  "land_out_frames": 447,
+  "mem_mb": {
+   "pss_max": 1552,
+   "rss_max": 2088
+  },
+  "obs_version": "32.2.0",
+  "outputs_log": {
+   "Landscape recording": {
+    "attempted": 551,
+    "drawn": 548,
+    "encoder_skipped": 17,
+    "lagged": 3,
+    "output": 531
+   },
+   "Vertical recording": {
+    "attempted": 552,
+    "drawn": 549,
+    "encoder_skipped": 18,
+    "lagged": 3,
+    "output": 531
+   }
+  },
+  "render_frames": 445,
+  "render_lagged": 1,
+  "vert_out_fps": 5.026425278308783,
+  "vert_out_frames": 447
+ },
+ "cost_veryfast_720p_v0_lp0": {
+  "avg_frame_ms": 115.43144764444443,
+  "config": {
+   "bitrate": 6000,
+   "cpus": "",
+   "duration": 90,
+   "fps": 5,
+   "land": "720",
+   "lp_threads": 0,
+   "preset": "veryfast",
+   "scale": "bicubic",
+   "scene": "a,b,c,img,web",
+   "v_bitrate": 6000,
+   "vertical": 0,
+   "warmup": 15
+  },
+  "cpu_cores": {
+   "OBS main/UI": 0.016,
+   "Xvfb": 0.009,
+   "audio": 0.028,
+   "browser (CEF)": 0.044,
+   "compositing (graphics thread + llvmpipe)": 1.4,
+   "media decode (ffmpeg sources)": 0.792,
+   "other OBS": 0.066,
+   "video output threads": 0.005,
+   "x264 landscape": 0.109
+  },
+  "cpu_cores_obs_total": 2.459,
+  "cpu_threads": {
+   "obs-browser-pag/VizCompositorTh": 0.022,
+   "obs/CrBrowserMain": 0.028,
+   "obs/audio-io: audio": 0.028,
+   "obs/av:h264:dfN": 0.714,
+   "obs/libobs: graphic": 0.031,
+   "obs/llvmpipe-N": 1.4,
+   "obs/mp_media_thread": 0.071,
+   "obs/obs": 0.016,
+   "obs/x264-land": 0.109
+  },
+  "encoding_lag_log": [],
+  "fps": {
+   "mean": 5.0,
+   "min": 5.0
+  },
+  "gl_renderer": "Mesa llvmpipe (LLVM 20.1.2, 256 bits)",
+  "host": {
+   "affinity": 4,
+   "cpus": 4,
+   "model": "Intel(R) Xeon(R) Processor @ 2.10GHz"
+  },
+  "label": "cost_veryfast_720p_v0_lp0",
+  "land_out_fps": 5.0,
+  "land_out_frames": 445,
+  "mem_mb": {
+   "pss_max": 1002,
+   "rss_max": 1413
+  },
+  "obs_version": "32.2.0",
+  "outputs_log": {
+   "Landscape recording": {
+    "output": 531
+   }
+  },
+  "render_frames": 445,
+  "render_lagged": 0,
+  "vert_out_fps": null,
+  "vert_out_frames": null
+ },
+ "cost_veryfast_720p_v1_lp0": {
+  "avg_frame_ms": 175.4016650888889,
+  "config": {
+   "bitrate": 6000,
+   "cpus": "",
+   "duration": 90,
+   "fps": 5,
+   "land": "720",
+   "lp_threads": 0,
+   "preset": "veryfast",
+   "scale": "bicubic",
+   "scene": "a,b,c,img,web",
+   "v_bitrate": 6000,
+   "vertical": 1,
+   "warmup": 15
+  },
+  "cpu_cores": {
+   "OBS main/UI": 0.015,
+   "Xvfb": 0.007,
+   "audio": 0.043,
+   "browser (CEF)": 0.078,
+   "compositing (graphics thread + llvmpipe)": 1.91,
+   "media decode (ffmpeg sources)": 0.746,
+   "other OBS": 0.1,
+   "video output threads": 0.015,
+   "x264 landscape": 0.105,
+   "x264 vertical": 0.189
+  },
+  "cpu_cores_obs_total": 3.2,
+  "cpu_threads": {
+   "obs-browser-pag/Compositor": 0.011,
+   "obs-browser-pag/VizCompositorTh": 0.04,
+   "obs-browser-pag/obs-browser-pag": 0.018,
+   "obs/CrBrowserMain": 0.053,
+   "obs/audio-io: audio": 0.043,
+   "obs/av:h264:dfN": 0.67,
+   "obs/libobs: graphic": 0.041,
+   "obs/llvmpipe-N": 1.91,
+   "obs/mp_media_thread": 0.069,
+   "obs/obs": 0.015,
+   "obs/video-io: video": 0.015,
+   "obs/x264-land": 0.105,
+   "obs/x264-vert": 0.189
+  },
+  "encoding_lag_log": [],
+  "fps": {
+   "mean": 4.988888888888889,
+   "min": 4.0
+  },
+  "gl_renderer": "Mesa llvmpipe (LLVM 20.1.2, 256 bits)",
+  "host": {
+   "affinity": 4,
+   "cpus": 4,
+   "model": "Intel(R) Xeon(R) Processor @ 2.10GHz"
+  },
+  "label": "cost_veryfast_720p_v1_lp0",
+  "land_out_fps": 5.0,
+  "land_out_frames": 445,
+  "mem_mb": {
+   "pss_max": 1404,
+   "rss_max": 1939
+  },
+  "obs_version": "32.2.0",
+  "outputs_log": {
+   "Landscape recording": {
+    "attempted": 551,
+    "drawn": 545,
+    "encoder_skipped": 14,
+    "lagged": 6,
+    "output": 531
+   },
+   "Vertical recording": {
+    "attempted": 552,
+    "drawn": 546,
+    "encoder_skipped": 15,
+    "lagged": 6,
+    "output": 531
+   }
+  },
+  "render_frames": 445,
+  "render_lagged": 1,
+  "vert_out_fps": 5.0,
+  "vert_out_frames": 445
+ },
+ "cost_veryfast_720p_v1_lp0_bilinear": {
+  "avg_frame_ms": 167.0703454888889,
+  "config": {
+   "bitrate": 6000,
+   "cpus": "",
+   "duration": 90,
+   "fps": 5,
+   "land": "720",
+   "lp_threads": 0,
+   "preset": "veryfast",
+   "scale": "bilinear",
+   "scene": "a,b,c,img,web",
+   "v_bitrate": 6000,
+   "vertical": 1,
+   "warmup": 15
+  },
+  "cpu_cores": {
+   "OBS main/UI": 0.015,
+   "Xvfb": 0.007,
+   "audio": 0.045,
+   "browser (CEF)": 0.081,
+   "compositing (graphics thread + llvmpipe)": 1.76,
+   "media decode (ffmpeg sources)": 0.777,
+   "other OBS": 0.102,
+   "video output threads": 0.015,
+   "x264 landscape": 0.112,
+   "x264 vertical": 0.196
+  },
+  "cpu_cores_obs_total": 3.103,
+  "cpu_threads": {
+   "obs-browser-pag/Compositor": 0.012,
+   "obs-browser-pag/VizCompositorTh": 0.042,
+   "obs-browser-pag/obs-browser-pag": 0.019,
+   "obs/CrBrowserMain": 0.055,
+   "obs/audio-io: audio": 0.045,
+   "obs/av:h264:dfN": 0.698,
+   "obs/libobs: graphic": 0.041,
+   "obs/llvmpipe-N": 1.76,
+   "obs/mp_media_thread": 0.071,
+   "obs/obs": 0.015,
+   "obs/video-io: video": 0.015,
+   "obs/x264-land": 0.112,
+   "obs/x264-vert": 0.196
+  },
+  "encoding_lag_log": [],
+  "fps": {
+   "mean": 4.988888888888889,
+   "min": 4.0
+  },
+  "gl_renderer": "Mesa llvmpipe (LLVM 20.1.2, 256 bits)",
+  "host": {
+   "affinity": 4,
+   "cpus": 4,
+   "model": "Intel(R) Xeon(R) Processor @ 2.10GHz"
+  },
+  "label": "cost_veryfast_720p_v1_lp0_bilinear",
+  "land_out_fps": 5.0,
+  "land_out_frames": 445,
+  "mem_mb": {
+   "pss_max": 1388,
+   "rss_max": 1921
+  },
+  "obs_version": "32.2.0",
+  "outputs_log": {
+   "Landscape recording": {
+    "attempted": 551,
+    "drawn": 550,
+    "encoder_skipped": 19,
+    "lagged": 1,
+    "output": 531
+   },
+   "Vertical recording": {
+    "attempted": 552,
+    "drawn": 551,
+    "encoder_skipped": 20,
+    "lagged": 1,
+    "output": 531
+   }
+  },
+  "render_frames": 445,
+  "render_lagged": 1,
+  "vert_out_fps": 5.0,
+  "vert_out_frames": 445
+ },
+ "realtime_superfast_1080p_v0_lp0": {
+  "avg_frame_ms": 136.59921278333334,
+  "config": {
+   "bitrate": 6000,
+   "cam_res": "1080",
+   "cpus": "",
+   "duration": 120,
+   "fps": 30,
+   "land": "1080",
+   "lp_threads": 0,
+   "preset": "superfast",
+   "scale": "bicubic",
+   "scene": "a,b,c,img,web",
+   "v_bitrate": 6000,
+   "vertical": 0,
+   "warmup": 15
+  },
+  "cpu_cores": {
+   "OBS main/UI": 0.017,
+   "Xvfb": 0.007,
+   "audio": 0.03,
+   "browser (CEF)": 0.075,
+   "compositing (graphics thread + llvmpipe)": 1.894,
+   "media decode (ffmpeg sources)": 0.867,
+   "other OBS": 0.102,
+   "video output threads": 0.058,
+   "x264 landscape": 0.562
+  },
+  "cpu_cores_obs_total": 3.605,
+  "cpu_threads": {
+   "obs-browser-pag/Compositor": 0.013,
+   "obs-browser-pag/VizCompositorTh": 0.038,
+   "obs-browser-pag/obs-browser-pag": 0.015,
+   "obs/CrBrowserMain": 0.047,
+   "obs/audio-io: audio": 0.03,
+   "obs/av:h264:dfN": 0.784,
+   "obs/libobs: graphic": 0.05,
+   "obs/llvmpipe-N": 1.894,
+   "obs/mp_media_thread": 0.074,
+   "obs/obs": 0.017,
+   "obs/video-io: video": 0.058,
+   "obs/x264-land": 0.562
+  },
+  "encoding_lag_log": [],
+  "fps": {
+   "mean": 7.37155270869914,
+   "min": 5.62500005625
+  },
+  "gl_renderer": "Mesa llvmpipe (LLVM 20.1.2, 256 bits)",
+  "host": {
+   "affinity": 4,
+   "cpus": 4,
+   "model": "Intel(R) Xeon(R) Processor @ 2.10GHz"
+  },
+  "label": "realtime_superfast_1080p_v0_lp0",
+  "land_enc_skipped": 0,
+  "land_out_fps": 29.968904949995803,
+  "land_out_frames": 3566,
+  "land_video_total": 3566,
+  "mem_mb": {
+   "pss_max": 1116,
+   "rss_max": 1529
+  },
+  "obs_version": "32.2.0",
+  "outputs_log": {
+   "Landscape recording": {
+    "attempted": 4102,
+    "drawn": 1014,
+    "encoder_skipped": 0,
+    "lagged": 3088,
+    "output": 4079
+   }
+  },
+  "render_frames": 878,
+  "render_lagged": 2692,
+  "render_ticks": 3570,
+  "vert_enc_skipped": null,
+  "vert_out_fps": null,
+  "vert_out_frames": null,
+  "vert_video_total": null
+ },
+ "realtime_superfast_1080p_v1_lp0": {
+  "avg_frame_ms": 245.3953962,
+  "config": {
+   "bitrate": 6000,
+   "cam_res": "1080",
+   "cpus": "",
+   "duration": 120,
+   "fps": 30,
+   "land": "1080",
+   "lp_threads": 0,
+   "preset": "superfast",
+   "scale": "bicubic",
+   "scene": "a,b,c,img,web",
+   "v_bitrate": 6000,
+   "vertical": 1,
+   "warmup": 15
+  },
+  "cpu_cores": {
+   "OBS main/UI": 0.013,
+   "Xvfb": 0.006,
+   "audio": 0.026,
+   "browser (CEF)": 0.095,
+   "compositing (graphics thread + llvmpipe)": 1.505,
+   "media decode (ffmpeg sources)": 0.828,
+   "other OBS": 0.101,
+   "video output threads": 0.116,
+   "x264 landscape": 0.508,
+   "x264 vertical": 0.494
+  },
+  "cpu_cores_obs_total": 3.686,
+  "cpu_threads": {
+   "obs-browser-pag/Compositor": 0.016,
+   "obs-browser-pag/VizCompositorTh": 0.048,
+   "obs-browser-pag/obs-browser-pag": 0.02,
+   "obs/CrBrowserMain": 0.061,
+   "obs/audio-io: audio": 0.026,
+   "obs/av:h264:dfN": 0.751,
+   "obs/libobs: graphic": 0.035,
+   "obs/llvmpipe-N": 1.505,
+   "obs/mp_media_thread": 0.069,
+   "obs/obs": 0.013,
+   "obs/video-io: video": 0.116,
+   "obs/x264-land": 0.508,
+   "obs/x264-vert": 0.494
+  },
+  "encoding_lag_log": [],
+  "fps": {
+   "mean": 4.132924660126606,
+   "min": 2.812500028125
+  },
+  "gl_renderer": "Mesa llvmpipe (LLVM 20.1.2, 256 bits)",
+  "host": {
+   "affinity": 4,
+   "cpus": 4,
+   "model": "Intel(R) Xeon(R) Processor @ 2.10GHz"
+  },
+  "label": "realtime_superfast_1080p_v1_lp0",
+  "land_enc_skipped": 0,
+  "land_out_fps": 12.637593479539536,
+  "land_out_frames": 1504,
+  "land_video_total": 3571,
+  "mem_mb": {
+   "pss_max": 1664,
+   "rss_max": 2203
+  },
+  "obs_version": "32.2.0",
+  "outputs_log": {},
+  "render_frames": 490,
+  "render_lagged": 3081,
+  "render_ticks": 3571,
+  "vert_enc_skipped": 0,
+  "vert_out_fps": 12.637593479539536,
+  "vert_out_frames": 1504,
+  "vert_video_total": 3570
+ },
+ "realtime_superfast_720p_v0_lp0": {
+  "avg_frame_ms": 130.92753283471075,
+  "config": {
+   "bitrate": 6000,
+   "cam_res": "1080",
+   "cpus": "",
+   "duration": 120,
+   "fps": 30,
+   "land": "720",
+   "lp_threads": 0,
+   "preset": "superfast",
+   "scale": "bicubic",
+   "scene": "a,b,c,img,web",
+   "v_bitrate": 6000,
+   "vertical": 0,
+   "warmup": 15
+  },
+  "cpu_cores": {
+   "OBS main/UI": 0.014,
+   "Xvfb": 0.007,
+   "audio": 0.027,
+   "browser (CEF)": 0.071,
+   "compositing (graphics thread + llvmpipe)": 2.208,
+   "media decode (ffmpeg sources)": 0.817,
+   "other OBS": 0.094,
+   "video output threads": 0.027,
+   "x264 landscape": 0.276
+  },
+  "cpu_cores_obs_total": 3.535,
+  "cpu_threads": {
+   "obs-browser-pag/Compositor": 0.012,
+   "obs-browser-pag/VizCompositorTh": 0.036,
+   "obs-browser-pag/obs-browser-pag": 0.014,
+   "obs/CrBrowserMain": 0.044,
+   "obs/audio-io: audio": 0.027,
+   "obs/av:h264:dfN": 0.738,
+   "obs/libobs: graphic": 0.045,
+   "obs/llvmpipe-N": 2.208,
+   "obs/mp_media_thread": 0.069,
+   "obs/obs": 0.014,
+   "obs/video-io: video": 0.027,
+   "obs/x264-land": 0.276
+  },
+  "encoding_lag_log": [],
+  "fps": {
+   "mean": 7.713633380728002,
+   "min": 5.806451670967743
+  },
+  "gl_renderer": "Mesa llvmpipe (LLVM 20.1.2, 256 bits)",
+  "host": {
+   "affinity": 4,
+   "cpus": 4,
+   "model": "Intel(R) Xeon(R) Processor @ 2.10GHz"
+  },
+  "label": "realtime_superfast_720p_v0_lp0",
+  "land_enc_skipped": 0,
+  "land_out_fps": 30.00416840350146,
+  "land_out_frames": 3599,
+  "land_video_total": 3598,
+  "mem_mb": {
+   "pss_max": 981,
+   "rss_max": 1396
+  },
+  "obs_version": "32.2.0",
+  "outputs_log": {
+   "Landscape recording": {
+    "attempted": 4101,
+    "drawn": 1048,
+    "encoder_skipped": 0,
+    "lagged": 3053,
+    "output": 4079
+   }
+  },
+  "render_frames": 928,
+  "render_lagged": 2671,
+  "render_ticks": 3599,
+  "vert_enc_skipped": null,
+  "vert_out_fps": null,
+  "vert_out_frames": null,
+  "vert_video_total": null
+ },
+ "realtime_superfast_720p_v1_lp0": {
+  "avg_frame_ms": 223.55214531666667,
+  "config": {
+   "bitrate": 6000,
+   "cam_res": "1080",
+   "cpus": "",
+   "duration": 120,
+   "fps": 30,
+   "land": "720",
+   "lp_threads": 0,
+   "preset": "superfast",
+   "scale": "bicubic",
+   "scene": "a,b,c,img,web",
+   "v_bitrate": 6000,
+   "vertical": 1,
+   "warmup": 15
+  },
+  "cpu_cores": {
+   "OBS main/UI": 0.014,
+   "Xvfb": 0.006,
+   "audio": 0.033,
+   "browser (CEF)": 0.112,
+   "compositing (graphics thread + llvmpipe)": 1.777,
+   "media decode (ffmpeg sources)": 0.785,
+   "other OBS": 0.115,
+   "video output threads": 0.087,
+   "x264 landscape": 0.25,
+   "x264 vertical": 0.47
+  },
+  "cpu_cores_obs_total": 3.642,
+  "cpu_threads": {
+   "obs-browser-pag/Compositor": 0.019,
+   "obs-browser-pag/VizCompositorTh": 0.057,
+   "obs-browser-pag/obs-browser-pag": 0.023,
+   "obs/CrBrowserMain": 0.073,
+   "obs/audio-io: audio": 0.033,
+   "obs/av:h264:dfN": 0.706,
+   "obs/libobs: graphic": 0.036,
+   "obs/llvmpipe-N": 1.777,
+   "obs/mp_media_thread": 0.069,
+   "obs/obs": 0.014,
+   "obs/video-io: video": 0.087,
+   "obs/x264-land": 0.25,
+   "obs/x264-vert": 0.47
+  },
+  "encoding_lag_log": [],
+  "fps": {
+   "mean": 4.51683000043251,
+   "min": 3.428571462857143
+  },
+  "gl_renderer": "Mesa llvmpipe (LLVM 20.1.2, 256 bits)",
+  "host": {
+   "affinity": 4,
+   "cpus": 4,
+   "model": "Intel(R) Xeon(R) Processor @ 2.10GHz"
+  },
+  "label": "realtime_superfast_720p_v1_lp0",
+  "land_enc_skipped": 0,
+  "land_out_fps": 17.88262950214088,
+  "land_out_frames": 2130,
+  "land_video_total": 3572,
+  "mem_mb": {
+   "pss_max": 1439,
+   "rss_max": 1980
+  },
+  "obs_version": "32.2.0",
+  "outputs_log": {},
+  "render_frames": 540,
+  "render_lagged": 3033,
+  "render_ticks": 3573,
+  "vert_enc_skipped": 0,
+  "vert_out_fps": 17.874233901435648,
+  "vert_out_frames": 2129,
+  "vert_video_total": 3573
+ },
+ "realtime_ultrafast_1080p_v0_lp0": {
+  "avg_frame_ms": 117.7304133,
+  "config": {
+   "bitrate": 6000,
+   "cam_res": "1080",
+   "cpus": "",
+   "duration": 120,
+   "fps": 30,
+   "land": "1080",
+   "lp_threads": 0,
+   "preset": "ultrafast",
+   "scale": "bicubic",
+   "scene": "a,b,c,img,web",
+   "v_bitrate": 6000,
+   "vertical": 0,
+   "warmup": 15
+  },
+  "cpu_cores": {
+   "OBS main/UI": 0.015,
+   "Xvfb": 0.007,
+   "audio": 0.029,
+   "browser (CEF)": 0.081,
+   "compositing (graphics thread + llvmpipe)": 2.144,
+   "media decode (ffmpeg sources)": 0.846,
+   "other OBS": 0.111,
+   "video output threads": 0.037,
+   "x264 landscape": 0.239
+  },
+  "cpu_cores_obs_total": 3.501,
+  "cpu_threads": {
+   "obs-browser-pag/Compositor": 0.014,
+   "obs-browser-pag/VizCompositorTh": 0.041,
+   "obs-browser-pag/obs-browser-pag": 0.016,
+   "obs/CrBrowserMain": 0.051,
+   "obs/audio-io: audio": 0.029,
+   "obs/av:h264:dfN": 0.766,
+   "obs/libobs: graphic": 0.055,
+   "obs/llvmpipe-N": 2.144,
+   "obs/mp_media_thread": 0.071,
+   "obs/obs": 0.015,
+   "obs/video-io: video": 0.037,
+   "obs/x264-land": 0.239
+  },
+  "encoding_lag_log": [],
+  "fps": {
+   "mean": 8.543048123927406,
+   "min": 6.7741936161290335
+  },
+  "gl_renderer": "Mesa llvmpipe (LLVM 20.1.2, 256 bits)",
+  "host": {
+   "affinity": 4,
+   "cpus": 4,
+   "model": "Intel(R) Xeon(R) Processor @ 2.10GHz"
+  },
+  "label": "realtime_ultrafast_1080p_v0_lp0",
+  "land_enc_skipped": 0,
+  "land_out_fps": 30.00336077970089,
+  "land_out_frames": 3571,
+  "land_video_total": 3572,
+  "mem_mb": {
+   "pss_max": 987,
+   "rss_max": 1401
+  },
+  "obs_version": "32.2.0",
+  "outputs_log": {
+   "Landscape recording": {
+    "attempted": 4093,
+    "drawn": 1172,
+    "encoder_skipped": 0,
+    "lagged": 2921,
+    "output": 4077
+   }
+  },
+  "render_frames": 1020,
+  "render_lagged": 2550,
+  "render_ticks": 3570,
+  "vert_enc_skipped": null,
+  "vert_out_fps": null,
+  "vert_out_frames": null,
+  "vert_video_total": null
+ },
+ "realtime_ultrafast_1080p_v1_lp0": {
+  "avg_frame_ms": 199.41711595798319,
+  "config": {
+   "bitrate": 6000,
+   "cam_res": "1080",
+   "cpus": "",
+   "duration": 120,
+   "fps": 30,
+   "land": "1080",
+   "lp_threads": 0,
+   "preset": "ultrafast",
+   "scale": "bicubic",
+   "scene": "a,b,c,img,web",
+   "v_bitrate": 6000,
+   "vertical": 1,
+   "warmup": 15
+  },
+  "cpu_cores": {
+   "OBS main/UI": 0.015,
+   "Xvfb": 0.007,
+   "audio": 0.04,
+   "browser (CEF)": 0.131,
+   "compositing (graphics thread + llvmpipe)": 1.845,
+   "media decode (ffmpeg sources)": 0.827,
+   "other OBS": 0.136,
+   "video output threads": 0.079,
+   "x264 landscape": 0.243,
+   "x264 vertical": 0.247
+  },
+  "cpu_cores_obs_total": 3.562,
+  "cpu_threads": {
+   "obs-browser-pag/Compositor": 0.023,
+   "obs-browser-pag/VizCompositorTh": 0.066,
+   "obs-browser-pag/obs-browser-pag": 0.027,
+   "obs/CrBrowserMain": 0.086,
+   "obs/audio-io: audio": 0.04,
+   "obs/av:h264:dfN": 0.744,
+   "obs/libobs: graphic": 0.044,
+   "obs/llvmpipe-N": 1.845,
+   "obs/mp_media_thread": 0.071,
+   "obs/obs": 0.015,
+   "obs/video-io: video": 0.079,
+   "obs/x264-land": 0.243,
+   "obs/x264-vert": 0.247
+  },
+  "encoding_lag_log": [],
+  "fps": {
+   "mean": 5.060437154430605,
+   "min": 3.870967780645162
+  },
+  "gl_renderer": "Mesa llvmpipe (LLVM 20.1.2, 256 bits)",
+  "host": {
+   "affinity": 4,
+   "cpus": 4,
+   "model": "Intel(R) Xeon(R) Processor @ 2.10GHz"
+  },
+  "label": "realtime_ultrafast_1080p_v1_lp0",
+  "land_enc_skipped": 0,
+  "land_out_fps": 21.814639105388004,
+  "land_out_frames": 2575,
+  "land_video_total": 3539,
+  "mem_mb": {
+   "pss_max": 1296,
+   "rss_max": 1836
+  },
+  "obs_version": "32.2.0",
+  "outputs_log": {
+   "Vertical recording": {
+    "attempted": 4213,
+    "drawn": 705,
+    "encoder_skipped": 0,
+    "lagged": 3508,
+    "output": 2989
+   }
+  },
+  "render_frames": 597,
+  "render_lagged": 2944,
+  "render_ticks": 3541,
+  "vert_enc_skipped": 0,
+  "vert_out_fps": 21.82311080989495,
+  "vert_out_frames": 2576,
+  "vert_video_total": 3543
+ },
+ "realtime_ultrafast_720p_v0_lp0": {
+  "avg_frame_ms": 112.18685937190084,
+  "config": {
+   "bitrate": 6000,
+   "cam_res": "1080",
+   "cpus": "",
+   "duration": 120,
+   "fps": 30,
+   "land": "720",
+   "lp_threads": 0,
+   "preset": "ultrafast",
+   "scale": "bicubic",
+   "scene": "a,b,c,img,web",
+   "v_bitrate": 6000,
+   "vertical": 0,
+   "warmup": 15
+  },
+  "cpu_cores": {
+   "OBS main/UI": 0.013,
+   "Xvfb": 0.006,
+   "audio": 0.024,
+   "browser (CEF)": 0.076,
+   "compositing (graphics thread + llvmpipe)": 2.353,
+   "media decode (ffmpeg sources)": 0.737,
+   "other OBS": 0.102,
+   "video output threads": 0.018,
+   "x264 landscape": 0.116
+  },
+  "cpu_cores_obs_total": 3.438,
+  "cpu_threads": {
+   "obs-browser-pag/Compositor": 0.013,
+   "obs-browser-pag/VizCompositorTh": 0.039,
+   "obs-browser-pag/obs-browser-pag": 0.015,
+   "obs/CrBrowserMain": 0.047,
+   "obs/audio-io: audio": 0.024,
+   "obs/av:h264:dfN": 0.66,
+   "obs/libobs: graphic": 0.049,
+   "obs/llvmpipe-N": 2.353,
+   "obs/mp_media_thread": 0.068,
+   "obs/obs": 0.013,
+   "obs/video-io: video": 0.018,
+   "obs/x264-land": 0.116
+  },
+  "encoding_lag_log": [],
+  "fps": {
+   "mean": 9.015407109703123,
+   "min": 6.363636427272728
+  },
+  "gl_renderer": "Mesa llvmpipe (LLVM 20.1.2, 256 bits)",
+  "host": {
+   "affinity": 4,
+   "cpus": 4,
+   "model": "Intel(R) Xeon(R) Processor @ 2.10GHz"
+  },
+  "label": "realtime_ultrafast_720p_v0_lp0",
+  "land_enc_skipped": 0,
+  "land_out_fps": 30.01751021429167,
+  "land_out_frames": 3600,
+  "land_video_total": 3599,
+  "mem_mb": {
+   "pss_max": 929,
+   "rss_max": 1343
+  },
+  "obs_version": "32.2.0",
+  "outputs_log": {
+   "Landscape recording": {
+    "attempted": 4093,
+    "drawn": 1224,
+    "encoder_skipped": 0,
+    "lagged": 2869,
+    "output": 4078
+   }
+  },
+  "render_frames": 1085,
+  "render_lagged": 2513,
+  "render_ticks": 3598,
+  "vert_enc_skipped": null,
+  "vert_out_fps": null,
+  "vert_out_frames": null,
+  "vert_video_total": null
+ },
+ "realtime_ultrafast_720p_v1_lp0": {
+  "avg_frame_ms": 206.67961550413224,
+  "config": {
+   "bitrate": 6000,
+   "cam_res": "1080",
+   "cpus": "",
+   "duration": 120,
+   "fps": 30,
+   "land": "720",
+   "lp_threads": 0,
+   "preset": "ultrafast",
+   "scale": "bicubic",
+   "scene": "a,b,c,img,web",
+   "v_bitrate": 6000,
+   "vertical": 1,
+   "warmup": 15
+  },
+  "cpu_cores": {
+   "OBS main/UI": 0.015,
+   "Xvfb": 0.007,
+   "audio": 0.035,
+   "browser (CEF)": 0.119,
+   "compositing (graphics thread + llvmpipe)": 2.005,
+   "media decode (ffmpeg sources)": 0.823,
+   "other OBS": 0.123,
+   "video output threads": 0.063,
+   "x264 landscape": 0.133,
+   "x264 vertical": 0.249
+  },
+  "cpu_cores_obs_total": 3.564,
+  "cpu_threads": {
+   "obs-browser-pag/Compositor": 0.021,
+   "obs-browser-pag/VizCompositorTh": 0.061,
+   "obs-browser-pag/obs-browser-pag": 0.024,
+   "obs/CrBrowserMain": 0.076,
+   "obs/audio-io: audio": 0.035,
+   "obs/av:h264:dfN": 0.742,
+   "obs/libobs: graphic": 0.041,
+   "obs/llvmpipe-N": 2.005,
+   "obs/mp_media_thread": 0.071,
+   "obs/obs": 0.015,
+   "obs/video-io: video": 0.063,
+   "obs/x264-land": 0.133,
+   "obs/x264-vert": 0.249
+  },
+  "encoding_lag_log": [],
+  "fps": {
+   "mean": 4.867716100571085,
+   "min": 3.636363672727273
+  },
+  "gl_renderer": "Mesa llvmpipe (LLVM 20.1.2, 256 bits)",
+  "host": {
+   "affinity": 4,
+   "cpus": 4,
+   "model": "Intel(R) Xeon(R) Processor @ 2.10GHz"
+  },
+  "label": "realtime_ultrafast_720p_v1_lp0",
+  "land_enc_skipped": 0,
+  "land_out_fps": 17.086390927284857,
+  "land_out_frames": 2049,
+  "land_video_total": 3599,
+  "mem_mb": {
+   "pss_max": 1247,
+   "rss_max": 1787
+  },
+  "obs_version": "32.2.0",
+  "outputs_log": {
+   "Landscape recording": {
+    "attempted": 4220,
+    "drawn": 692,
+    "encoder_skipped": 0,
+    "lagged": 3528,
+    "output": 2360
+   },
+   "Vertical recording": {
+    "attempted": 4211,
+    "drawn": 685,
+    "encoder_skipped": 0,
+    "lagged": 3526,
+    "output": 2313
+   }
+  },
+  "render_frames": 585,
+  "render_lagged": 3013,
+  "render_ticks": 3598,
+  "vert_enc_skipped": 0,
+  "vert_out_fps": 17.078052034689794,
+  "vert_out_frames": 2048,
+  "vert_video_total": 3599
+ },
+ "realtime_veryfast_1080p_v0_lp0": {
+  "avg_frame_ms": 144.63160023140497,
+  "config": {
+   "bitrate": 6000,
+   "cam_res": "1080",
+   "cpus": "",
+   "duration": 120,
+   "fps": 30,
+   "land": "1080",
+   "lp_threads": 0,
+   "preset": "veryfast",
+   "scale": "bicubic",
+   "scene": "a,b,c,img,web",
+   "v_bitrate": 6000,
+   "vertical": 0,
+   "warmup": 15
+  },
+  "cpu_cores": {
+   "OBS main/UI": 0.015,
+   "Xvfb": 0.007,
+   "audio": 0.027,
+   "browser (CEF)": 0.068,
+   "compositing (graphics thread + llvmpipe)": 1.722,
+   "media decode (ffmpeg sources)": 0.834,
+   "other OBS": 0.093,
+   "video output threads": 0.058,
+   "x264 landscape": 0.833
+  },
+  "cpu_cores_obs_total": 3.652,
+  "cpu_threads": {
+   "obs-browser-pag/Compositor": 0.012,
+   "obs-browser-pag/VizCompositorTh": 0.035,
+   "obs-browser-pag/obs-browser-pag": 0.014,
+   "obs/CrBrowserMain": 0.042,
+   "obs/audio-io: audio": 0.027,
+   "obs/av:h264:dfN": 0.753,
+   "obs/libobs: graphic": 0.046,
+   "obs/llvmpipe-N": 1.722,
+   "obs/mp_media_thread": 0.072,
+   "obs/obs": 0.015,
+   "obs/video-io: video": 0.058,
+   "obs/x264-land": 0.833
+  },
+  "encoding_lag_log": [],
+  "fps": {
+   "mean": 6.997426755682118,
+   "min": 5.454545509090909
+  },
+  "gl_renderer": "Mesa llvmpipe (LLVM 20.1.2, 256 bits)",
+  "host": {
+   "affinity": 4,
+   "cpus": 4,
+   "model": "Intel(R) Xeon(R) Processor @ 2.10GHz"
+  },
+  "label": "realtime_veryfast_1080p_v0_lp0",
+  "land_enc_skipped": 0,
+  "land_out_fps": 29.996666111018502,
+  "land_out_frames": 3599,
+  "land_video_total": 3599,
+  "mem_mb": {
+   "pss_max": 1173,
+   "rss_max": 1587
+  },
+  "obs_version": "32.2.0",
+  "outputs_log": {
+   "Landscape recording": {
+    "attempted": 4106,
+    "drawn": 972,
+    "encoder_skipped": 0,
+    "lagged": 3134,
+    "output": 4079
+   }
+  },
+  "render_frames": 838,
+  "render_lagged": 2761,
+  "render_ticks": 3599,
+  "vert_enc_skipped": null,
+  "vert_out_fps": null,
+  "vert_out_frames": null,
+  "vert_video_total": null
+ },
+ "realtime_veryfast_1080p_v0_lp0_cam720": {
+  "avg_frame_ms": 128.76511239166666,
+  "config": {
+   "bitrate": 6000,
+   "cam_res": "720",
+   "cpus": "",
+   "duration": 120,
+   "fps": 30,
+   "land": "1080",
+   "lp_threads": 0,
+   "preset": "veryfast",
+   "scale": "bicubic",
+   "scene": "a,b,c,img,web",
+   "v_bitrate": 6000,
+   "vertical": 0,
+   "warmup": 15
+  },
+  "cpu_cores": {
+   "OBS main/UI": 0.017,
+   "Xvfb": 0.007,
+   "audio": 0.03,
+   "browser (CEF)": 0.077,
+   "compositing (graphics thread + llvmpipe)": 1.532,
+   "media decode (ffmpeg sources)": 0.674,
+   "other OBS": 0.092,
+   "video output threads": 0.059,
+   "x264 landscape": 1.166
+  },
+  "cpu_cores_obs_total": 3.646,
+  "cpu_threads": {
+   "obs-browser-pag/Compositor": 0.014,
+   "obs-browser-pag/VizCompositorTh": 0.039,
+   "obs-browser-pag/obs-browser-pag": 0.016,
+   "obs/CrBrowserMain": 0.048,
+   "obs/audio-io: audio": 0.03,
+   "obs/av:h264:dfN": 0.618,
+   "obs/libobs: graphic": 0.039,
+   "obs/llvmpipe-N": 1.532,
+   "obs/mp_media_thread": 0.047,
+   "obs/obs": 0.017,
+   "obs/video-io: video": 0.059,
+   "obs/x264-land": 1.166
+  },
+  "encoding_lag_log": [],
+  "fps": {
+   "mean": 7.835923947540342,
+   "min": 6.176470650000001
+  },
+  "gl_renderer": "Mesa llvmpipe (LLVM 20.1.2, 256 bits)",
+  "host": {
+   "affinity": 4,
+   "cpus": 4,
+   "model": "Intel(R) Xeon(R) Processor @ 2.10GHz"
+  },
+  "label": "realtime_veryfast_1080p_v0_lp0_cam720",
+  "land_enc_skipped": 0,
+  "land_out_fps": 29.99495883044867,
+  "land_out_frames": 3570,
+  "land_video_total": 3570,
+  "mem_mb": {
+   "pss_max": 1008,
+   "rss_max": 1422
+  },
+  "obs_version": "32.2.0",
+  "outputs_log": {
+   "Landscape recording": {
+    "attempted": 4111,
+    "drawn": 1074,
+    "encoder_skipped": 0,
+    "lagged": 3037,
+    "output": 4081
+   }
+  },
+  "render_frames": 936,
+  "render_lagged": 2635,
+  "render_ticks": 3571,
+  "vert_enc_skipped": null,
+  "vert_out_fps": null,
+  "vert_out_frames": null,
+  "vert_video_total": null
+ },
+ "realtime_veryfast_1080p_v1_lp0": {
+  "avg_frame_ms": 288.1667305,
+  "config": {
+   "bitrate": 6000,
+   "cam_res": "1080",
+   "cpus": "",
+   "duration": 120,
+   "fps": 30,
+   "land": "1080",
+   "lp_threads": 0,
+   "preset": "veryfast",
+   "scale": "bicubic",
+   "scene": "a,b,c,img,web",
+   "v_bitrate": 6000,
+   "vertical": 1,
+   "warmup": 15
+  },
+  "cpu_cores": {
+   "OBS main/UI": 0.015,
+   "Xvfb": 0.006,
+   "audio": 0.018,
+   "browser (CEF)": 0.077,
+   "compositing (graphics thread + llvmpipe)": 1.273,
+   "media decode (ffmpeg sources)": 0.823,
+   "other OBS": 0.083,
+   "video output threads": 0.122,
+   "x264 landscape": 0.694,
+   "x264 vertical": 0.677
+  },
+  "cpu_cores_obs_total": 3.782,
+  "cpu_threads": {
+   "obs-browser-pag/Compositor": 0.013,
+   "obs-browser-pag/VizCompositorTh": 0.039,
+   "obs-browser-pag/obs-browser-pag": 0.016,
+   "obs/CrBrowserMain": 0.047,
+   "obs/audio-io: audio": 0.018,
+   "obs/av:h264:dfN": 0.745,
+   "obs/libobs: graphic": 0.031,
+   "obs/llvmpipe-N": 1.273,
+   "obs/mp_media_thread": 0.071,
+   "obs/obs": 0.015,
+   "obs/video-io: video": 0.122,
+   "obs/x264-land": 0.694,
+   "obs/x264-vert": 0.677
+  },
+  "encoding_lag_log": [],
+  "fps": {
+   "mean": 3.543668711392791,
+   "min": 2.5000000250000003
+  },
+  "gl_renderer": "Mesa llvmpipe (LLVM 20.1.2, 256 bits)",
+  "host": {
+   "affinity": 4,
+   "cpus": 4,
+   "model": "Intel(R) Xeon(R) Processor @ 2.10GHz"
+  },
+  "label": "realtime_veryfast_1080p_v1_lp0",
+  "land_enc_skipped": 0,
+  "land_out_fps": 9.591115598182736,
+  "land_out_frames": 1140,
+  "land_video_total": 3568,
+  "mem_mb": {
+   "pss_max": 1764,
+   "rss_max": 2304
+  },
+  "obs_version": "32.2.0",
+  "outputs_log": {},
+  "render_frames": 421,
+  "render_lagged": 3145,
+  "render_ticks": 3566,
+  "vert_enc_skipped": 0,
+  "vert_out_fps": 9.582702338886085,
+  "vert_out_frames": 1139,
+  "vert_video_total": 3569
+ },
+ "realtime_veryfast_1080p_v1_lp0_cam720": {
+  "avg_frame_ms": 271.9147044049587,
+  "config": {
+   "bitrate": 6000,
+   "cam_res": "720",
+   "cpus": "",
+   "duration": 120,
+   "fps": 30,
+   "land": "1080",
+   "lp_threads": 0,
+   "preset": "veryfast",
+   "scale": "bicubic",
+   "scene": "a,b,c,img,web",
+   "v_bitrate": 6000,
+   "vertical": 1,
+   "warmup": 15
+  },
+  "cpu_cores": {
+   "OBS main/UI": 0.015,
+   "Xvfb": 0.007,
+   "audio": 0.024,
+   "browser (CEF)": 0.083,
+   "compositing (graphics thread + llvmpipe)": 1.158,
+   "media decode (ffmpeg sources)": 0.67,
+   "other OBS": 0.084,
+   "video output threads": 0.126,
+   "x264 landscape": 0.839,
+   "x264 vertical": 0.827
+  },
+  "cpu_cores_obs_total": 3.826,
+  "cpu_threads": {
+   "obs-browser-pag/Compositor": 0.014,
+   "obs-browser-pag/VizCompositorTh": 0.042,
+   "obs-browser-pag/obs-browser-pag": 0.018,
+   "obs/CrBrowserMain": 0.052,
+   "obs/audio-io: audio": 0.024,
+   "obs/av:h264:dfN": 0.616,
+   "obs/libobs: graphic": 0.027,
+   "obs/llvmpipe-N": 1.158,
+   "obs/mp_media_thread": 0.046,
+   "obs/obs": 0.015,
+   "obs/video-io: video": 0.126,
+   "obs/x264-land": 0.839,
+   "obs/x264-vert": 0.827
+  },
+  "encoding_lag_log": [],
+  "fps": {
+   "mean": 3.7255891991360883,
+   "min": 2.5714285971428574
+  },
+  "gl_renderer": "Mesa llvmpipe (LLVM 20.1.2, 256 bits)",
+  "host": {
+   "affinity": 4,
+   "cpus": 4,
+   "model": "Intel(R) Xeon(R) Processor @ 2.10GHz"
+  },
+  "label": "realtime_veryfast_1080p_v1_lp0_cam720",
+  "land_enc_skipped": 0,
+  "land_out_fps": 11.567008589775666,
+  "land_out_frames": 1387,
+  "land_video_total": 3599,
+  "mem_mb": {
+   "pss_max": 1563,
+   "rss_max": 2103
+  },
+  "obs_version": "32.2.0",
+  "outputs_log": {},
+  "render_frames": 447,
+  "render_lagged": 3150,
+  "render_ticks": 3597,
+  "vert_enc_skipped": 0,
+  "vert_out_fps": 11.567008589775666,
+  "vert_out_frames": 1387,
+  "vert_video_total": 3597
+ },
+ "realtime_veryfast_1080p_v1_lp1": {
+  "avg_frame_ms": 386.84836231404955,
+  "config": {
+   "bitrate": 6000,
+   "cam_res": "1080",
+   "cpus": "",
+   "duration": 120,
+   "fps": 30,
+   "land": "1080",
+   "lp_threads": 1,
+   "preset": "veryfast",
+   "scale": "bicubic",
+   "scene": "a,b,c,img,web",
+   "v_bitrate": 6000,
+   "vertical": 1,
+   "warmup": 15
+  },
+  "cpu_cores": {
+   "OBS main/UI": 0.015,
+   "Xvfb": 0.008,
+   "audio": 0.015,
+   "browser (CEF)": 0.061,
+   "compositing (graphics thread + llvmpipe)": 0.807,
+   "media decode (ffmpeg sources)": 0.735,
+   "other OBS": 0.063,
+   "video output threads": 0.117,
+   "x264 landscape": 0.575,
+   "x264 vertical": 0.558
+  },
+  "cpu_cores_obs_total": 2.948,
+  "cpu_threads": {
+   "obs-browser-pag/Compositor": 0.011,
+   "obs-browser-pag/VizCompositorTh": 0.031,
+   "obs-browser-pag/obs-browser-pag": 0.013,
+   "obs/CrBrowserMain": 0.036,
+   "obs/audio-io: audio": 0.015,
+   "obs/av:h264:dfN": 0.657,
+   "obs/libobs: graphic": 0.022,
+   "obs/llvmpipe-N": 0.807,
+   "obs/mp_media_thread": 0.071,
+   "obs/obs": 0.015,
+   "obs/video-io: video": 0.117,
+   "obs/x264-land": 0.575,
+   "obs/x264-vert": 0.558
+  },
+  "encoding_lag_log": [],
+  "fps": {
+   "mean": 2.592657235944351,
+   "min": 2.2500000225000005
+  },
+  "gl_renderer": "Mesa llvmpipe (LLVM 20.1.2, 256 bits)",
+  "host": {
+   "affinity": 4,
+   "cpus": 4,
+   "model": "Intel(R) Xeon(R) Processor @ 2.10GHz"
+  },
+  "label": "realtime_veryfast_1080p_v1_lp1",
+  "land_enc_skipped": 0,
+  "land_out_fps": 8.90485339570629,
+  "land_out_frames": 1066,
+  "land_video_total": 3592,
+  "mem_mb": {
+   "pss_max": 1781,
+   "rss_max": 2319
+  },
+  "obs_version": "32.2.0",
+  "outputs_log": {
+   "Vertical recording": {
+    "attempted": 4227,
+    "drawn": 370,
+    "encoder_skipped": 0,
+    "lagged": 3857,
+    "output": 1281
+   }
+  },
+  "render_frames": 310,
+  "render_lagged": 3282,
+  "render_ticks": 3592,
+  "vert_enc_skipped": 0,
+  "vert_out_fps": 8.913206916715396,
+  "vert_out_frames": 1067,
+  "vert_video_total": 3592
+ },
+ "realtime_veryfast_1080p_v1_lp2": {
+  "avg_frame_ms": 297.4950227,
+  "config": {
+   "bitrate": 6000,
+   "cam_res": "1080",
+   "cpus": "",
+   "duration": 120,
+   "fps": 30,
+   "land": "1080",
+   "lp_threads": 2,
+   "preset": "veryfast",
+   "scale": "bicubic",
+   "scene": "a,b,c,img,web",
+   "v_bitrate": 6000,
+   "vertical": 1,
+   "warmup": 15
+  },
+  "cpu_cores": {
+   "OBS main/UI": 0.014,
+   "Xvfb": 0.007,
+   "audio": 0.021,
+   "browser (CEF)": 0.078,
+   "compositing (graphics thread + llvmpipe)": 1.154,
+   "media decode (ffmpeg sources)": 0.774,
+   "other OBS": 0.084,
+   "video output threads": 0.119,
+   "x264 landscape": 0.641,
+   "x264 vertical": 0.625
+  },
+  "cpu_cores_obs_total": 3.51,
+  "cpu_threads": {
+   "obs-browser-pag/Compositor": 0.013,
+   "obs-browser-pag/VizCompositorTh": 0.04,
+   "obs-browser-pag/obs-browser-pag": 0.016,
+   "obs/CrBrowserMain": 0.049,
+   "obs/audio-io: audio": 0.021,
+   "obs/av:h264:dfN": 0.696,
+   "obs/libobs: graphic": 0.03,
+   "obs/llvmpipe-N": 1.154,
+   "obs/mp_media_thread": 0.071,
+   "obs/obs": 0.014,
+   "obs/video-io: video": 0.119,
+   "obs/x264-land": 0.641,
+   "obs/x264-vert": 0.625
+  },
+  "encoding_lag_log": [],
+  "fps": {
+   "mean": 3.410891413036222,
+   "min": 2.4324324567567572
+  },
+  "gl_renderer": "Mesa llvmpipe (LLVM 20.1.2, 256 bits)",
+  "host": {
+   "affinity": 4,
+   "cpus": 4,
+   "model": "Intel(R) Xeon(R) Processor @ 2.10GHz"
+  },
+  "label": "realtime_veryfast_1080p_v1_lp2",
+  "land_enc_skipped": 0,
+  "land_out_fps": 10.77401462307757,
+  "land_out_frames": 1282,
+  "land_video_total": 3574,
+  "mem_mb": {
+   "pss_max": 1763,
+   "rss_max": 2302
+  },
+  "obs_version": "32.2.0",
+  "outputs_log": {},
+  "render_frames": 406,
+  "render_lagged": 3163,
+  "render_ticks": 3569,
+  "vert_enc_skipped": 0,
+  "vert_out_fps": 10.782418690646272,
+  "vert_out_frames": 1283,
+  "vert_video_total": 3575
+ },
+ "realtime_veryfast_1080p_v1_lp8": {
+  "avg_frame_ms": 273.0393837024793,
+  "config": {
+   "bitrate": 6000,
+   "cam_res": "1080",
+   "cpus": "",
+   "duration": 120,
+   "fps": 30,
+   "land": "1080",
+   "lp_threads": 8,
+   "preset": "veryfast",
+   "scale": "bicubic",
+   "scene": "a,b,c,img,web",
+   "v_bitrate": 6000,
+   "vertical": 1,
+   "warmup": 15
+  },
+  "cpu_cores": {
+   "OBS main/UI": 0.013,
+   "Xvfb": 0.006,
+   "audio": 0.022,
+   "browser (CEF)": 0.077,
+   "compositing (graphics thread + llvmpipe)": 1.326,
+   "media decode (ffmpeg sources)": 0.799,
+   "other OBS": 0.087,
+   "video output threads": 0.118,
+   "x264 landscape": 0.678,
+   "x264 vertical": 0.665
+  },
+  "cpu_cores_obs_total": 3.783,
+  "cpu_threads": {
+   "obs-browser-pag/Compositor": 0.013,
+   "obs-browser-pag/VizCompositorTh": 0.039,
+   "obs-browser-pag/obs-browser-pag": 0.016,
+   "obs/CrBrowserMain": 0.05,
+   "obs/audio-io: audio": 0.022,
+   "obs/av:h264:dfN": 0.722,
+   "obs/libobs: graphic": 0.032,
+   "obs/llvmpipe-N": 1.326,
+   "obs/mp_media_thread": 0.069,
+   "obs/obs": 0.013,
+   "obs/video-io: video": 0.118,
+   "obs/x264-land": 0.678,
+   "obs/x264-vert": 0.665
+  },
+  "encoding_lag_log": [],
+  "fps": {
+   "mean": 3.723546548534165,
+   "min": 2.790697702325582
+  },
+  "gl_renderer": "Mesa llvmpipe (LLVM 20.1.2, 256 bits)",
+  "host": {
+   "affinity": 4,
+   "cpus": 4,
+   "model": "Intel(R) Xeon(R) Processor @ 2.10GHz"
+  },
+  "label": "realtime_veryfast_1080p_v1_lp8",
+  "land_enc_skipped": 0,
+  "land_out_fps": 11.16116116116116,
+  "land_out_frames": 1338,
+  "land_video_total": 3592,
+  "mem_mb": {
+   "pss_max": 1744,
+   "rss_max": 2286
+  },
+  "obs_version": "32.2.0",
+  "outputs_log": {},
+  "render_frames": 447,
+  "render_lagged": 3150,
+  "render_ticks": 3597,
+  "vert_enc_skipped": 0,
+  "vert_out_fps": 11.169502836169501,
+  "vert_out_frames": 1339,
+  "vert_video_total": 3595
+ },
+ "realtime_veryfast_720p_v0_lp0": {
+  "avg_frame_ms": 140.54815498333335,
+  "config": {
+   "bitrate": 6000,
+   "cam_res": "1080",
+   "cpus": "",
+   "duration": 120,
+   "fps": 30,
+   "land": "720",
+   "lp_threads": 0,
+   "preset": "veryfast",
+   "scale": "bicubic",
+   "scene": "a,b,c,img,web",
+   "v_bitrate": 6000,
+   "vertical": 0,
+   "warmup": 15
+  },
+  "cpu_cores": {
+   "OBS main/UI": 0.016,
+   "Xvfb": 0.007,
+   "audio": 0.028,
+   "browser (CEF)": 0.068,
+   "compositing (graphics thread + llvmpipe)": 2.071,
+   "media decode (ffmpeg sources)": 0.825,
+   "other OBS": 0.09,
+   "video output threads": 0.029,
+   "x264 landscape": 0.42
+  },
+  "cpu_cores_obs_total": 3.546,
+  "cpu_threads": {
+   "obs-browser-pag/Compositor": 0.012,
+   "obs-browser-pag/VizCompositorTh": 0.035,
+   "obs-browser-pag/obs-browser-pag": 0.014,
+   "obs/CrBrowserMain": 0.042,
+   "obs/audio-io: audio": 0.028,
+   "obs/av:h264:dfN": 0.744,
+   "obs/libobs: graphic": 0.043,
+   "obs/llvmpipe-N": 2.071,
+   "obs/mp_media_thread": 0.072,
+   "obs/obs": 0.016,
+   "obs/video-io: video": 0.029,
+   "obs/x264-land": 0.42
+  },
+  "encoding_lag_log": [],
+  "fps": {
+   "mean": 7.170591193534332,
+   "min": 5.526315844736843
+  },
+  "gl_renderer": "Mesa llvmpipe (LLVM 20.1.2, 256 bits)",
+  "host": {
+   "affinity": 4,
+   "cpus": 4,
+   "model": "Intel(R) Xeon(R) Processor @ 2.10GHz"
+  },
+  "label": "realtime_veryfast_720p_v0_lp0",
+  "land_enc_skipped": 0,
+  "land_out_fps": 30.005881858667337,
+  "land_out_frames": 3571,
+  "land_video_total": 3571,
+  "mem_mb": {
+   "pss_max": 1011,
+   "rss_max": 1426
+  },
+  "obs_version": "32.2.0",
+  "outputs_log": {
+   "Landscape recording": {
+    "attempted": 4115,
+    "drawn": 988,
+    "encoder_skipped": 0,
+    "lagged": 3127,
+    "output": 4082
+   }
+  },
+  "render_frames": 853,
+  "render_lagged": 2716,
+  "render_ticks": 3569,
+  "vert_enc_skipped": null,
+  "vert_out_fps": null,
+  "vert_out_frames": null,
+  "vert_video_total": null
+ },
+ "realtime_veryfast_720p_v1_lp0": {
+  "avg_frame_ms": 257.72248744166666,
+  "config": {
+   "bitrate": 6000,
+   "cam_res": "1080",
+   "cpus": "",
+   "duration": 120,
+   "fps": 30,
+   "land": "720",
+   "lp_threads": 0,
+   "preset": "veryfast",
+   "scale": "bicubic",
+   "scene": "a,b,c,img,web",
+   "v_bitrate": 6000,
+   "vertical": 1,
+   "warmup": 15
+  },
+  "cpu_cores": {
+   "OBS main/UI": 0.013,
+   "Xvfb": 0.006,
+   "audio": 0.029,
+   "browser (CEF)": 0.092,
+   "compositing (graphics thread + llvmpipe)": 1.556,
+   "media decode (ffmpeg sources)": 0.793,
+   "other OBS": 0.096,
+   "video output threads": 0.09,
+   "x264 landscape": 0.353,
+   "x264 vertical": 0.67
+  },
+  "cpu_cores_obs_total": 3.692,
+  "cpu_threads": {
+   "obs-browser-pag/Compositor": 0.016,
+   "obs-browser-pag/VizCompositorTh": 0.047,
+   "obs-browser-pag/obs-browser-pag": 0.019,
+   "obs/CrBrowserMain": 0.059,
+   "obs/audio-io: audio": 0.029,
+   "obs/av:h264:dfN": 0.717,
+   "obs/libobs: graphic": 0.032,
+   "obs/llvmpipe-N": 1.556,
+   "obs/mp_media_thread": 0.069,
+   "obs/obs": 0.013,
+   "obs/video-io: video": 0.09,
+   "obs/x264-land": 0.353,
+   "obs/x264-vert": 0.67
+  },
+  "encoding_lag_log": [],
+  "fps": {
+   "mean": 3.9463650785582023,
+   "min": 2.7272727545454547
+  },
+  "gl_renderer": "Mesa llvmpipe (LLVM 20.1.2, 256 bits)",
+  "host": {
+   "affinity": 4,
+   "cpus": 4,
+   "model": "Intel(R) Xeon(R) Processor @ 2.10GHz"
+  },
+  "label": "realtime_veryfast_720p_v1_lp0",
+  "land_enc_skipped": 0,
+  "land_out_fps": 14.831007230536406,
+  "land_out_frames": 1764,
+  "land_video_total": 3570,
+  "mem_mb": {
+   "pss_max": 1568,
+   "rss_max": 2108
+  },
+  "obs_version": "32.2.0",
+  "outputs_log": {},
+  "render_frames": 470,
+  "render_lagged": 3098,
+  "render_ticks": 3568,
+  "vert_enc_skipped": 0,
+  "vert_out_fps": 14.83941483100723,
+  "vert_out_frames": 1765,
+  "vert_video_total": 3567
+ },
+ "realtime_veryfast_720p_v1_lp0_bilinear": {
+  "avg_frame_ms": 261.4874449416667,
+  "config": {
+   "bitrate": 6000,
+   "cam_res": "1080",
+   "cpus": "",
+   "duration": 120,
+   "fps": 30,
+   "land": "720",
+   "lp_threads": 0,
+   "preset": "veryfast",
+   "scale": "bilinear",
+   "scene": "a,b,c,img,web",
+   "v_bitrate": 6000,
+   "vertical": 1,
+   "warmup": 15
+  },
+  "cpu_cores": {
+   "OBS main/UI": 0.015,
+   "Xvfb": 0.007,
+   "audio": 0.03,
+   "browser (CEF)": 0.093,
+   "compositing (graphics thread + llvmpipe)": 1.438,
+   "media decode (ffmpeg sources)": 0.846,
+   "other OBS": 0.097,
+   "video output threads": 0.094,
+   "x264 landscape": 0.388,
+   "x264 vertical": 0.727
+  },
+  "cpu_cores_obs_total": 3.729,
+  "cpu_threads": {
+   "obs-browser-pag/Compositor": 0.016,
+   "obs-browser-pag/VizCompositorTh": 0.047,
+   "obs-browser-pag/obs-browser-pag": 0.02,
+   "obs/CrBrowserMain": 0.059,
+   "obs/audio-io: audio": 0.03,
+   "obs/av:h264:dfN": 0.766,
+   "obs/libobs: graphic": 0.033,
+   "obs/llvmpipe-N": 1.438,
+   "obs/mp_media_thread": 0.072,
+   "obs/obs": 0.015,
+   "obs/video-io: video": 0.094,
+   "obs/x264-land": 0.388,
+   "obs/x264-vert": 0.727
+  },
+  "encoding_lag_log": [],
+  "fps": {
+   "mean": 3.8569170077682973,
+   "min": 2.9032258354838714
+  },
+  "gl_renderer": "Mesa llvmpipe (LLVM 20.1.2, 256 bits)",
+  "host": {
+   "affinity": 4,
+   "cpus": 4,
+   "model": "Intel(R) Xeon(R) Processor @ 2.10GHz"
+  },
+  "label": "realtime_veryfast_720p_v1_lp0_bilinear",
+  "land_enc_skipped": 0,
+  "land_out_fps": 14.554938583207134,
+  "land_out_frames": 1730,
+  "land_video_total": 3566,
+  "mem_mb": {
+   "pss_max": 1558,
+   "rss_max": 2097
+  },
+  "obs_version": "32.2.0",
+  "outputs_log": {},
+  "render_frames": 459,
+  "render_lagged": 3106,
+  "render_ticks": 3565,
+  "vert_enc_skipped": 0,
+  "vert_out_fps": 14.554938583207134,
+  "vert_out_frames": 1730,
+  "vert_video_total": 3569
+ }
+}
