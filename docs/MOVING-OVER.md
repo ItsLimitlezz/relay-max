@@ -1,92 +1,140 @@
-# Moving over: from Relay Pro to CTD Live Server Pro
+> **DRAFT. Not part of the test. Do not run until a Max build has passed the test and Juan says go.**
+>
+> Nothing on this page has been tried. The image it moves to does not exist yet. Nobody stops,
+> edits or changes the production install from this page as it stands.
+
+# Moving over: from Relay Pro to CTD Live Server Pro (draft)
+
+"The production install" ("prod" for short) is the Relay Pro app that runs the real shows. This
+page is about changing that app, so it is the one page where prod is opened. The
+[test install](TEST-INSTALL.md) never opens it.
+
+This page does not know prod's names. Before anything else, write down what the **Apps** page
+shows for prod:
+
+| Placeholder on this page | What it stands for |
+| --- | --- |
+| `<prod-app>` | The name of prod's app on the Apps page |
+| `<prod-dataset>` | The dataset its data is on |
+| `<prod-tag>` | The image tag it runs today. This is the tag to go back to |
+
+Keep that note for yourself. It does not go into a ticket or a commit.
+
+## What moving over is
 
 CTD Live Server Pro is Relay Pro (Relay + Overlay) with CTD OBS added in the same image. Moving
 over is an **image change on the same app and the same dataset**, not an import:
 
-- **The same data directory works.** CTD Live Server Pro reads Relay Pro's `DATA_DIR` (`/data`)
-  as it is: users, profiles, destinations, platform accounts and their keys, `master.key`, `tls/`
-  (so CTD OBS's certificate pin still holds), Overlay's `overlay/` and `overlay-config/`, overlay
-  URLs and their keys. Nothing to copy, no `relay-pro import`.
-- **Server mode is opt-in.** After the move it runs exactly like Relay Pro: hybrid only, CTD OBS
-  on the production machine connecting through the uplink, as today. Headless CTD OBS starts only
-  when someone turns it on (`RELAY_PRO_OBS=1`, or **Settings**). Only then does it make
-  `DATA_DIR/obs/` (its config, scene collections and profiles, 0700).
-- **The same ports.** No new forwarded port: 443/80 (to 30443/30080), 8890/udp SRT, 5000/udp SRTLA.
-  CTD OBS Web is served under `/obs/` on Relay's own port. Never 1935 on the router.
+- **The same data directory works.** CTD Live Server Pro reads Relay Pro's `DATA_DIR` (`/data`) as
+  it is: users, profiles, destinations, platform accounts and their keys, `master.key`, `tls/` (so
+  CTD OBS's certificate pin still holds), Overlay's `overlay/` and `overlay-config/`, overlay URLs
+  and their keys. Nothing to copy, no `relay-pro import`.
+- **Server mode is opt-in.** After the move it runs like Relay Pro: hybrid only, CTD OBS on the
+  production computer connecting through the uplink, as today. CTD OBS inside the server starts
+  only when someone turns it on (`RELAY_PRO_OBS=1`, or the setting). Only then does the server make
+  two new folders in the data directory, both readable by the app's user only (0700):
+  - `obs/`: CTD OBS's own config, scene collections and profiles;
+  - `obs-config/`: Relay's secret files for CTD OBS (the obs-websocket password, the identity key
+    and, later, the built-in token).
+- **No new forwarded port.** CTD OBS Web is served under `/obs/` on Relay's own port.
+  obs-websocket (4455) and CTD OBS Web (4860) are loopback only and are never published.
+- **1935 (RTMP) is never published and never forwarded in this product.** Prod's app file may
+  still publish it on the LAN today. Whether that line comes out at the move is not decided: it
+  must be, before this page stops being a draft.
 
-Try it on the [test install](TEST-INSTALL.md) first: it runs the same image next to prod, with its
-own dataset and ports, and never touches prod.
+Try it on the [test install](TEST-INSTALL.md) first. It runs the same image with its own data and
+ports, and never touches prod.
 
-## The rollback tag
+## The image to go back to
 
-**`ghcr.io/itslimitlezz/relay-pro:sha-b58e131`**: the image prod runs today (Relay Pro, before
-CTD Live Server Pro). Write it down before the move. Rolling back is going back to that tag
-together with the snapshot taken in step 2 (below).
+`ghcr.io/itslimitlezz/relay-pro:<prod-tag>`: the image prod runs today, as written down above.
+Going back is that tag together with the snapshot from step 2.
 
 | | Image |
 | --- | --- |
-| Before (prod today, the rollback tag) | `ghcr.io/itslimitlezz/relay-pro:sha-b58e131` |
-| After (a tested max build) | `ghcr.io/itslimitlezz/relay-pro:max-sha-<short>` (the build that passed the test install) |
+| Before (prod today) | `ghcr.io/itslimitlezz/relay-pro:<prod-tag>` |
+| After | `ghcr.io/itslimitlezz/relay-pro:max-sha-<short>`: the build that passed the sealed simulation and the test install |
+
+Never `:latest`, and never a `:max-stub-sha-<short>` build (those carry a stand-in for CTD OBS).
 
 ## Who and when
 
-- **Prod moves only with Juan**, and **only while nothing is live** (no profile live, no show in
-  the next hour). Lester runs it.
-- **TrueNAS changes on the web UI only** (the Apps page, and the Datasets page for the snapshot),
-  never in a shell.
-- Only a `max-sha-<short>` that passed the [test install](TEST-INSTALL.md) runbook, all steps.
+- **Prod moves only with Juan**, and **only while nothing is live**: no profile live, no show in
+  the next hour. Lester runs it.
+- **TrueNAS changes on the web UI only:** the Apps page, and the Datasets page for the snapshot.
+  Never in a shell.
+- Only a `max-sha-<short>` that passed the sealed simulation and every step of the
+  [test install](TEST-INSTALL.md) runbook.
 
 ## The move (TrueNAS)
 
-1. **Check nothing is live**: prod's dashboard shows every profile offline. Note the app's current
-   image: Apps → `relay-pro` → it must say `sha-b58e131` (the rollback tag).
-2. **Snapshot the dataset**: Datasets → `<pool>/apps/relay-pro` → **Take Snapshot**, name
-   `pre-live-server-pro-<yyyy-mm-dd>`. This is what a rollback restores.
-3. **Change the image only**: Apps → `relay-pro` → **Edit** (the YAML) → change the `image:` line
-   from `ghcr.io/itslimitlezz/relay-pro:sha-b58e131` to
-   `ghcr.io/itslimitlezz/relay-pro:max-sha-<short>`. Change nothing else: same app name, same
-   dataset, same ports, same environment. **Save**. TrueNAS pulls the image and restarts the app
-   (lives end cleanly in its 30 s stop grace; there are none, step 1).
-   - Optional, recommended once server mode is used: add the `deploy.resources.limits` block from
+1. **Check nothing is live.** Prod's dashboard shows every profile offline. On the Apps page,
+   `<prod-app>` shows the image tag you wrote down (`<prod-tag>`).
+2. **Snapshot the dataset.** Datasets → `<prod-dataset>` → **Take Snapshot**, name
+   `pre-live-server-pro-<yyyy-mm-dd>`. This is what going back restores.
+3. **Change two lines.** Apps → `<prod-app>` → **Edit** (the YAML):
+   - the `image:` line, from `ghcr.io/itslimitlezz/relay-pro:<prod-tag>` to
+     `ghcr.io/itslimitlezz/relay-pro:max-sha-<short>`;
+   - `stop_grace_period:` to `60s`. CTD OBS needs up to 30 seconds to quit, and with it on Relay
+     forces its own exit after 58 seconds. With less than 60 seconds Docker ends CTD OBS before it
+     has quit.
+
+   Change nothing else: same app name, same dataset, same ports, same environment. **Save**.
+   TrueNAS pulls the image and restarts the app.
+   - Before server mode is used: `shm_size` must be at least `1gb`, and the app should get memory
+     limits like the ones in
      [`deploy/truenas/ctd-live-server-pro-test.yaml`](../deploy/truenas/ctd-live-server-pro-test.yaml),
-     sized from the L4 benchmark, so headless CTD OBS can't starve the NAS.
+     with the numbers from the benchmark, so that CTD OBS cannot starve the NAS.
 4. **Check, still in hybrid** (server mode off):
-   - Apps shows `relay-pro` **Running** and **healthy**; `https://<NAS-LAN-address>:30443/healthz`
-     says `{"ok":true,…}`;
-   - sign in with the usual user; profiles, destinations and accounts are all there;
+   - Apps shows `<prod-app>` **Running** and **healthy**, and its `/healthz` says `{"ok":true,…}`;
+   - sign in with the usual user: profiles, destinations and accounts are all there;
    - `/studio/` opens with the same sign-in, the overlays and shows are there, and the OBS browser
      sources still load (same overlay URLs);
    - the desktop CTD OBS reconnects through the uplink by itself (same address, same certificate);
-   - a **test-mode** go-live to the test channel works, then end it.
-5. **Server mode, when wanted** (a separate decision, can be days later): turn it on in
-   **Settings** (or add `RELAY_PRO_OBS: "1"` to the app's environment on the Apps page). CTD OBS
-   starts as a supervised child; the dashboard shows it **running**; `/obs/` loads signed in. Try it
-   in test mode first. Turning it off again stops headless CTD OBS and leaves `DATA_DIR/obs/` in
-   place for next time. See the [user guide](GUIDE.md).
+   - a **test-mode** go-live works, then end it.
+5. **Server mode, when wanted.** A separate decision. It can be days later. Read the
+   [user guide](GUIDE.md) first: in server mode the profile's inputs belong to CTD OBS, and CTD OBS
+   is the feed. Turn it on with the setting, or add `RELAY_PRO_OBS: "1"` to the app's environment
+   on the Apps page. `/healthz` shows `"obs":"running"`, and `/obs/` loads signed in. Try it in
+   test mode first. Turning it off again stops CTD OBS and leaves `obs/` and `obs-config/` in
+   place for next time.
 6. Keep the snapshot until CTD Live Server Pro has run real shows.
 
-## Rollback
+## Going back
 
-When anything in step 4 or 5 fails, or later for any reason, while nothing is live:
+When anything in step 4 or 5 fails, or later for any reason, while nothing is live.
 
-1. **Stop** the app: Apps → `relay-pro` → Stop.
-2. **Restore the data**: Datasets → `<pool>/apps/relay-pro` → Snapshots →
-   `pre-live-server-pro-<yyyy-mm-dd>` → **Rollback**. CTD Live Server Pro may have migrated
-   Relay's database forward at its first start, and an older image is not guaranteed to open a newer
-   schema: the snapshot is the safe way back. (`DATA_DIR/obs/`, if server mode made one, goes away
-   with it; Relay Pro would ignore it anyway.)
-3. **Back to the rollback tag**: Apps → `relay-pro` → Edit → `image:` back to
-   **`ghcr.io/itslimitlezz/relay-pro:sha-b58e131`** (and remove `RELAY_PRO_OBS` and the resource
-   limits if they were added) → Save. The app starts as it was before the move.
+**Read this before step 2.** On TrueNAS, rolling a dataset back to a snapshot that is **not its
+newest** destroys every snapshot taken after it. TrueNAS asks you to confirm that. A periodic
+snapshot task makes newer snapshots without anyone noticing, so there probably are some. Look at
+the dataset's snapshot list first, and choose with Juan:
+
+- **Nothing newer than `pre-live-server-pro-<yyyy-mm-dd>`:** roll back to it.
+- **Newer snapshots exist, and they may go:** roll back, knowing that they are destroyed.
+- **Newer snapshots exist, and they must stay:** do not roll back. **Clone** the snapshot into a
+  new dataset instead (Snapshots → the snapshot → Clone to New Dataset), and point the app's data
+  at the clone (the `source:` of its data volume, in the app's YAML). Nothing is destroyed. The
+  clone depends on the snapshot, so the snapshot stays too.
+
+1. **Stop** the app: Apps → `<prod-app>` → Stop.
+2. **Restore the data**, in the way chosen above. Why the data and not only the image: CTD Live
+   Server Pro may have moved Relay's database to a newer form at its first start, and an older
+   image is not sure to open it. (`obs/` and `obs-config/`, if server mode made them, go away with
+   the rollback. Relay Pro would ignore them anyway.)
+3. **Back to the old image:** Apps → `<prod-app>` → Edit → `image:` back to
+   `ghcr.io/itslimitlezz/relay-pro:<prod-tag>`. Remove `RELAY_PRO_OBS` and the memory limits if
+   they were added. `stop_grace_period: 60s` may stay. → Save. The app starts as it was before the
+   move.
 4. Check: `/healthz` ok, sign-in, overlays load, the desktop CTD OBS reconnects.
-5. What changed since the move (new overlays, settings, reports) is lost with the snapshot
-   rollback; note it before step 2 if it matters. Platforms that rotate OAuth refresh tokens may
-   need signing in again (Settings → Accounts): the newer image refreshed them after the snapshot.
+5. What changed since the move (new overlays, settings, reports) is lost with the old data. Note
+   it before step 2 if it matters. Platforms that renew their sign-in tokens may need signing in
+   again (Settings → Accounts): the newer image renewed them after the snapshot.
 
 ## Docker Compose elsewhere
 
-The same: stop, snapshot (or copy) the data directory, change `image:` to `max-sha-<short>`, start.
-Roll back by restoring the copy and going back to `sha-b58e131`.
+The same: stop, copy the data directory, change `image:` to `max-sha-<short>` and
+`stop_grace_period:` to `60s`, start. Go back by restoring the copy and the tag you wrote down
+(`<prod-tag>`).
 
 ## Coming from regular CTD Relay and CTD Overlay (two apps)?
 
