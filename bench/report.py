@@ -49,6 +49,10 @@ def cfg_label(r):
         s += " · LP_NUM_THREADS=%d" % c["lp_threads"]
     if c.get("scale", "bicubic") != "bicubic":
         s += " · %s scale" % c["scale"]
+    if c.get("v_res", "1080") != "1080" and c["vertical"]:
+        s = s.replace("+ vertical", "+ vertical 720x1280")
+    if c.get("no_avx2"):
+        s += " · no-AVX2 emulation"
     if c.get("cam_res", "1080") != "1080":
         s += " · %sp cameras" % c["cam_res"]
     if c.get("scene", "a,b,c,img,web") != "a,b,c,img,web":
@@ -58,7 +62,8 @@ def cfg_label(r):
 
 def std(r):
     c = r["config"]
-    return c.get("scene", "a,b,c,img,web") == "a,b,c,img,web" and c.get("cam_res", "1080") == "1080"
+    return (c.get("scene", "a,b,c,img,web") == "a,b,c,img,web" and c.get("cam_res", "1080") == "1080"
+            and not c.get("no_avx2") and c.get("v_res", "1080") == "1080")
 
 
 def window(r):

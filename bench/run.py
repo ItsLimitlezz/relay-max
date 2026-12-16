@@ -115,6 +115,8 @@ def write_obs_config(cfg_home, run_dir, assets, a):
     # same bits per frame and the same GOP length in frames (60).
     enc = {"rate_control": "CBR", "bitrate": a.bitrate * a.fps // 30, "preset": a.preset,
            "keyint_sec": 60 // a.fps, "profile": "high"}
+    if a.no_avx2:
+        enc["x264opts"] = "asm=AVX"  # x264's own CPU-flag override: AVX and below, no AVX2
     for name in ("recordEncoder.json", "streamEncoder.json"):
         with open(os.path.join(prof, name), "w") as f:
             json.dump(enc, f)
@@ -342,6 +344,10 @@ def main():
     ap.add_argument("--lp-threads", type=int, default=0, help="LP_NUM_THREADS for llvmpipe (0 = Mesa default)")
     ap.add_argument("--bitrate", type=int, default=6000, help="landscape kbps")
     ap.add_argument("--v-bitrate", type=int, default=6000, help="vertical kbps")
+    ap.add_argument("--no-avx2", action="store_true",
+                    help="emulate a CPU without AVX2: x264 asm=AVX, llvmpipe capped at SSE4.1 (pessimistic)")
+    ap.add_argument("--v-res", default="1080", choices=["1080", "720"],
+                    help="vertical canvas 1080x1920 or 720x1280")
     ap.add_argument("--cam-res", default="1080", choices=["1080", "720"],
                     help="resolution of the stand-in camera feeds")
     ap.add_argument("--scale", default="bicubic", choices=["bicubic", "bilinear", "area", "lanczos"],
@@ -383,6 +389,10 @@ def main():
     })
     if a.lp_threads:
         env["LP_NUM_THREADS"] = str(a.lp_threads)
+    if a.no_avx2:
+        # Mesa can't mask just AVX2; sse4.1 (128-bit, no AVX) is the pessimistic bound for an AVX-only CPU.
+        env["GALLIUM_OVERRIDE_CPU_CAPS"] = "sse4.1"
+    env["BENCH_V_RES"] = a.v_res
 
     procs = []
     logf = open(os.path.join(run_dir, "harness.log"), "w")
@@ -470,7 +480,8 @@ def main():
         "label": a.label,
         "config": {"preset": a.preset, "land": a.land, "vertical": a.vertical, "lp_threads": a.lp_threads,
                    "bitrate": a.bitrate, "v_bitrate": a.v_bitrate, "duration": a.duration,
-                   "warmup": a.warmup, "cpus": a.cpus, "scene": a.scene, "fps": a.fps, "scale": a.scale, "cam_res": a.cam_res},
+                   "warmup": a.warmup, "cpus": a.cpus, "scene": a.scene, "fps": a.fps, "scale": a.scale, "cam_res": a.cam_res,
+                   "no_avx2": a.no_avx2, "v_res": a.v_res},
         "host": cpu_info(),
         "fps": {"mean": sum(fps) / len(fps) if fps else None, "min": min(fps) if fps else None},
         "avg_frame_ms": sum(r["avg_frame_ms"] for r in win) / len(win) if win else None,

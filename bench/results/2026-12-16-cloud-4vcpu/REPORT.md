@@ -7,10 +7,13 @@ Claude Code cloud container (4 vCPU), not a CI runner: Intel(R) Xeon(R) Processo
 | Configuration | Compositing ms/frame | x264 L ms/frame | x264 V ms/frame | Browser ms/frame | Decode + other (cores) | **Cores needed @30 fps** | **Minimum cores** |
 |---|---|---|---|---|---|---|---|
 | 1080p + vertical · veryfast | 382 | 42 | 44 | 18 | 1.02 | **15.7** | **21** |
+| 1080p + vertical · veryfast · no-AVX2 emulation | 673 | 48 | 51 | 21 | 1.07 | **25.0** | **34** |
 | 1080p · veryfast | 241 | 38 | – | 9 | 0.90 | **9.6** | **13** |
 | 720p + vertical · veryfast | 387 | 21 | 38 | 16 | 0.90 | **14.9** | **20** |
 | 720p · veryfast | 283 | 22 | – | 9 | 0.90 | **10.4** | **14** |
 | 1080p + vertical · superfast | 341 | 18 | 20 | 16 | 0.89 | **12.8** | **18** |
+| 1080p + vertical 720x1280 · superfast | 332 | 22 | 12 | 18 | 1.07 | **12.7** | **17** |
+| 1080p + vertical 720x1280 · superfast · no-AVX2 emulation | 528 | 23 | 12 | 18 | 1.01 | **18.5** | **25** |
 | 1080p · superfast | 249 | 19 | – | 9 | 0.93 | **9.3** | **13** |
 | 720p + vertical · superfast | 429 | 13 | 23 | 18 | 1.02 | **15.6** | **21** |
 | 720p · superfast | 297 | 12 | – | 9 | 0.95 | **10.5** | **15** |
@@ -24,6 +27,9 @@ Claude Code cloud container (4 vCPU), not a CI runner: Intel(R) Xeon(R) Processo
 | 1080p + vertical · veryfast · LP_NUM_THREADS=8 | 367 | 38 | 40 | 16 | 0.96 | **15.0** | **20** |
 | 1080p + vertical · veryfast · 720p cameras | 293 | 42 | 45 | 17 | 0.77 | **12.8** | **18** |
 | 1080p · veryfast · 720p cameras | 196 | 47 | – | 9 | 0.76 | **8.4** | **12** |
+| 1080p + vertical · superfast · 720p cameras | 332 | 24 | 28 | 21 | 0.89 | **13.2** | **18** |
+| 1080p + vertical 720x1280 · superfast · 720p cameras | 263 | 24 | 14 | 19 | 0.87 | **10.6** | **15** |
+| 1080p + vertical 720x1280 · superfast · no-AVX2 emulation · 720p cameras | 441 | 24 | 13 | 18 | 0.83 | **15.8** | **22** |
 | 1080p · veryfast · scene: img,web | 88 | 21 | – | 9 | 0.07 | **3.7** | **5** |
 | 1080p · veryfast · scene: a,b,c | 190 | 35 | – | – | 0.91 | **7.7** | **11** |
 | 1080p · veryfast · scene: img | 54 | 12 | – | – | 0.03 | **2.1** | **3** |

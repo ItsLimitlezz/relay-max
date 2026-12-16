@@ -62,13 +62,15 @@ with SRT, Python 3.
 # one run (~3 min): 1080p + vertical, veryfast, at 30 fps
 python3 bench/run.py --run-dir /tmp/b/one --preset veryfast --land 1080 --vertical 1
 
-# the full sweep (40 runs, ~1 h 45 min on 4 vCPU) + report
+# the full sweep (46 runs, ~2 h on 4 vCPU) + report
 python3 bench/sweep.py --out /tmp/b/sweep --host-label "my NAS (8 cores)"
 python3 bench/report.py /tmp/b/sweep
 ```
 
 Useful flags (`run.py --help`): `--preset`, `--land 1080|720`, `--vertical 0|1`, `--lp-threads N`
 (`LP_NUM_THREADS`), `--fps`, `--duration`, `--scale bicubic|bilinear|area|lanczos`, `--cam-res 1080|720`,
+`--v-res 1080|720` (vertical 1080x1920 or 720x1280), `--no-avx2` (x264 `asm=AVX` + llvmpipe capped at SSE4.1, a
+pessimistic stand-in for an AVX-only CPU),
 `--scene a,b,c,img,web` (ablation), `--cpus 0-3` (pin to fewer CPUs to emulate a smaller box), `--obs /path/to/obs`.
 
 **Your own footage:** the stand-in cameras are noisy test patterns, generated once into

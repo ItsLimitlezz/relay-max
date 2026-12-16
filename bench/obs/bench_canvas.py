@@ -41,6 +41,9 @@ V_BITRATE = int(os.environ.get("BENCH_V_BITRATE", "6000"))
 WEB = os.environ.get("BENCH_WEB", "1") == "1"
 ASSETS = os.environ.get("BENCH_ASSETS", "")
 CAM_W = int(os.environ.get("BENCH_CAM_W", "1920"))
+VW = 720 if os.environ.get("BENCH_V_RES", "1080") == "720" else 1080
+VH = VW * 16 // 9
+K = VW / 1080.0  # layout below is written for 1080x1920
 
 def _libobs_video_counters():
     """video_output_get_skipped_frames/total_frames are not in obspython; call libobs directly."""
@@ -154,8 +157,8 @@ def add_item(scene, source, x, y, bw, bh, crop=None):
 def setup_vertical_canvas():
     ovi = obs.obs_video_info()
     ovi.fps_num, ovi.fps_den = FPS, 1
-    ovi.base_width, ovi.base_height = 1080, 1920
-    ovi.output_width, ovi.output_height = 1080, 1920
+    ovi.base_width, ovi.base_height = VW, VH
+    ovi.output_width, ovi.output_height = VW, VH
     # video-io enums are not wrapped in obspython; values from libobs/media-io/video-io.h.
     ovi.output_format = getattr(obs, "VIDEO_FORMAT_NV12", 2)
     ovi.colorspace = getattr(obs, "VIDEO_CS_709", 2)
@@ -176,7 +179,8 @@ def setup_vertical_canvas():
                        ("Lower third", (-420, 600, 1920, 1080, None))):
         src = obs.obs_get_source_by_name(name)
         if src:
-            add_item(scene, src, *args)
+            x, y, bw, bh, crop = args
+            add_item(scene, src, x * K, y * K, bw * K, bh * K, crop)
             obs.obs_source_release(src)
 
     # The vertical overlay is its own page (CTD overlays have a vertical URL).
@@ -184,13 +188,13 @@ def setup_vertical_canvas():
         bs = obs.obs_data_create()
         obs.obs_data_set_bool(bs, "is_local_file", False)
         obs.obs_data_set_string(bs, "url", "file://" + os.path.join(ASSETS, "overlay.html") + "?v=1")
-        obs.obs_data_set_int(bs, "width", 1080)
-        obs.obs_data_set_int(bs, "height", 1920)
+        obs.obs_data_set_int(bs, "width", VW)
+        obs.obs_data_set_int(bs, "height", VH)
         obs.obs_data_set_bool(bs, "fps_custom", True)
         obs.obs_data_set_int(bs, "fps", FPS)
         vbrowser = obs.obs_source_create("browser_source", "Vertical overlay", bs, None)
         obs.obs_data_release(bs)
-        add_item(scene, vbrowser, 0, 0, 1080, 1920)
+        add_item(scene, vbrowser, 0, 0, VW, VH)
         state["keep"].append(vbrowser)
     state["keep"] += [canvas, scene]
     return canvas

@@ -45,6 +45,17 @@ def plan(a):
                                  dur=dur, cam="720"))
             # Scene ablation (landscape only): what each element costs.
             if kind == "cost":
+                # Fallbacks for a smaller box, and an AVX-only (no AVX2) CPU emulated (cost runs only;
+                # the emulated box can't hold 5 fps, so 3).
+                for extra in (dict(preset="superfast", v_res="720"),
+                              dict(preset="superfast", v_res="720", cam="720"),
+                              dict(preset="superfast", cam="720"),
+                              dict(preset=presets[0], no_avx2=True, fps=3),
+                              dict(preset="superfast", v_res="720", no_avx2=True, fps=3),
+                              dict(preset="superfast", v_res="720", cam="720", no_avx2=True, fps=3)):
+                    run = dict(kind=kind, land="1080", vertical=1, lp=0, fps=fps, dur=dur)
+                    run.update(extra)
+                    runs.append(run)
                 for scene in ("img", "img,web", "a", "a,b,c"):
                     runs.append(dict(kind=kind, preset=presets[0], land="1080", vertical=0, lp=0, fps=fps,
                                      dur=dur, scene=scene))
@@ -54,8 +65,10 @@ def plan(a):
 def name(r):
     n = "%s_%s_%sp_v%d_lp%d" % (r["kind"], r["preset"], r["land"], r["vertical"], r["lp"])
     n += "_" + r["scale"] if r.get("scale", "bicubic") != "bicubic" else ""
+    n += "_v720" if r.get("v_res") == "720" else ""
     n += "_cam" + r["cam"] if r.get("cam") else ""
     n += "_scene-" + r["scene"].replace(",", "+") if r.get("scene") else ""
+    n += "_noavx2" if r.get("no_avx2") else ""
     return n
 
 
@@ -88,7 +101,10 @@ def main():
                "--preset", r["preset"], "--land", r["land"], "--vertical", str(r["vertical"]),
                "--lp-threads", str(r["lp"]), "--fps", str(r["fps"]), "--duration", str(r["dur"]),
                "--warmup", str(a.warmup), "--scale", r.get("scale", "bicubic"),
-               "--cam-res", r.get("cam", "1080"), "--scene", r.get("scene", "a,b,c,img,web")]
+               "--cam-res", r.get("cam", "1080"), "--scene", r.get("scene", "a,b,c,img,web"),
+               "--v-res", r.get("v_res", "1080"), "--v-bitrate", "4500" if r.get("v_res") == "720" else "6000"]
+        if r.get("no_avx2"):
+            cmd.append("--no-avx2")
         print("[%d/%d] %s" % (i, len(runs), " ".join(cmd[2:])), flush=True)
         if a.dry_run:
             continue

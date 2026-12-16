@@ -12,7 +12,7 @@ overlay, plus the vertical canvas with its own browser overlay. Method and how t
 
 ## What to tell Juan
 
-**No. The production TrueNAS as a CPU-only box can't run server mode.** Real time with both canvases needs
+**No. The production TrueNAS as a CPU-only box can't run server mode.** (The 8-core E5 target is covered in its own section below: 1080p30 + vertical doesn't fit there either.) Real time with both canvases needs
 **about 16 cores of this class at 100%, and 18–21 with the headroom a live show needs**. A typical NAS CPU has
 4–8 cores, often slower ones. On the 4-vCPU test box, OBS rendered **3.5 frames a second out of 30** with both
 canvases, and 7–9 with landscape only.
@@ -48,7 +48,62 @@ canvases, and 7–9 with landscape only.
      way to run shows until server mode has a GPU.
   3. **A separate small box with a GPU** (e.g. a mini PC with a recent Intel iGPU) as the server-mode OBS host,
      next to the NAS.
-- **Memory is not the problem:** 0.9–1.2 GB (PSS) for landscape only, 1.2–1.8 GB with the vertical canvas.
+- **Memory is not the problem:** 0.9–1.2 GB (PSS) for landscape only, 1.2–1.8 GB with the vertical canvas (fits the 15 GiB target).
+
+## The first target box: 8-core Xeon E5-2690 class, no AVX2, no GPU
+
+The CTO's first real target: 8 cores (Xeon E5-2690 class, ~2.9 GHz, AVX but **no AVX2**), 15 GiB RAM, no swap,
+no GPU. **Nothing here ran on that box, and nothing ran in CI.** Every number in this section is a **projection**
+from runs on the 4-vCPU cloud container:
+
+- **Measured (4-vCPU container):** CPU per frame for each configuration below, and the cost of having no AVX2,
+  emulated:
+  - x264 with `asm=AVX` (exact): x264 ~1.14x;
+  - llvmpipe capped at SSE4.1 (`GALLIUM_OVERRIDE_CPU_CAPS=sse4.1`, 128-bit), the **pessimistic** bound, because Mesa
+    can't mask only AVX2: compositing 1.6–1.8x.
+
+  Rows marked "no-AVX2 emulation" in the cost table.
+- **Assumed:** one E5-2690 core (~3.3 GHz all-core turbo, about 35–40 % less work per clock than this host's
+  newer Xeon) ≈ one core here. Hyper-Threading adds 0–50 %. So the box ≈ **10 cores of this class (range 8–12)**.
+- **Projected:** cores needed = per-frame CPU x fps + per-second CPU. The range runs from native AVX2 (optimistic)
+  to the SSE4.1 bound (pessimistic). CPU % is of the whole box at 10 effective cores.
+
+| Configuration (3 camera feeds + image + browser overlays) | fps | Cores needed (this class) | Est. CPU % of the box | Verdict |
+| --- | --- | --- | --- | --- |
+| Landscape 1080p + vertical 1080x1920, veryfast (what was asked) | 30 | 15.7–25.0 | 157–250 % | **no** |
+| Landscape 1080p + vertical 720x1280, superfast | 30 | 12.7–18.5 | 127–185 % | **no** |
+| Landscape 1080p + vertical 720x1280, superfast, 720p feeds | 30 | 10.6–15.8 | 106–158 % | **no** |
+| Landscape 1080p + vertical 720x1280, superfast, 720p feeds | 20 | 7.3–10.8 | 73–108 % | too tight |
+| **Landscape 1080p + vertical 720x1280, superfast, 720p feeds** | **15** | **5.7–8.3** | **57–83 %** | **recommended (if anything)** |
+| Landscape 1080p + vertical 720x1280, superfast, 1080p feeds | 15 | 6.9–9.8 | 69–98 % | too tight |
+| Landscape 1080p only, superfast, 720p feeds (estimated from the veryfast run) | 30 | ~7.5–11.6 | ~75–116 % | only if llvmpipe on AVX1 lands near the optimistic end |
+
+**For that box:**
+
+- **Landscape 1080p30 plus vertical does not fit.** Even with every fallback it needs 106–158 % of the box.
+- **Recommended settings, if CPU-only server mode is tried there anyway:**
+  - landscape 1080p and vertical **720x1280**;
+  - x264 **superfast** (veryfast costs ~1–1.5 cores more for no visible gain at these bitrates);
+  - **both canvases at 15 fps**;
+  - cameras sent in at **720p**.
+
+  Estimated CPU is **57–83 %**, and 47–104 % if the box is worth 8–12 cores instead of 10. 15 fps is watchable for
+  talk shows, not for fast motion. Fewer cameras or no browser overlay buys more: each 1080p camera costs ~40–55 ms
+  of compositing per frame, and the overlay ~34 ms.
+- **Fallbacks, in order:**
+  1. Landscape only, 1080p30 superfast with 720p feeds (~75–116 %, verify on the box).
+  2. Hybrid mode: OBS on the production PC. This works today.
+  3. Give the server a GPU.
+- **Before relying on any of this,** run the recommended configuration on the box itself. It runs at 15 fps for
+  150 s and the summary line says whether it kept up:
+
+  ```sh
+  python3 bench/run.py --run-dir /tmp/b/e5 --fps 15 --preset superfast --v-res 720 --v-bitrate 4500 \
+      --cam-res 720 --duration 150
+  ```
+
+  The SSE4.1 bound may be too pessimistic, and the scaling to 16 threads is unmeasured. Both can move the answer by
+  tens of percent either way.
 
 ## Cores needed: cost model (canvases at 5 fps, projected to 30 fps)
 
@@ -61,10 +116,13 @@ vs ultrafast compositing, which should be equal).
 | Configuration | Compositing ms/frame | x264 L ms/frame | x264 V ms/frame | Browser ms/frame | Decode + other (cores) | **Cores needed @30 fps** | **Minimum cores** |
 |---|---|---|---|---|---|---|---|
 | 1080p + vertical · veryfast | 382 | 42 | 44 | 18 | 1.02 | **15.7** | **21** |
+| 1080p + vertical · veryfast · no-AVX2 emulation | 673 | 48 | 51 | 21 | 1.07 | **25.0** | **34** |
 | 1080p · veryfast | 241 | 38 | – | 9 | 0.90 | **9.6** | **13** |
 | 720p + vertical · veryfast | 387 | 21 | 38 | 16 | 0.90 | **14.9** | **20** |
 | 720p · veryfast | 283 | 22 | – | 9 | 0.90 | **10.4** | **14** |
 | 1080p + vertical · superfast | 341 | 18 | 20 | 16 | 0.89 | **12.8** | **18** |
+| 1080p + vertical 720x1280 · superfast | 332 | 22 | 12 | 18 | 1.07 | **12.7** | **17** |
+| 1080p + vertical 720x1280 · superfast · no-AVX2 emulation | 528 | 23 | 12 | 18 | 1.01 | **18.5** | **25** |
 | 1080p · superfast | 249 | 19 | – | 9 | 0.93 | **9.3** | **13** |
 | 720p + vertical · superfast | 429 | 13 | 23 | 18 | 1.02 | **15.6** | **21** |
 | 720p · superfast | 297 | 12 | – | 9 | 0.95 | **10.5** | **15** |
@@ -78,6 +136,9 @@ vs ultrafast compositing, which should be equal).
 | 1080p + vertical · veryfast · LP_NUM_THREADS=8 | 367 | 38 | 40 | 16 | 0.96 | **15.0** | **20** |
 | 1080p + vertical · veryfast · 720p cameras | 293 | 42 | 45 | 17 | 0.77 | **12.8** | **18** |
 | 1080p · veryfast · 720p cameras | 196 | 47 | – | 9 | 0.76 | **8.4** | **12** |
+| 1080p + vertical · superfast · 720p cameras | 332 | 24 | 28 | 21 | 0.89 | **13.2** | **18** |
+| 1080p + vertical 720x1280 · superfast · 720p cameras | 263 | 24 | 14 | 19 | 0.87 | **10.6** | **15** |
+| 1080p + vertical 720x1280 · superfast · no-AVX2 emulation · 720p cameras | 441 | 24 | 13 | 18 | 0.83 | **15.8** | **22** |
 | 1080p · veryfast · scene: img,web | 88 | 21 | – | 9 | 0.07 | **3.7** | **5** |
 | 1080p · veryfast · scene: a,b,c | 190 | 35 | – | – | 0.91 | **7.7** | **11** |
 | 1080p · veryfast · scene: img | 54 | 12 | – | – | 0.03 | **2.1** | **3** |
@@ -163,4 +224,5 @@ the right setting. Don't cap it.
   (see README).
 - **The stand-in cameras are noisy test patterns**, which is harder for x264 than most real footage. That doesn't
   change the answer, because compositing dominates. The README says how to rerun with real clips.
-- **Not tested here:** the GPU path, a many-core box, Juan's actual NAS CPU.
+- **Not tested here:** the GPU path, a many-core box, Juan's actual NAS CPU, the 8-core E5 target (projected
+  above from emulation).
