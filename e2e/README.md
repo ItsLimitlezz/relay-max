@@ -1,0 +1,135 @@
+# End-to-end test (L2)
+
+The whole product, black box: Relay Pro is started and driven only over HTTP and WebSocket, as a
+person or a Live app would. Every step is timed, and the logs and ffprobe results are kept.
+
+```
+FFmpeg camera ──SRT + passphrase──▶ Relay (MediaMTX): an extra feed
+     ──loopback SRT (the feed's pull link)──▶ CTD OBS (server mode): composites landscape + vertical
+     ──loopback SRT + passphrase──▶ the profile's own Landscape / Vertical inputs
+     ──Relay's restream──▶ two local RTMP sinks (test targets, never a platform) ──▶ ffprobe
+```
+
+## The steps
+
+| Step | What it checks |
+| --- | --- |
+| 0 | Relay Pro starts. The setup code is read from its log and the first admin is created (signed in). Auto go-live is turned off. |
+| 1 | **Camera.** An FFmpeg test pattern publishes SRT to an extra feed using the address Relay gives out, passphrase included. The same publish without the passphrase is refused. |
+| 2 | **CTD OBS** reads the camera over loopback (the feed's SRT pull link) and composites a landscape and a vertical canvas. Its `/healthz` reports `obs: running` with both outputs. |
+| 2b | Relay Pro supervises CTD OBS itself and shows its health (`RELAY_PRO_OBS=1`). |
+| 3 | **The outputs go back into the profile's inputs.** Both feeds are online at the canvas sizes (`/api/session`). |
+| 4a | **Test mode.** With test mode on, Relay sends nothing to a target that has no private mode. The custom sink destinations are skipped and the sinks get 0 bytes. |
+| 4 | **Restream.** Test mode is off and both destinations point at local sinks only. Relay pushes landscape and vertical to them, and **ffprobe on each sink** checks h264 + aac, the canvas size and the recorded duration. |
+| 5 | **Live-app path** `/api/v1/apps/{appId}/obs/socket` (bearer token) reaches the local CTD OBS: `GetVersion` and `GetSceneList` answer. |
+| 5-today | Today's Live-app socket, `/api/v1/obs/socket`, pointed at the local OBS on loopback: `GetSceneList` comes through Relay, and the app never sees OBS's auth challenge. |
+| 6 | **`/obs/`** (CTD OBS Web) loads signed in. It is refused without sign-in (302 to `/login` or 401), also when the request carries a forged `x-relaypro-identity` header. |
+| 7 | **Killing the CTD OBS child** (SIGKILL) doesn't stop the restream: the session stays live with the same session id, and no destination ends or errors. Once OBS is back, both feeds and both destinations are live again, the sinks get new bytes, and ffprobe passes again. The recovery time is recorded. |
+| 7b | Relay Pro restarted the child itself (its status shows a restart). |
+| (end) | **No secrets in the artifacts.** Every log is scrubbed of every secret the run learnt (passphrase, stream keys, setup code, session, token, OBS password), then checked. A leak fails the run. |
+
+### Pending steps
+A step that needs a piece the product doesn't have yet is reported **PENDING**, with the reason, instead
+of failing. This is how the test runs while the pieces land in parallel; it finds each piece by itself:
+
+| Pending | Until relay-pro (`max`) has | Found by |
+| --- | --- | --- |
+| 2b, 7b | the CTD OBS supervisor (Lester) | `obs` on `GET /healthz`, or `GET /api/system/obs` |
+| 5 | `/api/v1/apps/{appId}/obs/socket` resolving to the local OBS | the route stops answering 404 |
+| 6 | the `/obs/` proxy adding the signed identity | `/obs/` signed in serves CTD OBS Web |
+
+While Relay has no supervisor, **the harness runs the CTD OBS child itself**. It uses the contract's
+environment and loopback ports, and restarts the child 1 s after it exits. Step 7 then proves that
+Relay's restream survives an OBS crash and picks the picture back up; 7b stays pending. Set
+`E2E_STRICT=1` (or `strict` on a manual workflow run) to turn pending steps into failures: that is the
+release check.
+
+**Test mode, honestly.** Relay's test mode streams each platform with its private setting and *skips*
+anything without one, custom RTMP included (`Skipped — Custom RTMP has no test mode`). So a loopback
+sink can't receive anything while test mode is on. Step 4a proves that skip. Step 4 then streams with
+test mode off, to destinations that are all local sinks inside the runner (the run has no platform
+accounts at all). Nothing can reach a real platform or a real audience.
+
+## The CTD OBS stand-in
+
+[`stub/ctd-obs-stub.mjs`](stub/ctd-obs-stub.mjs) is a minimal stand-in for headless CTD OBS, written
+here because R5's (`relay-pro: relay/tools/ctd-obs-stub`) isn't merged yet. It is **not OBS**: one
+FFmpeg does the compositing (each canvas gets a coloured bar as the overlay stand-in). It speaks the
+contract's side of every joint, so the test exercises Relay's side:
+
+- **Environment:** `CTD_OBS_SUPERVISED`, `CTD_OBS_DATA_DIR` (0700), `CTD_OBS_WEB_PORT`, `CTD_OBS_WEB_BASE_PATH`,
+  `CTD_OBS_WS_PORT`, `CTD_OBS_WS_PASSWORD_FILE`, `CTD_OBS_IDENTITY_FILE`. Both ports listen on 127.0.0.1 only.
+- **`GET /healthz`:** `{ok, obs, outputs:{landscape,vertical}, fps, cpu, skippedFrames}` (plus `pid`, `stub`).
+- **CTD OBS Web under `/obs`:** answers only a valid `x-relaypro-identity`, the scheme of relay-pro's
+  `studio/identity.ts` (HMAC, expiry, method + path, one-time `jti`).
+- **obs-websocket 5.x:** standard password auth. `GetVersion`, `GetSceneList` (Landscape, Vertical),
+  `Get/SetCurrentProgramScene`, `GetStats`, `GetStreamStatus`, `GetOutputList`, and `CallVendorRequest` (`ctd` `GetHealth`).
+- **Media:** what to read and where to send it comes from `$CTD_OBS_DATA_DIR/stub-media.json`
+  (`{input, landscape, vertical}`), re-read at every FFmpeg restart. The harness writes it from Relay's own
+  API. In the real product the CTD Relay Feed source gets this from Relay. The compositor dies with the
+  stub (`setpriv --pdeathsig`), the way OBS's canvases die with OBS.
+
+Switch to R5's stub with `E2E_OBS_STUB=r5` (or `auto`: R5's if present, else ours), or give any path.
+In mode 1 Relay is also told `RELAY_PRO_OBS=1` and `CTD_OBS_COMMAND=<node> <stub>`, so a Relay that
+supervises CTD OBS can run the stub itself.
+
+## Run it
+
+Node ≥ 24.7. From the repository root:
+
+```sh
+git submodule update --init relay-pro
+(cd relay-pro/relay && npm ci && npm run setup-tools -- --skip-srtla --skip-cloudflared)
+cd e2e && npm ci
+npm test                                 # the stub's contract surface (seconds)
+node run.mjs                             # mode 1: Relay Pro from source (~1 min)
+E2E_IMAGE=relay-pro:local node run.mjs   # mode 2: a built image (docker run --network host)
+```
+
+| Setting | Default | |
+| --- | --- | --- |
+| `E2E_MODE` | `source`, or `image` when `E2E_IMAGE` is set | |
+| `E2E_IMAGE` | | the image to test in mode 2 |
+| `E2E_STRICT` | `0` | `1`: pending steps fail |
+| `E2E_RELAY_DIR` | `../relay-pro/relay` | Relay's source (mode 1) |
+| `E2E_TOOLS_DIR` | `<relay>/tools` | `ffmpeg`, `ffprobe`, `mediamtx` (or `FFMPEG_BIN`, `FFPROBE_BIN`, `MEDIAMTX_BIN`) |
+| `E2E_OBS_STUB` | `e2e` | `e2e`, `r5`, `auto`, or a path |
+| `E2E_SIZE` | `720p` | canvases 1280x720 + 720x1280; `1080p` = 1920x1080 + 1080x1920 |
+| `E2E_HOLD_SEC` | `8` | how long the sinks record before ffprobe |
+| `E2E_TIMEOUT_SEC` | `600` | the whole run |
+| `E2E_ARTIFACTS` | `artifacts/<mode>` | where the report goes |
+| `E2E_KEEP_MEDIA` | `0` | `1`: keep the sink recordings (`sinks/*.ts`) |
+
+Every port is a free random one, and the data dir is a fresh temp dir, deleted afterwards. Mode 2
+mounts it at `/data` and runs the container as the current user. Nothing listens on 1935.
+
+## Artifacts
+
+`artifacts/<mode>/`, uploaded by CI as `e2e-mode1-source` and `e2e-mode2-image`:
+
+- `summary.md`: the step table, timings, and OBS fps/CPU (also in the job summary).
+- `report.json`: every step with its time and detail, timings (Relay boot, camera online, OBS running,
+  feeds online, restream live, OBS recovery), 2-second samples of OBS health, the ffprobe results, and
+  Relay's health.
+- `ffprobe-sinks.json`: what the sinks received.
+- `logs/*.log`: Relay, the camera, CTD OBS, each sink. Secrets are scrubbed and checked.
+
+The fps and CPU numbers are the stub's (FFmpeg), measured on the CI runner. They are a smoke signal,
+not CTD OBS's cost: L4 owns the benchmark.
+
+## CI: `.github/workflows/e2e.yml`
+
+- **unit:** `npm test`.
+- **mode 1:** the relay-pro submodule from source, with the media tools from `setup-tools` (pinned and
+  checksum-verified, cached).
+- **mode 2:** the image to test is chosen in this order:
+  1. an image given by hand (`image` input);
+  2. L1's combined image, built from the root `Dockerfile` once it exists;
+  3. until then, relay-pro's own `Dockerfile` (Relay Pro without CTD OBS, so the harness runs the stub
+     next to it).
+
+  The camera, stub, sinks and ffprobe run on the runner, with `--network host`.
+- **Triggers:** pull requests and pushes to `main` use the pinned submodule. The nightly run uses
+  relay-pro `max`. A manual run takes `relay_ref`, `image` and `strict`.
+- **Private repositories:** if relay-pro is private, add a read-only token as the `SUBMODULES_TOKEN`
+  secret (the workflow falls back to its own token).

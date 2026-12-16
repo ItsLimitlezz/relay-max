@@ -1,0 +1,207 @@
+# End-to-end test of CTD Live Server Pro (Relay Pro Max): e2e/README.md.
+#
+#   unit          the CTD OBS stub's contract surface + redaction (seconds)
+#   mode 1        Relay Pro from source (the relay-pro submodule) + the CTD OBS stub
+#   mode 2        the same test against the built image: L1's root Dockerfile once it is here,
+#                 relay-pro's own Dockerfile until then, or an image given by hand
+#
+# Test mode only: every restream goes to a local RTMP sink inside the runner; no platform, no audience,
+# no 1935 published (Relay's RTMP port is a random loopback-reachable port on the runner).
+# Timings, ffprobe results and logs (secrets scrubbed) are uploaded as artifacts.
+#
+# Runs on pull requests into main, pushes to main, nightly against relay-pro `max` (where the server-mode
+# pieces land), and by hand. relay-pro is fetched with SUBMODULES_TOKEN when the repository has one
+# (needed while relay-pro is private), else with this workflow's own token.
+name: E2E
+
+on:
+  pull_request:
+    branches: ["main"]
+  push:
+    branches: ["main"]
+  schedule:
+    - cron: "17 4 * * *"
+  workflow_dispatch:
+    inputs:
+      relay_ref:
+        description: "relay-pro ref to test (empty = the pinned submodule; e.g. max)"
+        required: false
+        default: ""
+      image:
+        description: "Mode 2: an image to test instead of building one (e.g. ghcr.io/itslimitlezz/relay-pro:max-sha-abc1234)"
+        required: false
+        default: ""
+      strict:
+        description: "Fail on pending steps (pieces the product doesn't have yet)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  RELAY_REF: ${{ github.event_name == 'schedule' && 'max' || inputs.relay_ref }}
+  E2E_STRICT: ${{ inputs.strict && '1' || '0' }}
+
+jobs:
+  unit:
+    name: E2E harness (unit)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: e2e
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: e2e/package-lock.json
+      - run: npm ci
+      - run: npm test
+
+  mode1:
+    name: E2E mode 1 (Relay Pro from source + CTD OBS stub)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.SUBMODULES_TOKEN || github.token }}
+      - name: relay-pro (submodule; not ctd-obs, which mode 1 doesn't need)
+        run: |
+          git submodule update --init --depth 1 relay-pro
+          if [ -n "$RELAY_REF" ]; then
+            git -C relay-pro fetch --depth 1 origin "$RELAY_REF"
+            git -C relay-pro checkout --detach FETCH_HEAD
+          fi
+          echo "relay-pro at $(git -C relay-pro rev-parse --short HEAD) (${RELAY_REF:-pinned})" | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            relay-pro/relay/package-lock.json
+            e2e/package-lock.json
+      - name: Relay dependencies
+        working-directory: relay-pro/relay
+        run: npm ci --no-audit --no-fund
+      - name: Media tools cache (MediaMTX, FFmpeg + ffprobe; pinned and checksum-verified by setup-tools)
+        uses: actions/cache@v4
+        with:
+          path: relay-pro/relay/tools
+          key: tools-${{ runner.os }}-${{ hashFiles('relay-pro/relay/scripts/setup-tools.mjs') }}
+      - name: Media tools
+        working-directory: relay-pro/relay
+        run: test -x tools/ffmpeg -a -x tools/mediamtx || npm run setup-tools -- --skip-srtla --skip-cloudflared
+      - name: E2E dependencies
+        working-directory: e2e
+        run: npm ci
+      - name: Run
+        working-directory: e2e
+        env:
+          E2E_MODE: source
+        run: node run.mjs
+      - name: Summary
+        if: always()
+        run: cat e2e/artifacts/source/summary.md >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: e2e-mode1-source
+          path: e2e/artifacts/source
+          retention-days: 14
+          if-no-files-found: warn
+
+  mode2:
+    name: E2E mode 2 (the built image)
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.SUBMODULES_TOKEN || github.token }}
+      - name: relay-pro (submodule)
+        run: |
+          git submodule update --init --depth 1 relay-pro
+          if [ -n "$RELAY_REF" ]; then
+            git -C relay-pro fetch --depth 1 origin "$RELAY_REF"
+            git -C relay-pro checkout --detach FETCH_HEAD
+          fi
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: e2e/package-lock.json
+      - name: Media tools cache (the camera, the stub's compositor, the sinks and ffprobe run on the runner)
+        uses: actions/cache@v4
+        with:
+          path: relay-pro/relay/tools
+          key: tools-${{ runner.os }}-${{ hashFiles('relay-pro/relay/scripts/setup-tools.mjs') }}
+      - name: Media tools
+        working-directory: relay-pro/relay
+        run: test -x tools/ffmpeg -a -x tools/mediamtx || node scripts/setup-tools.mjs --skip-srtla --skip-cloudflared
+      - uses: docker/setup-buildx-action@v3
+      - name: Which image
+        id: which
+        env:
+          GIVEN: ${{ inputs.image }}
+        run: |
+          if [ -n "$GIVEN" ]; then
+            echo "kind=given" >> "$GITHUB_OUTPUT"; echo "ref=$GIVEN" >> "$GITHUB_OUTPUT"
+          elif [ -f Dockerfile ]; then
+            # L1's combined image (Relay Pro + headless CTD OBS) needs ctd-obs too.
+            echo "kind=max" >> "$GITHUB_OUTPUT"; echo "ref=ctd-live-server-pro:e2e" >> "$GITHUB_OUTPUT"
+          else
+            echo "kind=relay-pro" >> "$GITHUB_OUTPUT"; echo "ref=relay-pro:e2e" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Pull the given image
+        if: steps.which.outputs.kind == 'given'
+        run: docker pull "${{ steps.which.outputs.ref }}"
+      - name: ctd-obs (submodule, for the combined image)
+        if: steps.which.outputs.kind == 'max'
+        run: git submodule update --init --recursive --depth 1 ctd-obs
+      - name: Build the combined image (root Dockerfile, L1)
+        if: steps.which.outputs.kind == 'max'
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          load: true
+          tags: ${{ steps.which.outputs.ref }}
+          cache-from: type=gha,scope=e2e-max
+          cache-to: type=gha,mode=max,scope=e2e-max
+      - name: Build Relay Pro's image (relay-pro/Dockerfile; no CTD OBS inside until L1's lands)
+        if: steps.which.outputs.kind == 'relay-pro'
+        uses: docker/build-push-action@v6
+        with:
+          context: relay-pro
+          load: true
+          tags: ${{ steps.which.outputs.ref }}
+          cache-from: type=gha,scope=e2e-relay-pro
+          cache-to: type=gha,mode=max,scope=e2e-relay-pro
+      - name: E2E dependencies
+        working-directory: e2e
+        run: npm ci
+      - name: Run
+        working-directory: e2e
+        env:
+          E2E_MODE: image
+          E2E_IMAGE: ${{ steps.which.outputs.ref }}
+        run: |
+          echo "Image: $E2E_IMAGE (${{ steps.which.outputs.kind }})" | tee -a "$GITHUB_STEP_SUMMARY"
+          node run.mjs
+      - name: Summary
+        if: always()
+        run: cat e2e/artifacts/image/summary.md >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: e2e-mode2-image
+          path: e2e/artifacts/image
+          retention-days: 14
+          if-no-files-found: warn
