@@ -1,0 +1,305 @@
+#!/bin/bash
+# CTD OBS launcher for Relay Pro Max: /opt/ctd-obs/bin/ctd-obs-server (the root Dockerfile installs it there).
+#
+# Relay Pro's CTD OBS supervisor starts this as a child process (RELAY_PRO_OBS=1) with the CTD_OBS_* environment of the
+# build contract (docs/PLAN.md). It gives CTD OBS a screen in memory (Xvfb) with OpenGL on the CPU (Mesa llvmpipe, or a
+# GPU's driver when /dev/dri is passed in), points CTD OBS's config at CTD_OBS_DATA_DIR, and runs CTD OBS in the best
+# mode its build has:
+#
+#   supervised   CTD OBS's own supervised mode (Lucia's entry point, --ctd-supervised): it reads CTD_OBS_* itself,
+#                serves CTD OBS Web and GET /healthz on CTD_OBS_WEB_PORT.
+#   headless     CTD OBS Server's headless mode (--ctd-headless, ctd-obs F7) + this launcher's /healthz stand-in.
+#   plain        plain CTD OBS with --minimize-to-tray --disable-shutdown-check + this launcher's /healthz stand-in.
+#
+# TODO(ctd-obs supervised mode): the pinned ctd-obs (ctd/main) has neither --ctd-supervised nor --ctd-headless yet, so
+# the image runs "plain". When Lucia's supervised mode is merged and the submodule bumped, this picks it up by itself
+# (it checks `obs --help`); then drop the plain/headless paths and the /healthz stand-in (healthz.mjs).
+#
+#   ctd-obs-server [run]      run in the foreground until SIGTERM/SIGINT (CTD OBS saves and quits first)
+#   ctd-obs-server health     exit 0 when GET /healthz on CTD_OBS_WEB_PORT reports obs "running"
+#   ctd-obs-server mode       print the mode this build runs in
+#   ctd-obs-server --version  CTD OBS's version
+#
+# Environment (defaults in brackets):
+#   CTD_OBS_SUPERVISED        1 when Relay Pro supervises it (passed on to CTD OBS)
+#   CTD_OBS_DATA_DIR          CTD OBS's config, scene collections, profiles and logs, made 0700 [$DATA_DIR/obs]
+#   CTD_OBS_WEB_PORT          CTD OBS Web and /healthz, on 127.0.0.1 only [4860]
+#   CTD_OBS_WEB_BASE_PATH     where Relay Pro serves CTD OBS Web [/obs]
+#   CTD_OBS_WS_PORT           obs-websocket's port [4455]; not published by the image (Relay Pro reaches it over loopback)
+#   CTD_OBS_WS_PASSWORD_FILE  obs-websocket's password, written 0600 by Relay Pro; if it doesn't exist yet, one is
+#                             generated into it [$CTD_OBS_DATA_DIR/obs-websocket-password]
+#   CTD_OBS_IDENTITY_FILE     the signed-identity secret (passed on to CTD OBS; only supervised mode reads it)
+#   CTD_OBS_SCREEN            Xvfb's screen [1920x1080x24]
+#   CTD_OBS_ARGS              extra CTD OBS command-line arguments
+#   CTD_OBS_XVFB              0 (with DISPLAY set) to use that display instead of starting Xvfb [1]
+#   CTD_OBS_MODE              force a mode (supervised|headless|plain) instead of detecting it
+set -euo pipefail
+
+PREFIX="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
+readonly PREFIX
+readonly OBS_BIN="${PREFIX}/bin/obs"
+readonly HEALTHZ_JS="${PREFIX}/share/ctd-obs-server/healthz.mjs"
+
+export CTD_OBS_DATA_DIR="${CTD_OBS_DATA_DIR:-${DATA_DIR:-/data}/obs}"
+export CTD_OBS_WEB_PORT="${CTD_OBS_WEB_PORT:-4860}"
+export CTD_OBS_WEB_BASE_PATH="${CTD_OBS_WEB_BASE_PATH:-/obs}"
+export CTD_OBS_WS_PORT="${CTD_OBS_WS_PORT:-4455}"
+export CTD_OBS_WS_PASSWORD_FILE="${CTD_OBS_WS_PASSWORD_FILE:-${CTD_OBS_DATA_DIR}/obs-websocket-password}"
+
+log() {
+	echo "[ctd-obs-server] $*"
+}
+
+die() {
+	log "error: $*" >&2
+	exit 1
+}
+
+# set_ini <file> <section> <key> <value>: sets one key in an OBS .ini file, adding the section or key if missing.
+set_ini() {
+	local file=$1 section=$2 key=$3 value=$4
+	touch "$file"
+	awk -v section="[$section]" -v key="$key" -v value="$value" '
+		BEGIN { in_section = 0; done = 0 }
+		/^\[.*\][[:space:]]*$/ {
+			if (in_section && !done) { print key "=" value; done = 1 }
+			in_section = ($0 == section)
+		}
+		in_section && index($0, key "=") == 1 { if (!done) { print key "=" value; done = 1 }; next }
+		{ print }
+		END {
+			if (!done) {
+				if (!in_section) print section
+				print key "=" value
+			}
+		}
+	' "$file" >"${file}.tmp"
+	mv -f "${file}.tmp" "$file"
+}
+
+valid_port() {
+	[[ "$1" =~ ^[0-9]+$ ]] && [ "$1" -ge 1 ] && [ "$1" -le 65535 ]
+}
+
+# The mode this build of CTD OBS supports: its --help lists CTD's own flags.
+detect_mode() {
+	if [ -n "${CTD_OBS_MODE:-}" ]; then
+		case "$CTD_OBS_MODE" in
+		supervised | headless | plain) echo "$CTD_OBS_MODE" ;;
+		*) die "CTD_OBS_MODE must be supervised, headless or plain (got '${CTD_OBS_MODE}')" ;;
+		esac
+		return
+	fi
+	local help
+	help="$("$OBS_BIN" --help 2>/dev/null || true)"
+	if grep -q -- '--ctd-supervised' <<<"$help"; then
+		echo supervised
+	elif grep -q -- '--ctd-headless' <<<"$help"; then
+		echo headless
+	else
+		echo plain
+	fi
+}
+
+health() {
+	valid_port "$CTD_OBS_WEB_PORT" || exit 1
+	# shellcheck disable=SC2016 # JavaScript, not shell
+	exec node -e '
+		const port = Number(process.argv[1]);
+		fetch(`http://127.0.0.1:${port}/healthz`, { signal: AbortSignal.timeout(5000) })
+			.then((r) => r.json())
+			.then((h) => process.exit(h && h.obs === "running" ? 0 : 1))
+			.catch(() => process.exit(1));
+	' "$CTD_OBS_WEB_PORT"
+}
+
+case "${1:-run}" in
+run) ;;
+health) health ;;
+mode)
+	detect_mode
+	exit 0
+	;;
+--version | -V) exec "$OBS_BIN" --version ;;
+-h | --help)
+	sed -n '2,/^set -euo/p' "$0" | sed '$d; s/^# \{0,1\}//'
+	exit 0
+	;;
+*) die "unknown command '$1' (run, health, mode, --version)" ;;
+esac
+
+[ -x "$OBS_BIN" ] || die "CTD OBS isn't installed at ${OBS_BIN}"
+valid_port "$CTD_OBS_WEB_PORT" || die "CTD_OBS_WEB_PORT isn't a port: '${CTD_OBS_WEB_PORT}'"
+valid_port "$CTD_OBS_WS_PORT" || die "CTD_OBS_WS_PORT isn't a port: '${CTD_OBS_WS_PORT}'"
+[ "$CTD_OBS_WEB_PORT" != "$CTD_OBS_WS_PORT" ] || die "CTD_OBS_WEB_PORT and CTD_OBS_WS_PORT are the same port"
+
+mode="$(detect_mode)"
+
+# --- where everything lives: CTD_OBS_DATA_DIR, for this user only -------------------------------------------------------
+# CTD OBS keeps its settings in $XDG_CONFIG_HOME/ctd-obs (global.ini, user.ini, basic/scenes, basic/profiles, logs,
+# plugin_config/), so XDG_CONFIG_HOME is the data dir itself.
+umask 0077
+mkdir -p "$CTD_OBS_DATA_DIR"
+chmod 0700 "$CTD_OBS_DATA_DIR" || log "warning: couldn't make ${CTD_OBS_DATA_DIR} private (0700)"
+export HOME="${CTD_OBS_DATA_DIR}/home"
+export XDG_CONFIG_HOME="$CTD_OBS_DATA_DIR"
+export XDG_DATA_HOME="${CTD_OBS_DATA_DIR}/share"
+export XDG_CACHE_HOME="${CTD_OBS_DATA_DIR}/cache"
+XDG_RUNTIME_DIR="${TMPDIR:-/tmp}/ctd-obs-runtime-$(id -u)"
+export XDG_RUNTIME_DIR
+# new profiles record here (headless builds read it: ctd-obs frontend/utility/platform-x11.cpp)
+export CTD_OBS_RECORDINGS_DIR="${CTD_OBS_RECORDINGS_DIR:-${CTD_OBS_DATA_DIR}/recordings}"
+mkdir -p "$HOME" "$XDG_DATA_HOME" "$XDG_CACHE_HOME" "$XDG_RUNTIME_DIR" "$CTD_OBS_RECORDINGS_DIR" \
+	"${CTD_OBS_DATA_DIR}/ctd-obs"
+chmod 0700 "$XDG_RUNTIME_DIR"
+
+export QT_QPA_PLATFORM=xcb
+# no session bus in the container (Qt and CEF would look for one)
+export DBUS_SESSION_BUS_ADDRESS=disabled:
+# OpenGL on the CPU unless a GPU is passed in. Without a GPU the browser source must not use hardware acceleration:
+# CEF's GPU textures can't be shared with llvmpipe, and every browser source would draw black.
+if ! compgen -G "/dev/dri/renderD*" >/dev/null; then
+	export LIBGL_ALWAYS_SOFTWARE=1
+	export GALLIUM_DRIVER="${GALLIUM_DRIVER:-llvmpipe}"
+	set_ini "${CTD_OBS_DATA_DIR}/ctd-obs/global.ini" General BrowserHWAccel false
+fi
+
+# --- obs-websocket's password: Relay Pro writes the file; generate one if it hasn't ------------------------------------
+if [ ! -s "$CTD_OBS_WS_PASSWORD_FILE" ]; then
+	mkdir -p "$(dirname "$CTD_OBS_WS_PASSWORD_FILE")"
+	(umask 0077 && head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n' | cut -c1-32 >"${CTD_OBS_WS_PASSWORD_FILE}.tmp")
+	mv -f "${CTD_OBS_WS_PASSWORD_FILE}.tmp" "$CTD_OBS_WS_PASSWORD_FILE"
+	log "obs-websocket password generated into ${CTD_OBS_WS_PASSWORD_FILE}"
+fi
+chmod 0600 "$CTD_OBS_WS_PASSWORD_FILE" 2>/dev/null || true
+
+# Supervised mode configures obs-websocket itself from CTD_OBS_WS_*; the other modes get its config written here.
+# obs-websocket 5 reads <plugin_config>/obs-websocket/config.json (plugins/obs-websocket/src/Config.cpp).
+if [ "$mode" != supervised ]; then
+	password="$(cat "$CTD_OBS_WS_PASSWORD_FILE")"
+	password="${password%$'\n'}"
+	[ -n "$password" ] || die "the obs-websocket password in ${CTD_OBS_WS_PASSWORD_FILE} is empty"
+	if LC_ALL=C grep -q '[[:cntrl:]]' <<<"$password"; then
+		die "the obs-websocket password can't contain control characters"
+	fi
+	ws_dir="${CTD_OBS_DATA_DIR}/ctd-obs/plugin_config/obs-websocket"
+	mkdir -p "$ws_dir"
+	json_password=${password//\\/\\\\}
+	json_password=${json_password//\"/\\\"}
+	printf '{\n  "alerts_enabled": false,\n  "auth_required": true,\n  "first_load": false,\n  "server_enabled": true,\n  "server_password": "%s",\n  "server_port": %d\n}\n' \
+		"$json_password" "$CTD_OBS_WS_PORT" >"${ws_dir}/config.json.tmp"
+	mv -f "${ws_dir}/config.json.tmp" "${ws_dir}/config.json"
+	unset password json_password
+fi
+
+obs_args=()
+case "$mode" in
+supervised)
+	obs_args=(--ctd-supervised --disable-shutdown-check)
+	;;
+headless)
+	obs_args=(--ctd-headless --disable-shutdown-check)
+	;;
+plain)
+	# TODO(ctd-obs supervised mode): plain CTD OBS has no headless handling. Keep it from stopping at a question:
+	# no first-run welcome (FirstRun / LastVersion set), no crash prompt after an unclean stop (the crash
+	# sentinels of earlier runs removed: only this one CTD OBS uses this data dir).
+	cfg="${CTD_OBS_DATA_DIR}/ctd-obs"
+	[ -s "${cfg}/user.ini" ] || printf '[General]\nFirstRun=true\n' >"${cfg}/user.ini"
+	grep -q '^LastVersion=' "${cfg}/global.ini" 2>/dev/null || set_ini "${cfg}/global.ini" General LastVersion 553648128
+	rm -f "${cfg}/.sentinel/"run_* 2>/dev/null || true
+	obs_args=(--minimize-to-tray --disable-shutdown-check --disable-updater --disable-missing-files-check)
+	;;
+esac
+log "mode: ${mode}; data: ${CTD_OBS_DATA_DIR}; obs-websocket: 127.0.0.1:${CTD_OBS_WS_PORT}; web: 127.0.0.1:${CTD_OBS_WEB_PORT}"
+
+# --- processes ----------------------------------------------------------------------------------------------------------
+xvfb_pid=""
+obs_pid=""
+healthz_pid=""
+
+stop_all() {
+	trap - TERM INT
+	if [ -n "$obs_pid" ] && kill -0 "$obs_pid" 2>/dev/null; then
+		log "stopping CTD OBS"
+		kill -TERM "$obs_pid" 2>/dev/null || true
+		# CTD OBS saves its scenes and quits
+		for _ in $(seq 1 50); do
+			kill -0 "$obs_pid" 2>/dev/null || break
+			sleep 0.5
+		done
+		if kill -0 "$obs_pid" 2>/dev/null; then
+			log "CTD OBS didn't quit in 25 s: killing it"
+			kill -KILL "$obs_pid" 2>/dev/null || true
+		fi
+	fi
+	[ -n "$obs_pid" ] && { wait "$obs_pid" 2>/dev/null || true; }
+	for pid in "$healthz_pid" "$xvfb_pid"; do
+		if [ -n "$pid" ]; then
+			kill -TERM "$pid" 2>/dev/null || true
+			wait "$pid" 2>/dev/null || true
+		fi
+	done
+	log "stopped"
+}
+
+# shellcheck disable=SC2329 # the TERM/INT trap
+on_signal() {
+	log "shutting down"
+	stop_all
+	exit 0
+}
+trap on_signal TERM INT
+
+# A screen in memory, on the first free display (several launchers may share one container's /tmp).
+if [ -z "${DISPLAY:-}" ] || [ "${CTD_OBS_XVFB:-1}" != "0" ]; then
+	displayfd_file="${XDG_RUNTIME_DIR}/xvfb-display"
+	rm -f "$displayfd_file"
+	exec 9>"$displayfd_file"
+	Xvfb -displayfd 9 -screen 0 "${CTD_OBS_SCREEN:-1920x1080x24}" -nolisten tcp -ac +extension GLX +render -noreset \
+		>"${XDG_RUNTIME_DIR}/xvfb.log" 2>&1 &
+	xvfb_pid=$!
+	exec 9>&-
+	for _ in $(seq 1 100); do
+		[ -s "$displayfd_file" ] && break
+		kill -0 "$xvfb_pid" 2>/dev/null || break
+		sleep 0.1
+	done
+	if ! kill -0 "$xvfb_pid" 2>/dev/null || [ ! -s "$displayfd_file" ]; then
+		cat "${XDG_RUNTIME_DIR}/xvfb.log" >&2 2>/dev/null || true
+		die "Xvfb didn't start"
+	fi
+	DISPLAY=":$(tr -dc '0-9' <"$displayfd_file")"
+	export DISPLAY
+	log "Xvfb on ${DISPLAY} (${CTD_OBS_SCREEN:-1920x1080x24})"
+fi
+
+# CTD OBS. Its log also goes to $CTD_OBS_DATA_DIR/ctd-obs/logs.
+# shellcheck disable=SC2086 # CTD_OBS_ARGS is a list of arguments
+"$OBS_BIN" "${obs_args[@]}" ${CTD_OBS_ARGS:-} &
+obs_pid=$!
+log "CTD OBS started (pid ${obs_pid})"
+
+# /healthz stand-in until supervised mode serves its own (TODO above)
+if [ "$mode" != supervised ]; then
+	CTD_OBS_PID="$obs_pid" CTD_OBS_LAUNCH_MODE="$mode" node "$HEALTHZ_JS" &
+	healthz_pid=$!
+fi
+
+# Run until CTD OBS (or Xvfb, or the stand-in) stops, or a signal comes; then stop the rest. The supervisor restarts us.
+set +e
+wait -n $obs_pid $xvfb_pid $healthz_pid
+status=$?
+set -e
+if ! kill -0 "$obs_pid" 2>/dev/null; then
+	log "CTD OBS exited (status ${status})"
+	obs_pid=""
+elif [ -n "$xvfb_pid" ] && ! kill -0 "$xvfb_pid" 2>/dev/null; then
+	log "error: Xvfb stopped (status ${status})"
+	status=1
+else
+	log "error: the /healthz stand-in stopped (status ${status})"
+	status=1
+fi
+stop_all
+exit "$status"
