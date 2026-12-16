@@ -1,0 +1,55 @@
+<!doctype html>
+<!-- Stand-in for a CTD Overlay page: transparent, animated, updates every frame.
+     Loaded as a local file by the browser source. ?v=1 gives the vertical layout. -->
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  html, body { margin: 0; background: transparent; overflow: hidden; font-family: sans-serif; color: #fff; }
+  .bug { position: absolute; top: 40px; right: 60px; padding: 14px 24px; border-radius: 12px;
+         background: rgba(200, 30, 60, .85); font-weight: 700; font-size: 34px; letter-spacing: 2px; }
+  .clock { position: absolute; top: 40px; left: 60px; font-size: 40px; font-variant-numeric: tabular-nums;
+           background: rgba(0,0,0,.55); padding: 10px 20px; border-radius: 10px; }
+  .ticker { position: absolute; left: 0; right: 0; bottom: 0; height: 64px; background: rgba(10,10,30,.8);
+            white-space: nowrap; overflow: hidden; }
+  .ticker span { display: inline-block; padding-left: 100%; font-size: 36px; line-height: 64px;
+                 animation: scroll 18s linear infinite; }
+  .pulse { position: absolute; width: 180px; height: 180px; border-radius: 50%;
+           background: radial-gradient(circle, rgba(255,215,0,.9), rgba(255,215,0,0));
+           animation: move 6s ease-in-out infinite alternate; }
+  .chat { position: absolute; right: 60px; bottom: 100px; width: 520px; }
+  .chat div { background: rgba(0,0,0,.6); margin-top: 8px; padding: 10px 16px; border-radius: 8px; font-size: 26px;
+              animation: fade 4s linear infinite; }
+  body.v .ticker { height: 90px; } body.v .ticker span { line-height: 90px; font-size: 44px; }
+  body.v .chat { left: 60px; right: 60px; width: auto; bottom: 140px; }
+  @keyframes scroll { from { transform: translateX(0); } to { transform: translateX(-100%); } }
+  @keyframes move { from { left: 5%; top: 20%; } to { left: 75%; top: 55%; } }
+  @keyframes fade { 0% { opacity: .2; } 50% { opacity: 1; } 100% { opacity: .2; } }
+</style>
+</head>
+<body>
+  <div class="pulse"></div>
+  <div class="clock" id="clock">00:00:00.000</div>
+  <div class="bug">LIVE</div>
+  <div class="chat" id="chat"></div>
+  <div class="ticker"><span>CTD benchmark overlay · scores · sponsors · next up · follow · thanks for watching · CTD benchmark overlay · scores · sponsors</span></div>
+<script>
+  if (location.search.indexOf('v=1') >= 0) document.body.classList.add('v');
+  const clock = document.getElementById('clock');
+  const chat = document.getElementById('chat');
+  let n = 0;
+  function frame() {
+    const d = new Date();
+    clock.textContent = d.toISOString().substr(11, 12);
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+  setInterval(() => {
+    const el = document.createElement('div');
+    el.textContent = 'viewer' + (n % 97) + ': message number ' + (n++);
+    chat.appendChild(el);
+    while (chat.children.length > 5) chat.removeChild(chat.firstChild);
+  }, 700);
+</script>
+</body>
+</html>
