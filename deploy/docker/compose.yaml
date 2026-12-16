@@ -1,0 +1,115 @@
+# CTD Live Server Pro: TEST install for a plain Docker host (x86-64, Docker with Compose v2).
+# CTD OBS (headless: no screen, server mode) + Relay Pro (Relay + Overlay) in one image.
+# For TrueNAS use deploy/truenas/ctd-live-server-pro-test.yaml instead.
+#
+# A test install only. No platform account and no destination on a real platform is ever added to
+# it. It holds no address, key or token: every value to fill in is a placeholder in angle brackets.
+#
+# Runbook (the gate, paste blocks, checks, removal): docs/TEST-INSTALL.md.
+# Repository check for this file: scripts/check-test-install.sh.
+#
+# Before the first start, on the Docker host:
+#   1. Make a folder for the test and put a copy of this file in it as compose.yaml.
+#   2. In the copy, replace  <short>  with the 7-character commit of the Max image to test. Use only
+#      a tag that passed the sealed simulation (sim/).
+#   3. Make the data folder beside it, owned by the user the container runs as:
+#        mkdir data && sudo chown 568:568 data
+# Start:   docker compose -p ctd-live-server-pro-test up -d
+# Code:    docker compose -p ctd-live-server-pro-test logs | grep -iE 'setup ?code' | tail -1
+# Remove:  docker compose -p ctd-live-server-pro-test down      (then remove the data folder)
+#
+# Starting limits for the first test machine (8 cores, 15 GiB memory, no swap, no GPU). They are
+# starting values, to be confirmed by the benchmark.
+
+name: ctd-live-server-pro-test
+
+services:
+  ctd-live-server-pro-test:
+    # A Max test build, pinned to one commit. Never :latest. Never a :max-stub-sha-<short> build
+    # either: those carry a stand-in for CTD OBS, not CTD OBS.
+    image: ghcr.io/itslimitlezz/relay-pro:max-sha-<short>
+    # The image's own user. The data folder must belong to it (step 3 above).
+    user: "568:568"
+    restart: unless-stopped
+    init: true
+    # Chromium (browser-driven platforms, CTD OBS's browser source) needs more shared memory than
+    # Docker's 64 MB default. CTD OBS needs at least 1 GiB.
+    shm_size: 2gb
+    # A hard memory limit below the machine's memory, and the same value for memory plus swap. A
+    # leak then ends this container and not the machine. No CPU quota.
+    mem_limit: 10g
+    memswap_limit: 10g
+    # CTD OBS needs up to 30 s to quit. With it on, Relay forces its own exit after 58 s. With less
+    # than 60 s here Docker ends CTD OBS before it has quit.
+    stop_grace_period: 60s
+    ports:
+      # Both ports are bound to loopback (127.0.0.1): only this machine can reach them. Open the web
+      # UI from your own computer through an SSH tunnel (docs/TEST-INSTALL.md, step 2A).
+      #
+      # To reach a port from another machine on the LAN, replace 127.0.0.1 on that line with this
+      # host's LAN address (<docker-host-LAN-address>). Know this first: Docker publishes ports with
+      # its own firewall rules, and they come before ufw. A ufw rule does NOT block a published
+      # port. Bind only an address on a network you trust, never one that faces the internet, and
+      # never commit the address.
+      #
+      # Web UI + API (HTTPS, self-signed), the Studio at /studio/ and CTD OBS Web at /obs/.
+      - "127.0.0.1:31443:8443"
+      # SRT in from the test camera (docs/TEST-INSTALL.md, step 5). Same port inside and out
+      # (SRT_PORT below), so the port in the SRT addresses Relay shows is right.
+      - "127.0.0.1:31890:31890/udp"
+      # Deliberately NOT published:
+      #   - RTMP (1935): never published and never forwarded in this product. Relay keeps it inside
+      #     the container.
+      #   - obs-websocket (4455) and CTD OBS Web (4860): loopback only (inside the container). They
+      #     are reached through Relay on 31443.
+      #   - Let's Encrypt's port 80 (HTTP_PORT is off), SRTLA (off) and Overlay's own port (overlays
+      #     open through /o/ on 31443).
+    environment:
+      TZ: Etc/UTC # your time zone
+      # Server mode: CTD OBS runs headless as a child process Relay Pro supervises, beside Overlay.
+      RELAY_PRO_OBS: "1"
+      # Test only: Relay's self-signed certificate, no Let's Encrypt, no plain-HTTP listener.
+      TLS_MODE: self-signed
+      HTTP_PORT: "0"
+      # The port links are built with (the host port above).
+      PUBLIC_PORT: "31443"
+      # SRT on a test-only port. SRTLA off (no bonded senders in the test).
+      SRT_PORT: "31890"
+      SRTLA_PORT: "0"
+      # The host in the SRT addresses the web UI shows is the one you opened the web UI with, or
+      # Settings -> General -> Ingest host when that is set. No variable in this file sets it
+      # (LAN_HTTP_HOST does not).
+      # Never here: a tunnel token, a master key, a platform key, a password. The test starts empty
+      # and makes its own keys. scripts/check-test-install.sh refuses any other variable.
+    volumes:
+      # The test's own data, in the folder "data" beside this file: Relay's database and master.key,
+      # Overlay's data (overlay/, overlay-config/), CTD OBS's own config, scene collections and
+      # profiles (obs/), and Relay's secret files for CTD OBS (obs-config/: the obs-websocket
+      # password, the identity key and, later, the built-in token).
+      # Docker must not make the folder itself (it would belong to root, and the app could not
+      # write to it): with create_host_path off, a missing folder stops the start with an error.
+      - type: bind
+        source: ./data
+        target: /data
+        bind:
+          create_host_path: false
+    # Health: Relay's /healthz on the web port (the image's own check, stated here so that
+    # "docker compose ps" shows it). Relay restarts a crashed CTD OBS itself, and that never fails
+    # this check. Healthy here does NOT mean there is a picture: in server mode CTD OBS is the feed
+    # (docs/GUIDE.md).
+    healthcheck:
+      test: ["CMD", "node", "/app/scripts/healthcheck.mjs"]
+      interval: 30s
+      timeout: 10s
+      start_period: 120s
+      retries: 3
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    # Log rotation: at most three files of 10 MB, so the log never fills the disk.
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
