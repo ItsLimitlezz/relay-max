@@ -243,7 +243,7 @@ stop_all() {
 	log "stopped"
 }
 
-# shellcheck disable=SC2329 # the TERM/INT trap
+# shellcheck disable=SC2317,SC2329 # called by the TERM/INT trap
 on_signal() {
 	log "shutting down"
 	stop_all
