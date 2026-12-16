@@ -266,14 +266,19 @@ const web = http.createServer((req, res) => {
     res.end(JSON.stringify(health()));
     return;
   }
-  if (url === BASE || url.startsWith(`${BASE}/`) || url.startsWith(`${BASE}?`)) {
+  // Relay Pro's /obs/ proxy strips the prefix (it says so in X-Forwarded-Prefix) and signs the method
+  // and path as the child receives them, so CTD OBS Web is served at the root here. A request that
+  // still carries the prefix (a harness that runs the child itself) is taken too.
+  const prefixed = url === BASE || url.startsWith(`${BASE}/`) || url.startsWith(`${BASE}?`);
+  const page = prefixed ? url.slice(BASE.length) || '/' : url;
+  if (prefixed || page === '/' || page.startsWith('/?') || page.startsWith('/api/health')) {
     const who = verifyIdentity(req.headers[IDENTITY_HEADER], req.method, url);
     if (!who) {
       res.writeHead(401, { 'content-type': 'application/json' });
       res.end(JSON.stringify({ error: 'unauthorized', message: 'CTD OBS Web takes only signed requests from Relay Pro (supervised mode).' }));
       return;
     }
-    if (url.startsWith(`${BASE}/api/health`)) {
+    if (page.startsWith('/api/health')) {
       res.writeHead(200, { 'content-type': 'application/json' });
       res.end(JSON.stringify({ ...health(), user: who.name, role: who.role }));
       return;
