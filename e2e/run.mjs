@@ -112,6 +112,16 @@ async function main() {
     CTD_OBS_COMMAND: `${process.execPath} ${obsCmd}`,
     ...obsEnv,
   };
+  // Relay Pro's supervisor (relay-pro `max`, R1) reads RELAY_PRO_OBS_CMD (one program: no shell, no arguments) and
+  // RELAY_PRO_OBS_WEB_PORT / RELAY_PRO_OBS_WS_PORT; its own CTD_OBS_* values win over the ones above.
+  relayEnv.RELAY_PRO_OBS_WEB_PORT = String(obsWebPort);
+  relayEnv.RELAY_PRO_OBS_WS_PORT = String(obsWsPort);
+  if (MODE !== 'image') {
+    const sq = (v) => `'${String(v).replace(/'/g, `'\\''`)}'`;
+    const launcher = path.join(dataDir, 'ctd-obs-stub-launcher.sh');
+    fs.writeFileSync(launcher, `#!/bin/sh\nFFMPEG_BIN=${sq(FFMPEG)}; FFMPEG_PATH=${sq(FFMPEG)}; export FFMPEG_BIN FFMPEG_PATH\nexec ${sq(process.execPath)} ${sq(obsCmd)} "$@"\n`, { mode: 0o755 });
+    relayEnv.RELAY_PRO_OBS_CMD = launcher;
+  }
   if (MODE === 'image') {
     delete relayEnv.CTD_OBS_COMMAND; // the image's own CTD OBS
     delete relayEnv.CTD_OBS_STUB_SIZE;
@@ -203,6 +213,9 @@ async function main() {
     secrets.push(...[...pull.srtUrl.matchAll(/key=([^&:]+)/g)].map((m) => m[1]));
     const loopback = (u) => u.replace(/^srt:\/\/[^:/?]+/, 'srt://127.0.0.1');
     // What the CTD Relay Feed source gets from Relay in the real thing; the stub reads it from its data dir.
+    // The two outputs here are the profile's own addresses: a stand-in that Relay runs with the built-in
+    // connection asks Relay for its own instead (an input marked as fed by CTD OBS (server) takes that
+    // key only), and uses these only for an input Relay gives it no address for.
     writeSecret(path.join(obsDataDir, 'stub-media.json'), JSON.stringify({ input: loopback(pull.srtUrl), landscape: loopback(feedSrt.landscape), vertical: loopback(feedSrt.vertical) }));
     fs.chmodSync(obsDataDir, 0o700);
 
@@ -256,16 +269,38 @@ async function main() {
   const session = () => admin.get(`/api/session?profile=${PROFILE}`);
   await steps.run('3', "CTD OBS's outputs go back into the profile's own Landscape and Vertical inputs", async () => {
     const t = Date.now();
-    const s = await until(async () => {
-      const x = await session();
-      const f = Object.fromEntries(x.feeds.map((y) => [y.feed, y]));
-      return f.landscape?.online && f.landscape.video && f.vertical?.online && f.vertical.video ? x : null;
-    }, 45_000, 'both profile feeds online');
+    // The real CTD OBS composites in software on a 2-core runner: it gets longer than the stand-in.
+    const wait = MODE === 'image' ? 120_000 : 45_000;
+    let s;
+    try {
+      s = await until(async () => {
+        const x = await session();
+        const f = Object.fromEntries(x.feeds.map((y) => [y.feed, y]));
+        return f.landscape?.online && f.landscape.video && f.vertical?.online && f.vertical.video ? x : null;
+      }, wait, 'both profile feeds online');
+    } catch (err) {
+      // Say why, from both sides: what CTD OBS reports for its outputs, and what Relay sees of them.
+      const h = await obsHealth().catch(() => null);
+      const local = await admin.raw('GET', `/api/obs-local/${PROFILE}`).then(async (r) => (r.ok ? (await r.json()).inputs : { status: r.status })).catch(() => null);
+      const x = await session().catch(() => null);
+      const seen = { ctdObsHealth: h ? { ok: h.ok, obs: h.obs, outputs: h.outputs, outputReasons: h.outputReasons, fps: h.fps, cpu: h.cpu, skippedFrames: h.skippedFrames } : null, relayObsLocal: local, relayFeeds: x?.feeds?.map((y) => ({ feed: y.feed, online: y.online, video: y.video ?? null })) ?? null };
+      report.obs.atFeedsTimeout = seen;
+      throw new Error(`${err.message}; CTD OBS /healthz: ${JSON.stringify(seen.ctdObsHealth)}; Relay /api/obs-local: ${JSON.stringify(seen.relayObsLocal)}; Relay feeds: ${JSON.stringify(seen.relayFeeds)}`);
+    }
     mark('feedsOnlineMs', t);
     const f = Object.fromEntries(s.feeds.map((y) => [y.feed, y]));
     const got = (x) => `${x.video.codec} ${x.video.width}x${x.video.height}`;
-    if (f.landscape.video.width !== DIMS.land[0] || f.landscape.video.height !== DIMS.land[1]) throw new Error(`landscape input is ${got(f.landscape)}, expected ${DIMS.land.join('x')}`);
-    if (f.vertical.video.width !== DIMS.vert[0] || f.vertical.video.height !== DIMS.vert[1]) throw new Error(`vertical input is ${got(f.vertical)}, expected ${DIMS.vert.join('x')}`);
+    if (MODE === 'image') {
+      // The real CTD OBS sends its own canvas sizes (nothing here sets them): landscape must be wider
+      // than tall and vertical taller than wide; the sizes are recorded and used for the later checks.
+      if (!(f.landscape.video.width > f.landscape.video.height)) throw new Error(`landscape input is ${got(f.landscape)}: not landscape`);
+      if (!(f.vertical.video.height > f.vertical.video.width)) throw new Error(`vertical input is ${got(f.vertical)}: not vertical`);
+      DIMS.land = [f.landscape.video.width, f.landscape.video.height];
+      DIMS.vert = [f.vertical.video.width, f.vertical.video.height];
+    } else {
+      if (f.landscape.video.width !== DIMS.land[0] || f.landscape.video.height !== DIMS.land[1]) throw new Error(`landscape input is ${got(f.landscape)}, expected ${DIMS.land.join('x')}`);
+      if (f.vertical.video.width !== DIMS.vert[0] || f.vertical.video.height !== DIMS.vert[1]) throw new Error(`vertical input is ${got(f.vertical)}, expected ${DIMS.vert.join('x')}`);
+    }
     report.feeds = s.feeds;
     return { summary: `landscape ${got(f.landscape)}, vertical ${got(f.vertical)}` };
   });
@@ -314,7 +349,19 @@ async function main() {
       const [w, h] = feed === 'landscape' ? DIMS.land : DIMS.vert;
       if (p.video?.codec !== 'h264' || p.video.width !== w || p.video.height !== h) throw new Error(`${feed} sink: ${JSON.stringify(p.video)}, expected h264 ${w}x${h}`);
       if (p.audio?.codec !== 'aac') throw new Error(`${feed} sink: audio ${JSON.stringify(p.audio)}, expected aac`);
-      if (!(p.durationSec >= HOLD_SEC * 0.6)) throw new Error(`${feed} sink: only ${p.durationSec} s recorded`);
+      // How much picture arrived per second of wall clock. The stand-in (FFmpeg) keeps real time on any
+      // runner, so there it is a pass criterion. The real CTD OBS composites two canvases in software:
+      // on a 2-core runner without a GPU it reaches a few frames a second, so in image mode the speed is
+      // MEASURED AND REPORTED, not required. Whether it holds 30 fps is the dev machine's benchmark, not this test.
+      p.speed = Math.round(((p.durationSec ?? 0) / HOLD_SEC) * 100) / 100;
+      if (MODE === 'image') {
+        if (!(p.durationSec > 0.5)) throw new Error(`${feed} sink: only ${p.durationSec} s recorded`);
+      } else if (!(p.durationSec >= HOLD_SEC * 0.6)) throw new Error(`${feed} sink: only ${p.durationSec} s recorded`);
+    }
+    if (MODE === 'image') {
+      const slowest = Math.min(out.landscape.speed, out.vertical.speed);
+      report.obs.restreamSpeed = { landscape: out.landscape.speed, vertical: out.vertical.speed, cpus: os.cpus().length };
+      if (slowest < 0.9) report.obs.tooSlowHere = `The real CTD OBS delivered ${slowest}x real time on this ${os.cpus().length}-CPU runner without a GPU: the chain works, the speed does not. Not judged here.`;
     }
     report.sinks.firstPass = out;
     fs.writeFileSync(path.join(ARTIFACTS, 'ffprobe-sinks.json'), JSON.stringify(out, null, 2));
@@ -339,7 +386,8 @@ async function main() {
 
   await steps.run('5', `Live-app path /api/v1/apps/{appId}/obs/socket reaches the local CTD OBS (GetSceneList)`, async (pending) => {
     try {
-      const r = await obsSession(`${wsBase}/api/v1/apps/${appId}/obs/socket`, { bearer, requests });
+      // {appId} is the OBS the phone picks (API 1.23): `ctd-obs-server`, the CTD OBS inside Relay Pro (relay-pro obs-local.ts)
+      const r = await obsSession(`${wsBase}/api/v1/apps/ctd-obs-server/obs/socket`, { bearer, requests });
       const s = sceneCheck(r);
       return { summary: `scenes [${s.names.join(', ')}], program ${s.program}, ${s.obsVersion}` };
     } catch (err) {
@@ -385,13 +433,14 @@ async function main() {
     if (before.status !== 'live') throw new Error(`session is ${before.status} before the kill`);
     const sessionId = before.sessionId;
     const h0 = await obsHealth();
-    const st = supervisedByRelay ? await relayObsStatus() : null;
+    // The child's pid is in GET /api/system/obs (Relay's /healthz carries the state only; the real CTD OBS's /healthz has no pid)
+    const st = supervisedByRelay ? await admin.raw('GET', '/api/system/obs').then((r) => (r.ok ? r.json() : null)).catch(() => null) : null;
     const pid = supervisedByRelay ? st?.pid ?? h0?.pid : harnessObs.child.pid;
     if (!pid) throw new Error('no pid for the CTD OBS child');
     const bytesBefore = { landscape: sinks.landscape.bytes(), vertical: sinks.vertical.bytes() };
     const filesBefore = { landscape: sinks.landscape.n, vertical: sinks.vertical.n };
     const t = Date.now();
-    if (MODE === 'image' && supervisedByRelay) execFileSync('docker', ['exec', relay.containerName, 'kill', '-9', String(pid)]);
+    if (MODE === 'image' && supervisedByRelay) execFileSync('docker', ['exec', relay.containerName, 'sh', '-c', `kill -9 ${Number(pid)}`]); // the shell's kill: the slim image has no /bin/kill
     else process.kill(pid, 'SIGKILL');
     const seen = new Set();
     let back = null;
@@ -423,11 +472,22 @@ async function main() {
       probes[f] = { ...p, newConnection: sinks[f].n > filesBefore[f] };
     }
     report.sinks.afterRestart = probes;
-    return { summary: `session ${sessionId?.slice(0, 8)}… stayed live; OBS back and sinks flowing in ${(back.ms / 1000).toFixed(1)} s; push ${probes.landscape.newConnection ? 'reconnected' : 'kept its connection'}` };
+    // The killed child's processes must be gone: exactly one CTD OBS runs after the restart (image mode, real CTD OBS;
+    // its children die with the launcher, ctd-obs #101). Two would fight over 4455/4860 and the inputs.
+    let obsProcs = null;
+    if (MODE === 'image' && supervisedByRelay) {
+      const count = () => Number(execFileSync('docker', ['exec', relay.containerName, 'sh', '-c',
+        'n=0; for p in /proc/[0-9]*; do [ "$(readlink "$p/exe" 2>/dev/null)" = /opt/ctd-obs/bin/obs ] && n=$((n+1)); done; echo $n'], { encoding: 'utf8' }).trim());
+      obsProcs = await until(async () => (count() === 1 ? 1 : null), 15_000, 'exactly one CTD OBS process after the restart').catch(() => count());
+      if (obsProcs !== 1) throw new Error(`${obsProcs} CTD OBS processes after the restart (expected 1: the killed one's children must die with it)`);
+    }
+    return { summary: `session ${sessionId?.slice(0, 8)}… stayed live; OBS back and sinks flowing in ${(back.ms / 1000).toFixed(1)} s; push ${probes.landscape.newConnection ? 'reconnected' : 'kept its connection'}${obsProcs === null ? '' : '; one CTD OBS process after the restart'}` };
   });
   await steps.run('7b', 'the CTD OBS child is restarted by Relay Pro itself (supervisor backoff)', async (pending) => {
     if (!supervisedByRelay) pending('restarted by the harness, not Relay: relay-pro has no CTD OBS supervisor yet');
-    const st = await relayObsStatus();
+    // the restart count is in GET /api/system/obs (Relay's /healthz carries the state only)
+    const r = await admin.raw('GET', '/api/system/obs');
+    const st = r.ok ? await r.json() : null;
     if (!(st?.restarts >= 1)) throw new Error(`Relay's OBS status shows no restart: ${JSON.stringify(st)}`);
     return { summary: `restarts ${st.restarts}` };
   });
@@ -458,7 +518,8 @@ function writeReport(error) {
     '',
     `**Timings:** ${Object.entries(report.timings).map(([k, v]) => `${k} ${(v / 1000).toFixed(1)} s`).join(' · ')}`,
     '',
-    `**CTD OBS (${report.obs.entry ?? '?'}; ${report.obs.supervisedByRelay ? 'Relay-supervised' : 'harness-supervised'}):** avg ${report.obsPerf.avgFps ?? '–'} fps (min ${report.obsPerf.minFps ?? '–'}), compositor CPU ${report.obsPerf.avgCpuPctOneCore ?? '–'}% of one core, ${report.obsPerf.samples} samples, ${os.cpus().length} CPUs on this runner. Stub numbers (FFmpeg), not CTD OBS: L4 owns the benchmark.`,
+    `**CTD OBS (${MODE === 'image' ? 'the real CTD OBS in the image' : (report.obs.entry ?? '?')}; ${report.obs.supervisedByRelay ? 'Relay-supervised' : 'harness-supervised'}):** avg ${report.obsPerf.avgFps ?? '–'} fps (min ${report.obsPerf.minFps ?? '–'}), ${MODE === 'image' ? 'CTD OBS' : 'compositor'} CPU ${report.obsPerf.avgCpuPctOneCore ?? '–'}% of one core, ${report.obsPerf.samples} samples, ${os.cpus().length} CPUs on this runner. ${MODE === 'image' ? 'The real CTD OBS on a CI runner without a GPU: a number to read, not the benchmark.' : 'Stub numbers (FFmpeg), not CTD OBS: L4 owns the benchmark.'}`,
+    ...(report.obs.tooSlowHere ? ['', `**⚠ Speed:** ${report.obs.tooSlowHere} Restream speed: landscape ${report.obs.restreamSpeed.landscape}x, vertical ${report.obs.restreamSpeed.vertical}x.`] : []),
     ...(error ? ['', `**Error:** ${report.error}`] : []),
   ];
   fs.writeFileSync(path.join(ARTIFACTS, 'summary.md'), `${redact(lines.join('\n'), secrets)}\n`);

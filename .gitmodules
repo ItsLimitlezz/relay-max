@@ -1,7 +1,7 @@
 [submodule "relay-pro"]
 	path = relay-pro
 	url = https://github.com/ItsLimitlezz/relay-pro
-	branch = main
+	branch = max
 [submodule "ctd-obs"]
 	path = ctd-obs
 	url = https://github.com/ItsLimitlezz/ctd-obs

@@ -14,7 +14,7 @@ import { until } from './util.mjs';
 export function startRelay({ mode, procs, relayDir, image, env, dataDir, onLine }) {
   if (mode === 'image') {
     const name = `ctd-e2e-${process.pid}-${Date.now()}`;
-    const args = ['run', '--rm', '--name', name, '--network', 'host', '--user', `${process.getuid()}:${process.getgid()}`, '-v', `${dataDir}:/data`];
+    const args = ['run', '--rm', '--name', name, '--network', 'host', '--shm-size', '1g', '--user', `${process.getuid()}:${process.getgid()}`, '-v', `${dataDir}:/data`];
     for (const [k, v] of Object.entries(env)) {
       if (['DATA_DIR', 'MEDIAMTX_BIN', 'FFMPEG_BIN', 'WEB_DIR', 'OVERLAY_DIR', 'SRTLA_BIN'].includes(k)) continue; // the image's own
       args.push('-e', `${k}=${v}`);

@@ -1,0 +1,54 @@
+# Relay Pro Max's image (the root Dockerfile) builds from this repository with relay-pro checked out. It needs:
+#   relay-pro/relay/{package*.json, tsconfig.json, vite.config.ts, shared, server, web, scripts, LICENSE}
+#   relay-pro/overlay/{package.json, src, templates, scripts, docs/standard/schemas}
+#   image/entrypoint.sh, LICENSES/ and docs/LICENSES.md (the image's licence notices)
+# CTD OBS comes in as the named context "ctd-obs" (docker-bake.hcl), built from the ctd-obs submodule as its own
+# context.
+# Keep the rest out: small, cache-friendly, and free of local state and secrets. The relay-pro/ rules mirror
+# relay-pro/.dockerignore.
+
+# Git metadata, CI and editor files, everywhere (submodules have a .git file each)
+**/.git
+**/.github
+**/.vscode
+**/.idea
+**/.claude
+**/.DS_Store
+**/Thumbs.db
+.dockerignore
+e2e
+deploy
+sim
+scripts
+# docs: only the licences page goes into the image (with LICENSES/), at /usr/share/doc/ctd-live-server-pro/
+docs/*
+!docs/LICENSES.md
+
+# --- relay-pro/ (as relay-pro/.dockerignore) ---------------------------------------------------------------------------
+relay-pro/**/node_modules
+relay-pro/**/dist
+relay-pro/**/coverage
+relay-pro/data*
+relay-pro/relay/data*
+relay-pro/overlay/data*
+relay-pro/relay/tools
+relay-pro/**/.env
+relay-pro/**/.env.*
+relay-pro/**/*.log
+relay-pro/**/*.test.ts
+relay-pro/**/*.test.tsx
+relay-pro/**/*.test.mjs
+relay-pro/**/*.test.js
+relay-pro/overlay/test
+relay-pro/relay/server/src/studio/fixtures
+relay-pro/docs
+relay-pro/relay/docs
+relay-pro/relay/deploy
+relay-pro/overlay/deploy
+relay-pro/overlay/docs
+!relay-pro/overlay/docs/standard
+relay-pro/overlay/docs/standard/*
+!relay-pro/overlay/docs/standard/schemas
+
+# ctd-obs/ is its own build context (docker-bake.hcl, target ctd-obs); none of it is read from here
+ctd-obs
