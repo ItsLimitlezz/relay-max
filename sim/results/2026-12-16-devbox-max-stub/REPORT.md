@@ -13,13 +13,36 @@
   no GPU, Ubuntu 24.04, Docker 29.
 - Container: 10 GiB memory limit with the same value for memory plus swap, 2 GiB shared memory, all
   capabilities dropped, `no-new-privileges`, user 568, `RELAY_PRO_OBS=1`.
-- Method: the sealed simulation in `sim/`. Two containers from the image under test on a Docker network
-  with no route outside. Nothing was published on the host. No real platform, account, key or viewer was
-  involved. The admin was random, made at run time, and deleted with the instance data at the end.
+- Method: the sealed simulation as it was when this run was made. That copy is in [`as-run/`](as-run/);
+  it is not the `sim/` on main today (see "Since this run"). Two containers from the image under test
+  on a Docker network with no route outside. Nothing was published on the host. No real platform,
+  account, key or viewer was involved. The admin was random, made at run time, and deleted with the
+  instance data at the end.
 
 ```bash
+# from as-run/
 SIM_OBS=1 SIM_SHM=2gb ./run-sim.sh ghcr.io/itslimitlezz/relay-pro:max-stub-sha-e738946 600
 ```
+
+## Since this run
+
+Main changed while this report was being written (commit 6e1812c, pull request 7). Read the report with
+that in mind:
+
+- **Main's `sim/` now handles `SIM_OBS=1` its own way**, written against newer stand-in images. This
+  pull request does not change `sim/`. The script that produced the numbers here is kept in `as-run/`,
+  so the run can be repeated exactly.
+- **Point 2 under "Three things for the CTO to decide" describes build e738946 only.** The message of
+  commit 6e1812c says that from relay-pro max 68372ff Relay refuses the profile's own stream key on an
+  input CTD OBS feeds. If so, the fight over a linked input is already closed in newer builds. This was
+  not checked here: the run has not been repeated on a newer image.
+- **`as-run/` expects the e738946 behaviour.** Its `obs-takeover` check expects an outside OBS to take the
+  input, so it should fail on an image that refuses the key. Use `sim/` from main for newer images.
+- **Checks that exist only in `as-run/`** and could be moved into main's script: `obs-proxy` (the `/obs/`
+  page, API and WebSocket when signed in, signed out and with a foreign Origin), `obs-state` (CTD OBS's
+  own two ports are closed to other machines), the CTD OBS health readings during the soak (frame rate,
+  CPU, skipped frames, restarts), `obs-unlink` and `obs-relink` for both inputs, and `r-obs` (after a
+  server restart CTD OBS feeds again and nothing goes live).
 
 ## CPU and memory
 
@@ -64,8 +87,10 @@ Relay Pro, ffmpeg and MediaMTX, not the real CTD OBS program.
    switch, because CTD OBS was already sending. CTD OBS sends all the time, so on a profile it feeds the
    switch acts like the Go live button. The dashboard text says "go live the moment CTD OBS starts
    sending", which reads as a later moment. Either the confirm should say "this goes live now", or the
-   switch should wait for the next time CTD OBS starts.
-2. **An outside OBS and CTD OBS fight over a linked input.** An outside sender with the normal stream key
+   switch should wait for the next time CTD OBS starts. Main's own `auto-go-live` check now expects the
+   show to start at once, so the open part is the wording.
+2. **An outside OBS and CTD OBS fight over a linked input (build e738946; see "Since this run").** An
+   outside sender with the normal stream key
    took the landscape input after 1 s. The stand-in took it back and the outside sender was disconnected
    at 4 s. The newest sender wins in both directions, so the picture flips each time one of them
    reconnects. This was the stand-in; the real CTD OBS decides the timing by how its output reconnects.
@@ -176,8 +201,9 @@ CTD OBS main view, Settings and Stats panels do not exist in this image, so ther
 ## Not covered
 
 - The real CTD OBS: main view, Settings and Stats panels, scene rendering, and its CPU and memory. No
-  image with the real CTD OBS existed on 2026-12-16. Run the same command on a `max-sha-*` image when
+  image with the real CTD OBS existed on 2026-12-16. Run `sim/` from main on a `max-sha-*` image when
   one exists.
+- Newer stand-in images. This run was on build e738946 only.
 - Bonded SRTLA sending: the image ships the receiver only.
 - Real platforms: sign-in, chat, titles, stream keys from a platform.
 - A stop while CTD OBS is on was not timed against the 60 s grace period.
