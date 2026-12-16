@@ -1,0 +1,39 @@
+name: test-install-check
+# The two test install files (deploy/truenas/ctd-live-server-pro-test.yaml and
+# deploy/docker/compose.yaml) stay test installs: own name, own data, own ports, server mode on,
+# limits, a health check, nothing forbidden switched on. The deploy files, the docs and the scripts
+# carry no address, key, token or email address. The check itself is tested first.
+on:
+  pull_request:
+    paths: ['deploy/**', 'docs/**', 'scripts/**', 'LICENSES/**', 'README.md', '.github/workflows/test-install-check.yml']
+  push:
+    branches: [main]
+    paths: ['deploy/**', 'docs/**', 'scripts/**', 'LICENSES/**', 'README.md', '.github/workflows/test-install-check.yml']
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tools the check needs
+        run: |
+          docker compose version
+          jq --version
+      - name: The check's own test (bad copies must be refused, the real files must pass)
+        run: scripts/check-test-install.test.sh
+      - name: Test install files and docs
+        run: scripts/check-test-install.sh
+      - name: Licence texts present
+        run: for f in GPL-2.0 GPL-3.0 AGPL-3.0 MIT Apache-2.0; do test -s "LICENSES/$f.txt" || { echo "missing LICENSES/$f.txt"; exit 1; }; done
+      - name: Relative links in docs resolve
+        run: |
+          fail=0
+          for md in docs/*.md README.md; do
+            dir=$(dirname "$md")
+            for link in $(grep -oE '\]\(\.{0,2}/?[^)#: ]+' "$md" | sed 's/^](//'); do
+              case "$link" in http*|relay-pro/*|../relay-pro/*) continue;; esac
+              [ -e "$dir/$link" ] || { echo "$md: broken link $link"; fail=1; }
+            done
+          done
+          exit $fail

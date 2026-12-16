@@ -1,0 +1,116 @@
+# CTD Live Server Pro: TEST install for TrueNAS (24.10 "Electric Eel" or newer: Docker-based apps).
+# CTD OBS (headless: no screen, server mode) + Relay Pro (Relay + Overlay) in one image.
+# For a plain Docker host use deploy/docker/compose.yaml instead.
+#
+# THIS RUNS NEXT TO THE PRODUCTION INSTALL ("prod": the app that runs the real shows).
+# IT NEVER REPLACES IT, AND IT NEVER READS IT.
+#   - Its own app name:  ctd-live-server-pro-test   (never <prod-app>, the name prod has on the Apps page)
+#   - Its own dataset:   <pool>/apps/ctd-live-server-pro-test   (never <prod-dataset>)
+#   - Its own image:     a Max build pinned to one commit   (never <prod-tag>, the tag prod runs)
+#   - Its own host ports (31443/tcp, 31890/udp), so both run at once.
+#   - LAN only: nothing to forward on the router, and nothing on the router changes.
+# Prod is not touched by this file: not its app, its image, its dataset, its ports or its router
+# forwards. This file does not know prod's names. Write down what the Apps page shows for prod
+# before you start.
+#
+# Runbook (the gate, paste blocks, checks, removal): docs/TEST-INSTALL.md.
+# Repository check for this file: scripts/check-test-install.sh.
+#
+# Before installing:
+#   1. Datasets -> Add Dataset under <pool>/apps, name  ctd-live-server-pro-test , and give the "apps"
+#      user (uid 568) Modify permission on it (Edit Permissions -> owner user/group apps). A NEW,
+#      EMPTY dataset: never point this file at prod's dataset.
+#   2. In this file, replace  <pool>  with your pool name, and  <short>  with the 7-character commit
+#      of the Max image to test. The image workflow publishes
+#      ghcr.io/itslimitlezz/relay-pro:max-sha-<short>. Use only a tag that passed the sealed
+#      simulation (sim/).
+# Install: Apps -> Discover Apps -> (three-dot menu) -> Install via YAML ->
+#   Name: ctd-live-server-pro-test -> paste this file -> Save.
+# Remove: Apps -> ctd-live-server-pro-test -> Stop -> Delete. Prod keeps running throughout.
+#
+# Only while nothing is live on prod. No platform account and no destination on a real platform is
+# ever added to this install.
+
+services:
+  ctd-live-server-pro-test:
+    # A Max test build, pinned to one commit. Never :latest. Never a :max-stub-sha-<short> build
+    # either: those carry a stand-in for CTD OBS, not CTD OBS.
+    image: ghcr.io/itslimitlezz/relay-pro:max-sha-<short>
+    # TrueNAS "apps" user. Must be able to write the dataset below.
+    user: "568:568"
+    restart: unless-stopped
+    init: true
+    # Chromium (browser-driven platforms, CTD OBS's browser source) needs more shared memory than
+    # Docker's 64 MB default. CTD OBS needs at least 1 GiB.
+    shm_size: 1gb
+    # CTD OBS needs up to 30 s to quit. With it on, Relay forces its own exit after 58 s. With less
+    # than 60 s here Docker ends CTD OBS before it has quit.
+    stop_grace_period: 60s
+    # Memory plus swap: the same value as the memory limit below. The test uses no swap, so a leak
+    # ends this container and not the NAS.
+    memswap_limit: 6g
+    ports:
+      # Web UI + API (HTTPS, self-signed), the Studio at /studio/ and CTD OBS Web at /obs/:
+      # https://<NAS-LAN-address>:31443 on your LAN. A high port that no other app uses (check on
+      # the Apps page). Never forward it on the router.
+      - "31443:8443"
+      # SRT in from the test camera (docs/TEST-INSTALL.md, step 5), LAN only, never forwarded. Same
+      # port inside and out (SRT_PORT below), so the port in the SRT addresses Relay shows is right.
+      - "31890:31890/udp"
+      # Deliberately NOT published:
+      #   - RTMP (1935): never published and never forwarded in this product. Relay keeps it inside
+      #     the container.
+      #   - obs-websocket (4455) and CTD OBS Web (4860): loopback only (inside the container). They
+      #     are reached through Relay on 31443.
+      #   - Let's Encrypt's port 80 (HTTP_PORT is off), SRTLA (off) and Overlay's own port (overlays
+      #     open through /o/ on 31443).
+    environment:
+      TZ: Etc/UTC # your time zone
+      # Server mode: CTD OBS runs headless as a child process Relay Pro supervises, beside Overlay.
+      RELAY_PRO_OBS: "1"
+      # LAN-only test: Relay's self-signed certificate, no Let's Encrypt, no plain-HTTP listener.
+      TLS_MODE: self-signed
+      HTTP_PORT: "0"
+      # The port links are built with (the host port above).
+      PUBLIC_PORT: "31443"
+      # SRT on a test-only port. SRTLA off (no bonded senders in the test).
+      SRT_PORT: "31890"
+      SRTLA_PORT: "0"
+      # The host in the SRT addresses the web UI shows is the one you opened the web UI with, or
+      # Settings -> General -> Ingest host when that is set. No variable in this file sets it
+      # (LAN_HTTP_HOST does not).
+      # Never here: a tunnel token, a master key, a platform key, a password. The test starts empty
+      # and makes its own keys. scripts/check-test-install.sh refuses any other variable.
+    volumes:
+      # The test's own data: Relay's database and master.key, Overlay's data (overlay/,
+      # overlay-config/), CTD OBS's own config, scene collections and profiles (obs/), and Relay's
+      # secret files for CTD OBS (obs-config/: the obs-websocket password, the identity key and,
+      # later, the built-in token). A new, empty dataset, never prod's.
+      - type: bind
+        source: /mnt/<pool>/apps/ctd-live-server-pro-test
+        target: /data
+    # Health: Relay's /healthz on the web port (the image's own check, stated here so the Apps page
+    # shows it). Relay restarts a crashed CTD OBS itself, and that never fails this check. Healthy
+    # here does NOT mean there is a picture: in server mode CTD OBS is the feed (docs/GUIDE.md).
+    healthcheck:
+      test: ["CMD", "node", "/app/scripts/healthcheck.mjs"]
+      interval: 30s
+      timeout: 10s
+      start_period: 120s
+      retries: 3
+    # Limits, so the test can never starve prod (or the NAS) of CPU or memory. Headless CTD OBS
+    # composites two canvases in software (llvmpipe): this is where the CPU goes. These are starting
+    # values, to be confirmed by the benchmark. Lower them if prod is short of headroom. pids counts
+    # threads, not only processes, so it is high.
+    deploy:
+      resources:
+        limits:
+          cpus: "4.0"
+          memory: 6g
+          pids: 4096
+        reservations:
+          memory: 1g
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL

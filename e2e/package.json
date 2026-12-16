@@ -1,0 +1,15 @@
+{
+  "name": "ctd-live-server-pro-e2e",
+  "private": true,
+  "description": "End-to-end test of CTD Live Server Pro (Relay Pro Max): SRT camera -> MediaMTX -> CTD OBS -> back into Relay -> test-mode restream.",
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "engines": { "node": ">=24.7" },
+  "scripts": {
+    "e2e": "node run.mjs",
+    "test": "node --test test/*.test.mjs"
+  },
+  "dependencies": {
+    "ws": "8.18.3"
+  }
+}
