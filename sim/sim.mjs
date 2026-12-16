@@ -9,6 +9,8 @@ import { spawn } from 'node:child_process';
 import crypto from 'node:crypto';
 import dns from 'node:dns/promises';
 import fs from 'node:fs';
+import httpMod from 'node:http';
+import httpsMod from 'node:https';
 import net from 'node:net';
 
 const BASE = (process.env.SIM_BASE ?? 'https://relay:8443').replace(/\/+$/, '');
@@ -129,6 +131,33 @@ async function serverObsStop() {
 async function serverObsStart() {
   await ok('POST', '/api/system/obs/start');
   await until(async () => (await obsState()) === 'running', 120000, 1000, 'CTD OBS to run again');
+}
+const obsStatus = () => ok('GET', '/api/system/obs');
+const obsLocal = () => ok('GET', '/api/obs-local/default');
+/** True when Relay sees CTD OBS in the server publishing every one of these inputs. */
+const fedByServerObs = (marks, feeds = ['landscape', 'vertical']) => feeds.every((f) => marks.inputs?.[f]?.fedBy === 'ctd-obs-server' && marks.inputs[f].publishing === true);
+const tcpOpen = (host, port) =>
+  new Promise((resolve) => {
+    const c = net.connect({ host, port, timeout: 3000 });
+    c.once('connect', () => (c.destroy(), resolve(true)));
+    c.once('timeout', () => (c.destroy(), resolve(false)));
+    c.once('error', () => resolve(false));
+  });
+/** Ask for a WebSocket by hand, so the check controls the Origin and Cookie headers. Returns the HTTP status (101 = accepted). */
+function wsUpgrade(path, { cookie = true, origin = BASE } = {}) {
+  return new Promise((resolve) => {
+    const u = new URL(BASE + path);
+    const mod = u.protocol === 'https:' ? httpsMod : httpMod;
+    const headers = { Connection: 'Upgrade', Upgrade: 'websocket', 'Sec-WebSocket-Version': '13', 'Sec-WebSocket-Key': crypto.randomBytes(16).toString('base64') };
+    if (origin) headers.Origin = origin;
+    if (cookie && jar.size) headers.Cookie = [...jar].map(([k, v]) => `${k}=${v}`).join('; ');
+    const req = mod.request({ host: u.hostname, port: u.port, path: u.pathname, method: 'GET', headers, rejectUnauthorized: false, timeout: 8000 });
+    req.on('upgrade', (_res, socket) => (socket.destroy(), resolve(101)));
+    req.on('response', (res) => (res.resume(), resolve(res.statusCode)));
+    req.on('error', () => resolve(0));
+    req.on('timeout', () => (req.destroy(), resolve(0)));
+    req.end();
+  });
 }
 /** Picture size: exact for the simulated OBS; for CTD OBS in the server its own canvas, right way up. */
 function sizeOk(feed, w, h) {
@@ -252,7 +281,7 @@ async function runAll() {
       status = err instanceof Skip ? 'skip' : 'fail';
       detail = err?.message ?? String(err);
     }
-    const row = { id: t.id, name: t.name, status, detail: clean(detail).slice(0, 400), seconds: Math.round((Date.now() - t0) / 100) / 10 };
+    const row = { id: t.id, name: t.name, status, detail: clean(detail).slice(0, 400), seconds: Math.round((Date.now() - t0) / 100) / 10, at: new Date(t0).toISOString().slice(11, 19) };
     results.push(row);
     console.log(`${status.toUpperCase().padEnd(4)} ${t.id.padEnd(14)} ${row.name}${row.detail ? ` :: ${row.detail}` : ''}`);
   }
@@ -436,6 +465,59 @@ test('feeds-rtmp', 'Simulated OBS sends landscape and vertical over RTMP', async
   return parts.join('; ');
 });
 
+// Only with SIM_OBS=1: what Relay must guarantee around the CTD OBS it runs itself.
+if (OBS_ON) {
+  test('obs-state', 'CTD OBS runs inside the server under the supervisor', async () => {
+    if (!serverObs()) skip('not a Max image: the health check has no "obs" field');
+    const st = await until(async () => {
+      const x = await obsStatus();
+      if (x.state === 'stopped' || x.state === 'disabled') throw new Fatal(`CTD OBS is ${x.state}: ${x.problem ?? 'no reason given'}`);
+      return x.state === 'running' && x.health?.ok ? x : null;
+    }, 180000, 2000, 'CTD OBS to report running and healthy');
+    need(st.enabled === true && st.forced === true, `switch state is enabled=${st.enabled} forced=${st.forced}, expected both true with RELAY_PRO_OBS=1`);
+    need(st.health.outputs?.landscape === 'live' && st.health.outputs?.vertical === 'live', `CTD OBS outputs are ${JSON.stringify(st.health.outputs ?? null)}, expected both live`);
+    // CTD OBS's own web and WebSocket ports are for Relay only: the one way in is /obs/, behind the sign-in.
+    const open = [];
+    for (const port of [st.webPort ?? 4860, st.wsPort ?? 4455]) if (await tcpOpen(RELAY_HOST, port)) open.push(port);
+    need(open.length === 0, `CTD OBS's own port(s) ${open.join(', ')} can be reached from another machine; they must be loopback only`);
+    ctx.obs = { profile: st.profileId };
+    const crashes = typeof st.crashes === 'number' ? `, crashes ${st.crashes}` : '';
+    return `state running, switched on by the container setting, feeds profile "${st.profileId}", restarts ${st.restarts ?? 0}${crashes}; inside: ${st.health.fps} fps, cpu ${st.health.cpu}, both outputs live; its own two ports are closed to other machines`;
+  });
+
+  test('obs-proxy', 'CTD OBS Web opens only through Relay and only when signed in', async () => {
+    if (!serverObs()) skip('not a Max image: the health check has no "obs" field');
+    const page = await http('GET', '/obs/', undefined, { headers: { accept: 'text/html' } });
+    need(page.status === 200, `/obs/ signed in got HTTP ${page.status}`);
+    const anonPage = await http('GET', '/obs/', undefined, { auth: false, headers: { accept: 'text/html' } });
+    need(anonPage.status === 302 && /\/login/.test(anonPage.headers.get('location') ?? ''), `/obs/ signed out got HTTP ${anonPage.status}, expected a redirect to the sign-in page`);
+    const anonApi = await http('GET', '/obs/whoami', undefined, { auth: false, headers: { accept: 'application/json' } });
+    need(anonApi.status === 401, `a signed-out request under /obs/ got HTTP ${anonApi.status}, expected 401`);
+    // Relay decides these before anything reaches CTD OBS, so they hold for the stand-in and the real one.
+    const ws = {
+      own: await wsUpgrade('/obs/ws'),
+      noOrigin: await wsUpgrade('/obs/ws', { origin: null }),
+      foreign: await wsUpgrade('/obs/ws', { origin: 'https://other.example' }),
+      anon: await wsUpgrade('/obs/ws', { cookie: false }),
+    };
+    need(ws.noOrigin === 403 && ws.foreign === 403, `a WebSocket without or with a foreign Origin got HTTP ${ws.noOrigin}/${ws.foreign}, expected 403`);
+    need(ws.anon === 401, `a signed-out WebSocket got HTTP ${ws.anon}, expected 401`);
+    // The stand-in image answers /obs/whoami with the identity Relay signed for it, and has a control
+    // API that must never be reachable from outside. The real CTD OBS has neither; those parts are then left out.
+    const who = await http('GET', '/obs/whoami');
+    if (who.status === 200 && who.json?.identity) {
+      need(who.json.identity.verified === true, `the stand-in did not accept the identity Relay sent (reason ${who.json.identity.reason ?? 'none'})`);
+      const role = who.json.identity.claims?.role;
+      need(role === 'admin', `the stand-in sees the role "${role}", expected admin`);
+      need(ws.own === 101, `the WebSocket from Relay's own page got HTTP ${ws.own}, expected 101`);
+      const control = await http('GET', '/obs/__stub/state');
+      need(control.status >= 400, `the stand-in's control API answered HTTP ${control.status} through Relay`);
+      return `signed in: page 200, identity accepted, role ${role}; signed out: page redirects to sign-in, API 401; WebSocket: own page 101, no Origin 403, foreign Origin 403, signed out 401; stand-in control API HTTP ${control.status}`;
+    }
+    return `signed in: page 200; signed out: page redirects to sign-in, API 401; WebSocket: no Origin 403, foreign Origin 403, signed out 401, own page HTTP ${ws.own}; identity and control API not checked (not the stand-in image)`;
+  });
+}
+
 test('no-auto-live', 'Feeds arriving do not start the session while auto go-live is off', async () => {
   need(ctx.guarded, 'not run: destinations were not verified');
   const end = Date.now() + 15000;
@@ -514,6 +596,9 @@ test('soak', `Stays live for ${SECONDS} s with steady frame rate and no reconnec
   need(ctx.live, 'not run: the session is not live');
   const ids = [ctx.dest.landscape, ctx.dest.vertical];
   const seen = { fps: [], speed: [], kbps: [], notLive: 0, retries: 0, recoveries: 0 };
+  // With CTD OBS in the server as the source, its own health is read too: it must stay up the whole time.
+  const obs = { fps: [], cpu: [], skipped: [], bad: 0, restarts: 0, crashes: 0 };
+  const obs0 = serverObs() ? await obsStatus() : null;
   const bytes0 = Object.fromEntries((await sinkPaths()).map((p) => [p.name, p.bytesReceived ?? 0]));
   const end = Date.now() + SECONDS * 1000;
   while (Date.now() < end) {
@@ -530,6 +615,16 @@ test('soak', `Stays live for ${SECONDS} s with steady frame rate and no reconnec
         seen.kbps.push(d.stats.bitrateKbps);
       }
     }
+    if (obs0) {
+      const st = await obsStatus();
+      const h = st.health ?? {};
+      if (st.state !== 'running' || h.ok !== true || h.outputs?.landscape !== 'live' || h.outputs?.vertical !== 'live') obs.bad++;
+      obs.restarts = Math.max(obs.restarts, (st.restarts ?? 0) - (obs0.restarts ?? 0));
+      obs.crashes = Math.max(obs.crashes, (st.crashes ?? 0) - (obs0.crashes ?? 0));
+      if (typeof h.fps === 'number') obs.fps.push(h.fps);
+      if (typeof h.cpu === 'number') obs.cpu.push(h.cpu);
+      if (typeof h.skippedFrames === 'number') obs.skipped.push(h.skippedFrames);
+    }
   }
   const grew = (await sinkPaths()).filter((p) => (p.bytesReceived ?? 0) > (bytes0[p.name] ?? 0)).length;
   const min = (a) => (a.length ? Math.min(...a) : NaN);
@@ -540,7 +635,13 @@ test('soak', `Stays live for ${SECONDS} s with steady frame rate and no reconnec
   need(grew === 2, `only ${grew} of 2 streams kept growing at the simulated platform`);
   need(seen.fps.length > 0, 'the server reported no push statistics');
   need(min(seen.fps) >= 27 && min(seen.speed) >= 0.95, `lowest frame rate ${min(seen.fps)}, lowest speed ${min(seen.speed)}`);
-  return `${seen.fps.length} samples: lowest ${min(seen.fps).toFixed(1)} fps, lowest speed ${min(seen.speed).toFixed(2)}x, average ${Math.round(avg(seen.kbps))} kbps per destination, 0 reconnects`;
+  const text = `${seen.fps.length} samples: lowest ${min(seen.fps).toFixed(1)} fps, lowest speed ${min(seen.speed).toFixed(2)}x, average ${Math.round(avg(seen.kbps))} kbps per destination, 0 reconnects`;
+  if (!obs0) return text;
+  const max = (a) => (a.length ? Math.max(...a) : NaN);
+  need(obs.bad === 0, `CTD OBS was not running and healthy with both outputs live in ${obs.bad} sample(s)`);
+  need(obs.restarts === 0 && obs.crashes === 0, `CTD OBS restarted ${obs.restarts} time(s) and crashed ${obs.crashes} time(s) during the soak`);
+  const skipped = obs.skipped.length ? max(obs.skipped) - obs.skipped[0] : NaN;
+  return `${text}; CTD OBS itself: ${min(obs.fps)} to ${max(obs.fps)} fps, cpu up to ${max(obs.cpu)}, ${skipped} skipped frames, 0 restarts`;
 });
 
 test('obs-drops', 'OBS feed drops and returns: destination waits, then recovers', async () => {
@@ -705,6 +806,28 @@ test('feeds-srt', 'Simulated OBS sends both feeds over SRT (encrypted)', async (
   return `${state.feeds.map((f) => `${f.feed} ${f.video.codec} ${f.video.width ?? '?'}x${f.video.height ?? '?'}`).join('; ')}; address carries a passphrase: ${hasPass ? 'yes' : 'NO'}`;
 });
 
+test('obs-restart-count', 'Restart CTD OBS: the restart is counted, it is not a crash, and no show starts', async () => {
+  if (!serverObs()) skip('CTD OBS is not on in this server (SIM_OBS=1 on a Max image)');
+  need((await session()).status === 'offline', 'the session is not offline');
+  const before = await ok('GET', '/api/system/obs');
+  need(Number.isInteger(before.restarts) && Number.isInteger(before.crashes), `the status has no restart and crash counts (restarts=${before.restarts}, crashes=${before.crashes})`);
+  const t0 = Date.now();
+  await ok('POST', '/api/system/obs/restart');
+  const after = await until(async () => {
+    const x = await ok('GET', '/api/system/obs');
+    return x.state === 'running' && x.pid !== before.pid ? x : null;
+  }, 120000, 1000, 'CTD OBS to run again as a new process');
+  need(after.restarts === before.restarts + 1, `an admin's restart was not counted: restarts ${before.restarts} -> ${after.restarts}`);
+  need(after.crashes === before.crashes, `an admin's restart was counted as a crash: crashes ${before.crashes} -> ${after.crashes}`);
+  await until(async () => (await feedsOnline()) === 2, 120000, 1000, 'CTD OBS to feed both inputs again');
+  const backMs = Date.now() - t0;
+  need((await session()).status === 'offline', 'a show started by itself when CTD OBS came back');
+  // The public status says the same, without the admin's details.
+  const health = (await http('GET', '/healthz', undefined, { auth: false })).json ?? {};
+  need(health.obs === 'running', `the health check says obs="${health.obs}" after the restart`);
+  return `restarts ${before.restarts} -> ${after.restarts}, crashes ${before.crashes} -> ${after.crashes}; a new process, both inputs fed again ${Math.round(backMs / 1000)} s after the restart was pressed, no show started by itself`;
+});
+
 test('thumbnail', 'Dashboard thumbnails for both feeds', async () => {
   const parts = [];
   for (const feed of ['landscape', 'vertical']) {
@@ -862,6 +985,47 @@ test('guest-route-in', "Guest feed used as the profile's landscape input", async
   return `landscape input now shows the guest picture (${f.video.width}x${f.video.height}); route and slot removed again`;
 });
 
+if (OBS_ON) {
+  test('obs-unlink', 'Unlinked inputs are free for an outside OBS; CTD OBS keeps running', async () => {
+    if (!serverObs()) skip('not a Max image: the health check has no "obs" field');
+    need((await session()).status === 'offline', 'the session is not offline');
+    await ok('PUT', '/api/obs-local/default', { landscape: false, vertical: false });
+    ctx.unlinked = true;
+    await until(async () => (await feedsOnline()) === 0, 60000, 1000, 'both inputs to go offline after unlinking');
+    const marks = await obsLocal();
+    need(['landscape', 'vertical'].every((f) => !marks.inputs?.[f]?.fedBy), 'an input is still marked as fed by CTD OBS in the server');
+    await sleep(8000);
+    need((await feedsOnline()) === 0, 'CTD OBS in the server came back onto an unlinked input');
+    need((await obsState()) === 'running', 'CTD OBS stopped when the inputs were unlinked');
+    // The dashboard says "unlink to send from another OBS": the profile's own key must work again now.
+    const outside = sendRtmp('landscape', ctx.feedInfo.landscape.fullUrl);
+    try {
+      const t0 = Date.now();
+      await until(async () => {
+        if (!alive(outside)) throw new Fatal(`the outside OBS was refused on an unlinked input: ${outside.tail.slice(-2).join(' | ')}`);
+        return ((await session()).feeds ?? []).some((f) => f.feed === 'landscape' && f.online && f.video);
+      }, 45000, 1000, 'the outside OBS to come online on the unlinked landscape input');
+      need(!(await obsLocal()).inputs?.landscape?.fedBy, 'the landscape input is marked as fed by CTD OBS while an outside OBS feeds it');
+      need((await session()).status === 'offline', 'a show started by itself when the outside OBS came online');
+      return `both inputs offline and unmarked, and they stayed free for 8 s; CTD OBS keeps running; an outside OBS with the profile's own key was accepted on the landscape input after ${Math.round((Date.now() - t0) / 1000)} s`;
+    } finally {
+      await kill(outside);
+    }
+  });
+
+  test('obs-relink', 'Linking the inputs again makes CTD OBS the source again', async () => {
+    if (!serverObs()) skip('not a Max image: the health check has no "obs" field');
+    need(ctx.unlinked, 'not run: the inputs were not unlinked');
+    await until(async () => (await feedsOnline()) === 0, 60000, 1000, 'the outside feed to go offline');
+    need((await session()).status === 'offline', 'the session is not offline');
+    await ok('PUT', '/api/obs-local/default', { landscape: true, vertical: true });
+    const t0 = Date.now();
+    await until(async () => (await obsState()) === 'running' && fedByServerObs(await obsLocal()) && (await feedsOnline()) >= 2, 120000, 1000, 'CTD OBS in the server to feed both inputs again');
+    need((await session()).status === 'offline', 'linking the inputs started a show');
+    return `CTD OBS in the server fed both inputs again ${Math.round((Date.now() - t0) / 1000)} s after linking; no show started by itself`;
+  });
+}
+
 test('api-token', 'API token: v1 answers with it, refuses without it and outside its scope', async () => {
   const made = await ok('POST', '/api/tokens', { name: 'sim', scopes: ['status:read', 'apps:read'], profileId: null });
   need(made?.secret && made.token?.id, 'no token was returned');
@@ -983,5 +1147,27 @@ test('r-settings', 'Stream keys, SRT passphrase and destinations are unchanged',
   need(s.status === 'offline', `session is ${s.status} after a restart, expected offline`);
   return `${dests.length} destinations, both stream keys and the SRT passphrase identical; session offline`;
 }, 'after-restart');
+
+if (OBS_ON) {
+  test('r-obs', 'After a server restart CTD OBS runs and feeds again, and nothing goes live by itself', async () => {
+    const h = (await http('GET', '/healthz', undefined, { auth: false })).json ?? {};
+    if (!('obs' in h)) skip('not a Max image: the health check has no "obs" field');
+    const t0 = Date.now();
+    await until(async () => {
+      const st = await obsStatus();
+      if (st.state === 'stopped' || st.state === 'disabled') throw new Fatal(`CTD OBS is ${st.state}: ${st.problem ?? 'no reason given'}`);
+      return st.state === 'running' && st.health?.ok && fedByServerObs(await obsLocal()) && (await feedsOnline()) >= 2;
+    }, 240000, 2000, 'CTD OBS to run and feed both inputs after the restart');
+    const secs = Math.round((Date.now() - t0) / 1000);
+    need((await session()).autoGoLive === false, 'auto go-live is ON after the restart');
+    const end = Date.now() + 15000;
+    while (Date.now() < end) {
+      const s = await session();
+      need(s.status === 'offline', `the session became "${s.status}" by itself after the restart`);
+      await sleep(2500);
+    }
+    return `CTD OBS running and feeding both inputs ${secs} s into the check; auto go-live still off; the session stayed offline for 15 s with the feeds online`;
+  }, 'after-restart');
+}
 
 await runAll();
