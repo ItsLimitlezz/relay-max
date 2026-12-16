@@ -460,7 +460,16 @@ async function main() {
       probes[f] = { ...p, newConnection: sinks[f].n > filesBefore[f] };
     }
     report.sinks.afterRestart = probes;
-    return { summary: `session ${sessionId?.slice(0, 8)}… stayed live; OBS back and sinks flowing in ${(back.ms / 1000).toFixed(1)} s; push ${probes.landscape.newConnection ? 'reconnected' : 'kept its connection'}` };
+    // The killed child's processes must be gone: exactly one CTD OBS runs after the restart (image mode, real CTD OBS;
+    // its children die with the launcher, ctd-obs #101). Two would fight over 4455/4860 and the inputs.
+    let obsProcs = null;
+    if (MODE === 'image' && supervisedByRelay) {
+      const count = () => Number(execFileSync('docker', ['exec', relay.containerName, 'sh', '-c',
+        'n=0; for p in /proc/[0-9]*; do [ "$(readlink "$p/exe" 2>/dev/null)" = /opt/ctd-obs/bin/obs ] && n=$((n+1)); done; echo $n'], { encoding: 'utf8' }).trim());
+      obsProcs = await until(async () => (count() === 1 ? 1 : null), 15_000, 'exactly one CTD OBS process after the restart').catch(() => count());
+      if (obsProcs !== 1) throw new Error(`${obsProcs} CTD OBS processes after the restart (expected 1: the killed one's children must die with it)`);
+    }
+    return { summary: `session ${sessionId?.slice(0, 8)}… stayed live; OBS back and sinks flowing in ${(back.ms / 1000).toFixed(1)} s; push ${probes.landscape.newConnection ? 'reconnected' : 'kept its connection'}${obsProcs === null ? '' : '; one CTD OBS process after the restart'}` };
   });
   await steps.run('7b', 'the CTD OBS child is restarted by Relay Pro itself (supervisor backoff)', async (pending) => {
     if (!supervisedByRelay) pending('restarted by the harness, not Relay: relay-pro has no CTD OBS supervisor yet');
