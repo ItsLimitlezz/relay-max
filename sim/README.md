@@ -74,6 +74,7 @@ the cleaned server log, CPU and memory samples and the container state.
   | `obs-drops` | CTD OBS is stopped mid-show and started again once both destinations noticed; they must be live again and it must be the same show |
   | `auto-go-live` | Turning it on without the confirmation must be refused (409) and change nothing. With the confirmation it is on and **the session must stay offline** though CTD OBS is sending (12 s, nothing at the platform): the switch never starts a show. Then CTD OBS is stopped and started, and the show must go live by itself |
   | `feeds-srt` | CTD OBS is stopped and started while offline; both inputs must come back fed by it and no show may start by itself |
+  | `obs-restart-count` | Only in this mode. An admin's Restart gives a new process, adds 1 to `restarts` and nothing to `crashes`, both inputs are fed again, and no show starts by itself |
   | `guest-route-in` | The landscape input is unmarked for the guest picture and marked again afterwards; CTD OBS must feed it again |
 
   Picture sizes are then CTD OBS's own canvases: landscape must be wider than tall and vertical

@@ -705,6 +705,28 @@ test('feeds-srt', 'Simulated OBS sends both feeds over SRT (encrypted)', async (
   return `${state.feeds.map((f) => `${f.feed} ${f.video.codec} ${f.video.width ?? '?'}x${f.video.height ?? '?'}`).join('; ')}; address carries a passphrase: ${hasPass ? 'yes' : 'NO'}`;
 });
 
+test('obs-restart-count', 'Restart CTD OBS: the restart is counted, it is not a crash, and no show starts', async () => {
+  if (!serverObs()) skip('CTD OBS is not on in this server (SIM_OBS=1 on a Max image)');
+  need((await session()).status === 'offline', 'the session is not offline');
+  const before = await ok('GET', '/api/system/obs');
+  need(Number.isInteger(before.restarts) && Number.isInteger(before.crashes), `the status has no restart and crash counts (restarts=${before.restarts}, crashes=${before.crashes})`);
+  const t0 = Date.now();
+  await ok('POST', '/api/system/obs/restart');
+  const after = await until(async () => {
+    const x = await ok('GET', '/api/system/obs');
+    return x.state === 'running' && x.pid !== before.pid ? x : null;
+  }, 120000, 1000, 'CTD OBS to run again as a new process');
+  need(after.restarts === before.restarts + 1, `an admin's restart was not counted: restarts ${before.restarts} -> ${after.restarts}`);
+  need(after.crashes === before.crashes, `an admin's restart was counted as a crash: crashes ${before.crashes} -> ${after.crashes}`);
+  await until(async () => (await feedsOnline()) === 2, 120000, 1000, 'CTD OBS to feed both inputs again');
+  const backMs = Date.now() - t0;
+  need((await session()).status === 'offline', 'a show started by itself when CTD OBS came back');
+  // The public status says the same, without the admin's details.
+  const health = (await http('GET', '/healthz', undefined, { auth: false })).json ?? {};
+  need(health.obs === 'running', `the health check says obs="${health.obs}" after the restart`);
+  return `restarts ${before.restarts} -> ${after.restarts}, crashes ${before.crashes} -> ${after.crashes}; a new process, both inputs fed again ${Math.round(backMs / 1000)} s after the restart was pressed, no show started by itself`;
+});
+
 test('thumbnail', 'Dashboard thumbnails for both feeds', async () => {
   const parts = [];
   for (const feed of ['landscape', 'vertical']) {
