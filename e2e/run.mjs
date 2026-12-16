@@ -266,16 +266,39 @@ async function main() {
   const session = () => admin.get(`/api/session?profile=${PROFILE}`);
   await steps.run('3', "CTD OBS's outputs go back into the profile's own Landscape and Vertical inputs", async () => {
     const t = Date.now();
-    const s = await until(async () => {
-      const x = await session();
-      const f = Object.fromEntries(x.feeds.map((y) => [y.feed, y]));
-      return f.landscape?.online && f.landscape.video && f.vertical?.online && f.vertical.video ? x : null;
-    }, 45_000, 'both profile feeds online');
+    // The real CTD OBS composites in software on a 2-core runner: it gets longer than the stand-in.
+    const wait = MODE === 'image' ? 120_000 : 45_000;
+    let s;
+    try {
+      s = await until(async () => {
+        const x = await session();
+        const f = Object.fromEntries(x.feeds.map((y) => [y.feed, y]));
+        return f.landscape?.online && f.landscape.video && f.vertical?.online && f.vertical.video ? x : null;
+      }, wait, 'both profile feeds online');
+    } catch (err) {
+      // Say why, from both sides: what CTD OBS reports for its outputs, and what Relay sees of them.
+      // No address or key is in either answer (outputs are words; Relay's answer has marks and states).
+      const h = await obsHealth().catch(() => null);
+      const local = await admin.raw('GET', `/api/obs-local/${PROFILE}`).then((r) => (r.ok ? r.json() : { status: r.status })).catch(() => null);
+      const x = await session().catch(() => null);
+      const seen = { ctdObsHealth: h ? { ok: h.ok, obs: h.obs, outputs: h.outputs, outputReasons: h.outputReasons, fps: h.fps, cpu: h.cpu, skippedFrames: h.skippedFrames } : null, relayObsLocal: local, relayFeeds: x?.feeds?.map((y) => ({ feed: y.feed, online: y.online, video: y.video ?? null })) ?? null };
+      report.obs.atFeedsTimeout = seen;
+      throw new Error(`${err.message}; CTD OBS /healthz: ${JSON.stringify(seen.ctdObsHealth)}; Relay /api/obs-local: ${JSON.stringify(seen.relayObsLocal)}; Relay feeds: ${JSON.stringify(seen.relayFeeds)}`);
+    }
     mark('feedsOnlineMs', t);
     const f = Object.fromEntries(s.feeds.map((y) => [y.feed, y]));
     const got = (x) => `${x.video.codec} ${x.video.width}x${x.video.height}`;
-    if (f.landscape.video.width !== DIMS.land[0] || f.landscape.video.height !== DIMS.land[1]) throw new Error(`landscape input is ${got(f.landscape)}, expected ${DIMS.land.join('x')}`);
-    if (f.vertical.video.width !== DIMS.vert[0] || f.vertical.video.height !== DIMS.vert[1]) throw new Error(`vertical input is ${got(f.vertical)}, expected ${DIMS.vert.join('x')}`);
+    if (MODE === 'image') {
+      // The real CTD OBS sends its own canvas sizes (nothing here sets them): landscape must be wider
+      // than tall and vertical taller than wide; the sizes are recorded and used for the later checks.
+      if (!(f.landscape.video.width > f.landscape.video.height)) throw new Error(`landscape input is ${got(f.landscape)}: not landscape`);
+      if (!(f.vertical.video.height > f.vertical.video.width)) throw new Error(`vertical input is ${got(f.vertical)}: not vertical`);
+      DIMS.land = [f.landscape.video.width, f.landscape.video.height];
+      DIMS.vert = [f.vertical.video.width, f.vertical.video.height];
+    } else {
+      if (f.landscape.video.width !== DIMS.land[0] || f.landscape.video.height !== DIMS.land[1]) throw new Error(`landscape input is ${got(f.landscape)}, expected ${DIMS.land.join('x')}`);
+      if (f.vertical.video.width !== DIMS.vert[0] || f.vertical.video.height !== DIMS.vert[1]) throw new Error(`vertical input is ${got(f.vertical)}, expected ${DIMS.vert.join('x')}`);
+    }
     report.feeds = s.feeds;
     return { summary: `landscape ${got(f.landscape)}, vertical ${got(f.vertical)}` };
   });
