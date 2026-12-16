@@ -39,3 +39,10 @@ The workflow already declares `packages: write` on the publish job, so the cause
 
 ## Next
 After access is fixed: re-run the Publish job on run 49863000012 (or dispatch Image on main), confirm the tag and its title label, then message the Mac Runner and Lester with the full tag.
+
+## Update 19:25 UTC
+- Retried Publish for `4c0b6f0` at 18:34 UTC after access was reported granted: same `permission_denied: write_package`.
+- Lester merged #10: main is `67e8fa6` (relay-pro `b92b6c4`, ctd-obs `8a69100`). **The product image to test is `ghcr.io/itslimitlezz/relay-pro:max-sha-67e8fa6`, not `max-sha-4c0b6f0`.**
+- Image run for `67e8fa6` (https://github.com/ItsLimitlezz/ctd-live-server-pro/actions/runs/49881560977): build, no-AVX2, smoke and Launcher pass; Publish fails with the same `write_package` denial (19:24 UTC).
+- Still needed: the package owner adds `ctd-live-server-pro` with Write under the `relay-pro` package's Manage Actions access. Then re-run the failed Publish job of run 49881560977, confirm the tag and its CTD OBS label, and message the Mac Runner and Lester.
+- L1 will follow with a ctd-obs pin PR (Lucia's #85 plus a light CI profile), which will produce a later max-sha.
