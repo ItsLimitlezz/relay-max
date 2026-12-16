@@ -617,21 +617,35 @@ test('auto-go-live', 'Auto go-live starts the session when OBS starts sending', 
   need((await session()).status === 'offline', 'the session is not offline');
   if (serverObs()) {
     // Live safety: for the profile CTD OBS in the server feeds, auto go-live is an explicit choice.
-    // Without the confirmation it is refused and nothing changes; with it, it is on, and because CTD
-    // OBS is already sending, the show starts at once.
+    // Without the confirmation it is refused and nothing changes; with it, it is on, and it arms:
     need((await feedsOnline()) === 2, 'CTD OBS in the server is not feeding both inputs');
     const plain = await http('PUT', '/api/session/auto', { autoGoLive: true });
     need(plain.status === 409, `turning auto go-live on without the confirmation answered HTTP ${plain.status}, expected 409`);
     const still = await session();
     need(!still.autoGoLive && still.status === 'offline', 'auto go-live changed, or a show started, without the confirmation');
-    const t1 = Date.now();
     try {
-      await ok('PUT', '/api/session/auto', { autoGoLive: true, confirm: true });
+      // Switch on -> still offline. Turning it on never starts a show by itself, also not while CTD
+      // OBS is sending: it counts from the next time CTD OBS STARTS sending.
+      const on = await ok('PUT', '/api/session/auto', { autoGoLive: true, confirm: true });
+      need(on.autoGoLive === true, 'auto go-live did not turn on with the confirmation');
+      const end = Date.now() + 12000;
+      while (Date.now() < end) {
+        const s = await session();
+        need(s.status === 'offline', `turning auto go-live on started a show by itself (session "${s.status}") while CTD OBS was already sending`);
+        await sleep(2000);
+      }
+      need((await feedsOnline()) === 2, 'CTD OBS stopped feeding during the check');
+      need((await sinkPaths()).filter((p) => p.ready).length === 0, 'the simulated platform received a stream right after auto go-live was turned on');
+      // The next start of sending is what it was turned on for: CTD OBS is restarted, and the show goes live by itself.
+      await serverObsStop();
+      need((await session()).status === 'offline', 'a show started when CTD OBS stopped');
+      const t1 = Date.now();
+      await serverObsStart();
       await until(async () => {
         const s = await session();
         return s.status === 'live' && [ctx.dest.landscape, ctx.dest.vertical].every((id) => destOf(s, id)?.phase === 'live') ? s : null;
-      }, 90000, 1000, 'the session to go live once auto go-live was confirmed');
-      return `refused without the confirmation (409, nothing changed); confirmed: live ${Math.round((Date.now() - t1) / 1000)} s later, because CTD OBS in the server was already sending`;
+      }, 120000, 1000, 'the session to go live by itself once CTD OBS started sending again');
+      return `refused without the confirmation (409, nothing changed); confirmed while CTD OBS was sending: still offline for 12 s, nothing at the platform; live by itself ${Math.round((Date.now() - t1) / 1000)} s after CTD OBS was started again`;
     } finally {
       await http('PUT', '/api/session/auto', { autoGoLive: false });
       await http('POST', '/api/session/stop');

@@ -72,7 +72,7 @@ the cleaned server log, CPU and memory samples and the container state.
   | `bad-key` | A wrong key is refused, and so is the profile's own right key: one publisher per input it feeds |
   | `feeds-rtmp` | Nothing is sent from the simulation; both inputs must come online fed by CTD OBS (Relay must see it publishing) |
   | `obs-drops` | CTD OBS is stopped mid-show and started again once both destinations noticed; they must be live again and it must be the same show |
-  | `auto-go-live` | Turning it on without the confirmation must be refused (409) and change nothing; with the confirmation the show starts, because CTD OBS is already sending |
+  | `auto-go-live` | Turning it on without the confirmation must be refused (409) and change nothing. With the confirmation it is on and **the session must stay offline** though CTD OBS is sending (12 s, nothing at the platform): the switch never starts a show. Then CTD OBS is stopped and started, and the show must go live by itself |
   | `feeds-srt` | CTD OBS is stopped and started while offline; both inputs must come back fed by it and no show may start by itself |
   | `guest-route-in` | The landscape input is unmarked for the guest picture and marked again afterwards; CTD OBS must feed it again |
 
