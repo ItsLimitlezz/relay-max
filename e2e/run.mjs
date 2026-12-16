@@ -421,13 +421,14 @@ async function main() {
     if (before.status !== 'live') throw new Error(`session is ${before.status} before the kill`);
     const sessionId = before.sessionId;
     const h0 = await obsHealth();
-    const st = supervisedByRelay ? await relayObsStatus() : null;
+    // The child's pid is in GET /api/system/obs (Relay's /healthz carries the state only; the real CTD OBS's /healthz has no pid)
+    const st = supervisedByRelay ? await admin.raw('GET', '/api/system/obs').then((r) => (r.ok ? r.json() : null)).catch(() => null) : null;
     const pid = supervisedByRelay ? st?.pid ?? h0?.pid : harnessObs.child.pid;
     if (!pid) throw new Error('no pid for the CTD OBS child');
     const bytesBefore = { landscape: sinks.landscape.bytes(), vertical: sinks.vertical.bytes() };
     const filesBefore = { landscape: sinks.landscape.n, vertical: sinks.vertical.n };
     const t = Date.now();
-    if (MODE === 'image' && supervisedByRelay) execFileSync('docker', ['exec', relay.containerName, 'kill', '-9', String(pid)]);
+    if (MODE === 'image' && supervisedByRelay) execFileSync('docker', ['exec', relay.containerName, 'sh', '-c', `kill -9 ${Number(pid)}`]); // the shell's kill: the slim image has no /bin/kill
     else process.kill(pid, 'SIGKILL');
     const seen = new Set();
     let back = null;
