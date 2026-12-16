@@ -39,8 +39,9 @@ Results and the recommendation: **[RESULTS.md](RESULTS.md)**.
   | browser | the `obs-browser-page` processes and CEF threads |
   | video output threads, audio, OBS main/UI, other | the rest |
 
-  Memory is the max PSS / RSS of OBS and its browser processes. Encoder-skipped frames = frames rendered minus
-  frames that came out of the encoder in the window; render lag = OBS's lagged-frame counter.
+  Memory is the max PSS / RSS of OBS and its browser processes. Frames rendered = OBS's frame ticks minus lagged
+  ticks (OBS repeats the last frame for a lagged tick). Encoder-skipped frames come from libobs'
+  `video_output_get_skipped_frames` for each canvas (frames x264 dropped because it fell behind).
 
 Nothing leaves the machine: outputs are local files, the SRT camera is on loopback, no stream keys exist.
 
@@ -61,17 +62,17 @@ with SRT, Python 3.
 # one run (~3 min): 1080p + vertical, veryfast, at 30 fps
 python3 bench/run.py --run-dir /tmp/b/one --preset veryfast --land 1080 --vertical 1
 
-# the full sweep (32 runs, ~75 min) + report
+# the full sweep (40 runs, ~1 h 45 min on 4 vCPU) + report
 python3 bench/sweep.py --out /tmp/b/sweep --host-label "my NAS (8 cores)"
 python3 bench/report.py /tmp/b/sweep
 ```
 
 Useful flags (`run.py --help`): `--preset`, `--land 1080|720`, `--vertical 0|1`, `--lp-threads N`
-(`LP_NUM_THREADS`), `--fps`, `--duration`, `--scale bicubic|bilinear|area|lanczos`, `--scene a,b,c,img,web`
-(ablation), `--cpus 0-3` (pin to fewer CPUs to emulate a smaller box), `--obs /path/to/obs`.
+(`LP_NUM_THREADS`), `--fps`, `--duration`, `--scale bicubic|bilinear|area|lanczos`, `--cam-res 1080|720`,
+`--scene a,b,c,img,web` (ablation), `--cpus 0-3` (pin to fewer CPUs to emulate a smaller box), `--obs /path/to/obs`.
 
 **Your own footage:** the stand-in cameras are noisy test patterns, generated once into
-`$BENCH_CACHE/assets-v2` (default `/tmp/ctd-bench/assets-v2`). x264's cost depends on the picture. Drop real clips in
+`$BENCH_CACHE/assets-v2` (default `/tmp/ctd-bench/assets-v2`; `-720` for `--cam-res 720`). x264's cost depends on the picture. Drop real clips in
 as `cam_a.mp4`, `cam_b.mp4` (1080p30 H.264 + AAC) and `cam_c.ts` (MPEG-TS) and they are used instead.
 
 **On the NAS itself** (the number that matters): run the sweep in a throwaway container on the TrueNAS box while

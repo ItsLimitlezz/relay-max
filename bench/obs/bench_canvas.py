@@ -40,8 +40,39 @@ FPS = int(os.environ.get("BENCH_FPS", "30"))
 V_BITRATE = int(os.environ.get("BENCH_V_BITRATE", "6000"))
 WEB = os.environ.get("BENCH_WEB", "1") == "1"
 ASSETS = os.environ.get("BENCH_ASSETS", "")
+CAM_W = int(os.environ.get("BENCH_CAM_W", "1920"))
 
-state = {"outputs": {}, "keep": [], "started": False, "stopped": False, "t0": None, "ticks": 0}
+def _libobs_video_counters():
+    """video_output_get_skipped_frames/total_frames are not in obspython; call libobs directly."""
+    for name in ("libobs.so.30", "libobs.so.0", "libobs.so"):
+        try:
+            lib = ctypes.CDLL(name)
+            fns = []
+            for fn in ("video_output_get_skipped_frames", "video_output_get_total_frames"):
+                f = getattr(lib, fn)
+                f.argtypes, f.restype = [ctypes.c_void_p], ctypes.c_uint32
+                fns.append(f)
+            return fns
+        except (OSError, AttributeError):
+            continue
+    return None
+
+
+VIDEO_COUNTERS = _libobs_video_counters()
+
+
+def video_counters(video):
+    """(skipped due to encoding lag, total) for a video output, or (None, None)."""
+    if not VIDEO_COUNTERS or video is None:
+        return None, None
+    try:
+        ptr = int(video)
+    except (TypeError, ValueError):
+        return None, None
+    return VIDEO_COUNTERS[0](ptr), VIDEO_COUNTERS[1](ptr)
+
+
+state = {"outputs": {}, "videos": {}, "keep": [], "started": False, "stopped": False, "t0": None, "ticks": 0}
 
 
 def log(msg):
@@ -139,7 +170,8 @@ def setup_vertical_canvas():
 
     # Sources shared with the landscape canvas.
     # Camera A: centre 9:16 crop, full frame. Camera C: picture-in-picture.
-    for name, args in (("Camera A", (0, 0, 1080, 1920, (656, 0, 656, 0))),
+    side = (CAM_W - round(CAM_W * 9 / 16 * 9 / 16)) // 2  # 9:16 centre crop of a 16:9 feed
+    for name, args in (("Camera A", (0, 0, 1080, 1920, (side, 0, side, 0))),
                        ("Camera C (SRT)", (60, 1180, 960, 540, None)),
                        ("Lower third", (-420, 600, 1920, 1080, None))):
         src = obs.obs_get_source_by_name(name)
@@ -168,11 +200,13 @@ def start_all():
     obs.obs_frontend_set_preview_enabled(False)
     land = make_output("Landscape", obs.obs_get_video(), os.path.join(RUN_DIR, "out", "landscape.mkv"))
     outs = [("x264-land", "land", land)]
+    state["videos"]["land"] = obs.obs_get_video()
     if VERTICAL:
         canvas = setup_vertical_canvas()
         vert = make_output("Vertical", obs.obs_canvas_get_video(canvas),
                            os.path.join(RUN_DIR, "out", "vertical.mkv"), V_BITRATE)
         outs.append(("x264-vert", "vert", vert))
+        state["videos"]["vert"] = obs.obs_canvas_get_video(canvas)
     for thread_name, key, out in outs:
         start_named(thread_name, out)
         state["outputs"][key] = out
@@ -206,6 +240,8 @@ def tick():
         }
         for key, out in state["outputs"].items():
             row[key + "_out_frames"] = obs.obs_output_get_total_frames(out)
+            skipped, total = video_counters(state["videos"].get(key))
+            row[key + "_enc_skipped"], row[key + "_video_total"] = skipped, total
         with open(os.path.join(RUN_DIR, "stats.jsonl"), "a") as f:
             f.write(json.dumps(row) + "\n")
         if not state["stopped"] and os.path.exists(os.path.join(RUN_DIR, "stop")):

@@ -24,6 +24,14 @@ HEADROOM = 0.75
 
 
 def load(d):
+    """A sweep directory (*/result.json), or an archived results.json ({run name: result})."""
+    if os.path.isfile(d):
+        with open(d) as f:
+            rows = []
+            for n, r in sorted(json.load(f).items()):
+                r["_name"], r["_kind"] = n, n.split("_", 1)[0]
+                rows.append(r)
+            return rows
     rows = []
     for p in sorted(glob.glob(os.path.join(d, "*", "result.json"))):
         with open(p) as f:
@@ -41,18 +49,31 @@ def cfg_label(r):
         s += " · LP_NUM_THREADS=%d" % c["lp_threads"]
     if c.get("scale", "bicubic") != "bicubic":
         s += " · %s scale" % c["scale"]
+    if c.get("cam_res", "1080") != "1080":
+        s += " · %sp cameras" % c["cam_res"]
+    if c.get("scene", "a,b,c,img,web") != "a,b,c,img,web":
+        s += " · scene: %s" % c["scene"]
     return s
+
+
+def std(r):
+    c = r["config"]
+    return c.get("scene", "a,b,c,img,web") == "a,b,c,img,web" and c.get("cam_res", "1080") == "1080"
 
 
 def window(r):
     return r["config"]["duration"]
 
 
+def rendered(r):
+    """Frames really rendered in the window (OBS counts lagged ticks in its total)."""
+    if "render_ticks" in r:
+        return r["render_frames"]
+    return (r.get("render_frames") or 0) - (r.get("render_lagged") or 0)
+
+
 def render_fps(r):
-    w = window(r)
-    if r.get("render_frames"):
-        return r["render_frames"] / w
-    return r["fps"]["mean"] or 0
+    return rendered(r) / window(r)
 
 
 def project(r):
@@ -66,11 +87,10 @@ def project(r):
 
 
 def enc_skipped_pct(r, key):
-    out = r.get(key + "_out_frames")
-    rf = r.get("render_frames")
-    if out is None or not rf:
+    sk, tot = r.get(key + "_enc_skipped"), r.get(key + "_video_total")
+    if sk is None or not tot:
         return None
-    return max(0.0, (rf - out) / rf * 100)
+    return sk / tot * 100
 
 
 def fmt(v, nd=1, dash="–"):
@@ -81,9 +101,11 @@ def fmt(v, nd=1, dash="–"):
 
 def sort_key(r):
     c = r["config"]
-    return (c.get("lp_threads", 0) != 0, c.get("scale", "bicubic") != "bicubic",
+    return (c.get("scene", "a,b,c,img,web") != "a,b,c,img,web", c.get("cam_res", "1080") != "1080",
+            c.get("lp_threads", 0) != 0, c.get("scale", "bicubic") != "bicubic",
             ["veryfast", "superfast", "ultrafast"].index(c["preset"]) if c["preset"] in
-            ("veryfast", "superfast", "ultrafast") else 9, c["land"] != "1080", -c["vertical"], c.get("lp_threads", 0))
+            ("veryfast", "superfast", "ultrafast") else 9, c["land"] != "1080", -c["vertical"], c.get("lp_threads", 0),
+            -len(c.get("scene", "")), c.get("scene", ""))
 
 
 def host_line(rows, label):
@@ -95,17 +117,19 @@ def host_line(rows, label):
 
 
 def realtime_table(rows):
-    out = ["| Configuration | Render fps (of 30) | Render lag % | Landscape out fps | Vertical out fps "
-           "| Encoder-skipped % (L / V) | OBS CPU cores used | Memory PSS / RSS MB |",
+    out = ["| Configuration | Real time? | Frames rendered /s (of 30) | Lagged % | Encoder-skipped % (L / V) "
+           "| Compositing ms/frame | OBS CPU cores used | Memory PSS / RSS MB |",
            "|---|---|---|---|---|---|---|---|"]
     for r in sorted(rows, key=sort_key):
-        rf = r.get("render_frames") or 0
-        lag = r.get("render_lagged")
-        lagpct = (lag / (rf + lag) * 100) if (lag is not None and (rf + lag)) else None
+        fps = render_fps(r)
+        ticks = r.get("render_ticks") or 0
+        lagpct = (r["render_lagged"] / ticks * 100) if ticks else None
         es_l, es_v = enc_skipped_pct(r, "land"), enc_skipped_pct(r, "vert")
-        out.append("| %s | %s | %s | %s | %s | %s / %s | %s | %d / %d |" % (
-            cfg_label(r), fmt(render_fps(r)), fmt(lagpct), fmt(r.get("land_out_fps")),
-            fmt(r.get("vert_out_fps")), fmt(es_l), fmt(es_v), fmt(r["cpu_cores_obs_total"], 2),
+        ok = fps >= 29.5 and (lagpct or 0) < 1 and (es_l or 0) < 1 and (es_v or 0) < 1
+        comp = r["cpu_cores"].get(PER_FRAME[0], 0)
+        out.append("| %s | %s | %s | %s | %s / %s | %s | %s | %d / %d |" % (
+            cfg_label(r), "yes" if ok else "**no**", fmt(fps), fmt(lagpct, 0), fmt(es_l), fmt(es_v),
+            fmt(comp / fps * 1000 if fps else None, 0), fmt(r["cpu_cores_obs_total"], 2),
             r["mem_mb"]["pss_max"], r["mem_mb"]["rss_max"]))
     return "\n".join(out)
 
@@ -125,9 +149,8 @@ def cost_table(rows):
 
 
 def lp_table(rows):
-    lp = [r for r in rows if r["config"]["preset"] == rows[0]["config"]["preset"] or True]
     lp = [r for r in rows if r["config"]["land"] == "1080" and r["config"]["vertical"] == 1
-          and r["config"].get("scale", "bicubic") == "bicubic"]
+          and r["config"].get("scale", "bicubic") == "bicubic" and std(r)]
     base_preset = None
     for r in lp:
         if r["config"].get("lp_threads"):
@@ -148,7 +171,7 @@ def lp_table(rows):
 
 def breakdown(rows):
     """Full per-component cores for the headline cost run."""
-    pick = [r for r in rows if r["config"]["land"] == "1080" and r["config"]["vertical"] == 1
+    pick = [r for r in rows if r["config"]["land"] == "1080" and r["config"]["vertical"] == 1 and std(r)
             and not r["config"].get("lp_threads") and r["config"]["preset"] == "veryfast"
             and r["config"].get("scale", "bicubic") == "bicubic"]
     if not pick:
@@ -157,7 +180,7 @@ def breakdown(rows):
     p = project(r)
     out = ["Run `%s` (%s), rendering %.1f fps:" % (r["_name"], cfg_label(r), p["fps"]), "",
            "| Component | Cores measured | Scales with | Projected cores @30 fps |", "|---|---|---|---|"]
-    for k, v in r["cpu_cores"].items():
+    for k, v in sorted(r["cpu_cores"].items(), key=lambda kv: -kv[1]):
         if k == "Xvfb":
             continue
         if k in PER_FRAME:
@@ -170,7 +193,7 @@ def breakdown(rows):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("dir")
+    ap.add_argument("dir", help="sweep directory, or an archived results.json")
     ap.add_argument("--out", default="")
     ap.add_argument("--host-label", default="")
     a = ap.parse_args()
@@ -188,7 +211,11 @@ def main():
                "decode/other. Minimum cores = cores needed / %.2f, rounded up." % HEADROOM, "",
                "### Where the CPU goes", "", breakdown(cost), ""]
     if rt:
-        md += ["## Real time on this host (canvases at 30 fps)", "", realtime_table(rt), ""]
+        md += ["## Real time on this host (canvases at 30 fps)", "", realtime_table(rt), "",
+               "Frames rendered = OBS's frame ticks minus lagged ticks (OBS repeats the last frame for a lagged "
+               "tick, so the files still get ~30 fps of mostly repeated frames). Encoder-skipped = frames the "
+               "x264 output dropped because it fell behind (libobs video_output_get_skipped_frames). "
+               "Compositing ms/frame = graphics thread + llvmpipe CPU per rendered frame.", ""]
     lpt = lp_table(rows)
     if lpt:
         md += ["## llvmpipe thread count", "", lpt, ""]

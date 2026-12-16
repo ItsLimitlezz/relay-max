@@ -30,7 +30,7 @@ CLK = os.sysconf("SC_CLK_TCK")
 
 # ---------------------------------------------------------------- assets
 
-def gen_assets(assets_dir):
+def gen_assets(assets_dir, cam_w=1920, cam_h=1080):
     """Generate the stand-in cameras and overlay image (cached)."""
     os.makedirs(assets_dir, exist_ok=True)
     shutil.copy(os.path.join(HERE, "assets", "overlay.html"), assets_dir)
@@ -47,13 +47,13 @@ def gen_assets(assets_dir):
     enc = ["-c:v", "libx264", "-preset", "veryfast", "-b:v", "8M", "-g", "60", "-pix_fmt", "yuv420p",
            "-c:a", "aac", "-b:a", "128k", "-t", "30", "-shortest"]
     ff(os.path.join(assets_dir, "cam_a.mp4"),
-       ["-f", "lavfi", "-i", "testsrc2=size=1920x1080:rate=30,noise=alls=8:allf=t+u",
+       ["-f", "lavfi", "-i", "testsrc2=size=%dx%d:rate=30," % (cam_w, cam_h) + "noise=alls=8:allf=t+u",
         "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000"] + enc)
     ff(os.path.join(assets_dir, "cam_b.mp4"),
-       ["-f", "lavfi", "-i", "testsrc=size=1920x1080:rate=30,hue=h=120,noise=alls=8:allf=t+u",
+       ["-f", "lavfi", "-i", "testsrc=size=%dx%d:rate=30," % (cam_w, cam_h) + "hue=h=120,noise=alls=8:allf=t+u",
         "-f", "lavfi", "-i", "sine=frequency=660:sample_rate=48000"] + enc)
     ff(os.path.join(assets_dir, "cam_c.ts"),
-       ["-f", "lavfi", "-i", "smptehdbars=size=1920x1080:rate=30,rotate=a=t/3:fillcolor=black,noise=alls=8:allf=t+u",
+       ["-f", "lavfi", "-i", "smptehdbars=size=%dx%d:rate=30," % (cam_w, cam_h) + "rotate=a=t/3:fillcolor=black,noise=alls=8:allf=t+u",
         "-f", "lavfi", "-i", "sine=frequency=880:sample_rate=48000"] + enc + ["-f", "mpegts"])
     ff(os.path.join(assets_dir, "lower_third.png"),
        ["-f", "lavfi", "-i",
@@ -342,6 +342,8 @@ def main():
     ap.add_argument("--lp-threads", type=int, default=0, help="LP_NUM_THREADS for llvmpipe (0 = Mesa default)")
     ap.add_argument("--bitrate", type=int, default=6000, help="landscape kbps")
     ap.add_argument("--v-bitrate", type=int, default=6000, help="vertical kbps")
+    ap.add_argument("--cam-res", default="1080", choices=["1080", "720"],
+                    help="resolution of the stand-in camera feeds")
     ap.add_argument("--scale", default="bicubic", choices=["bicubic", "bilinear", "area", "lanczos"],
                     help="downscale filter when the landscape output is smaller than the canvas")
     ap.add_argument("--fps", type=int, default=30,
@@ -363,7 +365,8 @@ def main():
     run_dir = os.path.abspath(a.run_dir)
     shutil.rmtree(run_dir, ignore_errors=True)
     os.makedirs(os.path.join(run_dir, "out"))
-    assets = gen_assets(os.path.abspath(a.assets))
+    cam_w, cam_h = (1920, 1080) if a.cam_res == "1080" else (1280, 720)
+    assets = gen_assets(os.path.abspath(a.assets) + ("" if a.cam_res == "1080" else "-720"), cam_w, cam_h)
     cfg_home = os.path.join(run_dir, "config")
     obs_dir = write_obs_config(cfg_home, run_dir, assets, a)
 
@@ -372,6 +375,7 @@ def main():
     env.update({
         "DISPLAY": display, "XDG_CONFIG_HOME": cfg_home, "HOME": run_dir,
         "QT_QPA_PLATFORM": "xcb", "LIBGL_ALWAYS_SOFTWARE": "1", "GALLIUM_DRIVER": "llvmpipe",
+        "BENCH_CAM_W": str(cam_w),
         "BENCH_RUN_DIR": run_dir, "BENCH_FPS": str(a.fps),
         "BENCH_PROFILE_DIR": os.path.join(obs_dir, "basic", "profiles", "Bench"), "BENCH_VERTICAL": str(a.vertical), "BENCH_PRESET": a.preset,
         "BENCH_V_BITRATE": str(a.v_bitrate * a.fps // 30), "BENCH_ASSETS": assets,
@@ -466,12 +470,19 @@ def main():
         "label": a.label,
         "config": {"preset": a.preset, "land": a.land, "vertical": a.vertical, "lp_threads": a.lp_threads,
                    "bitrate": a.bitrate, "v_bitrate": a.v_bitrate, "duration": a.duration,
-                   "warmup": a.warmup, "cpus": a.cpus, "scene": a.scene, "fps": a.fps, "scale": a.scale},
+                   "warmup": a.warmup, "cpus": a.cpus, "scene": a.scene, "fps": a.fps, "scale": a.scale, "cam_res": a.cam_res},
         "host": cpu_info(),
         "fps": {"mean": sum(fps) / len(fps) if fps else None, "min": min(fps) if fps else None},
         "avg_frame_ms": sum(r["avg_frame_ms"] for r in win) / len(win) if win else None,
-        "render_frames": (last.get("render_total", 0) - first.get("render_total", 0)) if win else None,
-        "render_lagged": (last.get("render_lagged", 0) - first.get("render_lagged", 0)) if win else None,
+        # OBS counts a lagged tick in total_frames too: frames really rendered = total - lagged.
+        "render_ticks": delta("render_total"),
+        "render_lagged": delta("render_lagged"),
+        "render_frames": (delta("render_total") - delta("render_lagged"))
+        if win and first.get("render_lagged") is not None else None,
+        "land_enc_skipped": delta("land_enc_skipped"),
+        "vert_enc_skipped": delta("vert_enc_skipped"),
+        "land_video_total": delta("land_video_total"),
+        "vert_video_total": delta("vert_video_total"),
         "land_out_frames": delta("land_out_frames"),
         "vert_out_frames": delta("vert_out_frames"),
         "land_out_fps": rate("land_out_frames"),

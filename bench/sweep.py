@@ -38,12 +38,25 @@ def plan(a):
         # 720p with a cheaper downscale filter than OBS's default bicubic.
         runs.append(dict(kind=kind, preset=presets[0], land="720", vertical=1, lp=0, fps=fps, dur=dur,
                          scale="bilinear"))
+        if a.extras:
+            # 720p camera feeds instead of 1080p.
+            for vert in VERTICALS:
+                runs.append(dict(kind=kind, preset=presets[0], land="1080", vertical=vert, lp=0, fps=fps,
+                                 dur=dur, cam="720"))
+            # Scene ablation (landscape only): what each element costs.
+            if kind == "cost":
+                for scene in ("img", "img,web", "a", "a,b,c"):
+                    runs.append(dict(kind=kind, preset=presets[0], land="1080", vertical=0, lp=0, fps=fps,
+                                     dur=dur, scene=scene))
     return runs
 
 
 def name(r):
     n = "%s_%s_%sp_v%d_lp%d" % (r["kind"], r["preset"], r["land"], r["vertical"], r["lp"])
-    return n + ("_" + r["scale"] if r.get("scale", "bicubic") != "bicubic" else "")
+    n += "_" + r["scale"] if r.get("scale", "bicubic") != "bicubic" else ""
+    n += "_cam" + r["cam"] if r.get("cam") else ""
+    n += "_scene-" + r["scene"].replace(",", "+") if r.get("scene") else ""
+    return n
 
 
 def main():
@@ -57,6 +70,8 @@ def main():
     ap.add_argument("--cost-duration", type=int, default=90, help="measured seconds, cost runs")
     ap.add_argument("--warmup", type=int, default=15)
     ap.add_argument("--host-label", default="", help="e.g. 'GitHub-hosted runner' (goes into the report)")
+    ap.add_argument("--extras", type=int, default=1, choices=[0, 1],
+                    help="also run 720p camera feeds and the scene ablation")
     ap.add_argument("--only", default="", help="run only configurations whose name contains this")
     ap.add_argument("--dry-run", action="store_true")
     a = ap.parse_args()
@@ -72,7 +87,8 @@ def main():
         cmd = [sys.executable, os.path.join(HERE, "run.py"), "--run-dir", d, "--label", name(r),
                "--preset", r["preset"], "--land", r["land"], "--vertical", str(r["vertical"]),
                "--lp-threads", str(r["lp"]), "--fps", str(r["fps"]), "--duration", str(r["dur"]),
-               "--warmup", str(a.warmup), "--scale", r.get("scale", "bicubic")]
+               "--warmup", str(a.warmup), "--scale", r.get("scale", "bicubic"),
+               "--cam-res", r.get("cam", "1080"), "--scene", r.get("scene", "a,b,c,img,web")]
         print("[%d/%d] %s" % (i, len(runs), " ".join(cmd[2:])), flush=True)
         if a.dry_run:
             continue
