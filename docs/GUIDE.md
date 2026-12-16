@@ -1,20 +1,37 @@
 # CTD Live Server Pro: user guide
 
-CTD Live Server Pro is everything CTD runs a show with, in one server: **Relay** (streaming to
-every platform, chat, test mode, reports, the Live console), **Overlay** (overlays and shows, at
-`/studio/`) and **CTD OBS** (the OBS 33 fork with the CTD plugin and the vertical canvas). It runs
-on the NAS (or any Docker host) and is reached at one address with one sign-in.
+CTD Live Server Pro is everything CTD runs a show with, in one server:
 
-There are two ways to run CTD OBS with it. Both are one product; you can switch any time.
+- **Relay:** streaming to every platform, chat, test mode, reports.
+- **Overlay**, also called the Studio, at `/studio/`: overlays, shows and the Live console.
+- **CTD OBS:** the OBS 33 fork with the CTD plugin and the vertical canvas.
+
+It runs on the NAS or on an x86-64 Docker host. It is reached at one address with one sign-in.
+
+**This product is being built.** No image with CTD OBS inside exists yet. Where this guide cannot
+know something before that image exists, it says **to be confirmed on the first Max build** ("Max"
+is the working name of the build).
+
+Three words used below:
+
+- **Headless:** without a screen or a window. CTD OBS runs inside the server and you control it
+  from a web page or an app.
+- **Loopback:** inside the server itself (the address 127.0.0.1). Nothing outside the server can
+  reach a loopback port.
+- **The production install** ("prod" for short): the install that runs the real shows.
+
+## Two ways to run CTD OBS
+
+Both are one product. You can change from one to the other **while nothing is live**.
 
 | | **Hybrid** | **Server mode** |
 | --- | --- | --- |
-| Where CTD OBS runs | On the production computer (Mac or Windows), as today | Inside the server, headless (no screen), next to Overlay |
-| Who composites the show | The production computer's CPU/GPU | The server's CPU (software rendering) |
-| How cameras get in | Into the production computer (capture cards, local sources), or as Relay feeds | Over the network only: SRT (8890/udp) or SRTLA bonding (5000/udp) into Relay, then into CTD OBS |
-| How it's controlled | CTD OBS's own window, plus the Live apps and the Producer dock | The web UI at **`/obs/`** and the Live apps; no window |
-| Ports on the OBS computer | None: CTD OBS connects out to the server (the uplink) | No OBS computer at all |
-| Good for | Shows with local cameras and an operator at the desk; the most rendering power | Remote shows: phones and cameras anywhere, the operator on a laptop or phone, nothing to leave running at home |
+| Where CTD OBS runs | On the production computer (Mac or Windows), as today | Inside the server, headless, beside Overlay |
+| Who composites the show | The production computer's CPU and GPU | The server's CPU (software rendering) |
+| How cameras get in | Into the production computer (capture cards, local sources), or as Extra feeds | Over the network only: SRT (8890/udp) or SRTLA bonding (5000/udp) into an **Extra feed**, then into CTD OBS |
+| How it is controlled | CTD OBS's own window, the Live apps and the Producer dock | CTD OBS Web at **`/obs/`** and the Live apps. No window |
+| Ports on the OBS computer | None: CTD OBS connects out to the server (the uplink) | There is no OBS computer |
+| Good for | Shows with local cameras and an operator at the desk. The most rendering power | Remote shows: phones and cameras anywhere, the operator on a laptop or phone, nothing left running at home |
 | Default | **On** (it is how Relay Pro already works) | **Off** until turned on |
 
 ## Hybrid
@@ -25,80 +42,161 @@ CTD Relay). After that:
 - CTD OBS streams to the server, and the server restreams to every destination;
 - the server's feeds, overlays and shows appear in CTD OBS's docks (CTD Relay, Feeds, Producer,
   Overlays);
-- the Live apps on your phone control CTD OBS through the server: the OBS computer never opens a
-  port (it dials out over the uplink).
+- the Live apps on your phone control CTD OBS through the server. The OBS computer never opens a
+  port: it connects out over the uplink.
 
-Nothing to change on the server for hybrid: it is on in every install.
+Nothing to change on the server for hybrid. It is on in every install.
 
 ## Server mode
 
-The server runs CTD OBS itself, headless, as a child it supervises (the way it already runs
-Overlay).
+The server runs CTD OBS itself, headless, as a child process it supervises. It already runs
+Overlay that way.
 
-**Turn it on** (an admin): **Settings** → CTD OBS → on, or set `RELAY_PRO_OBS=1` on the app
-(TrueNAS: Apps → the app → Edit → environment). The dashboard then shows CTD OBS **starting**, then
-**running**, with its fps and CPU.
+### Turning it on
 
-**What happens then:**
+An admin turns it on in one of two ways:
 
-1. **Cameras and phones send in** over SRT or SRTLA to the server's feeds, as they already do for
-   Relay (Settings → OBS setup shows each feed's SRT address; keep SRT encryption on).
-2. **CTD OBS takes the feeds** over loopback inside the server (CTD Relay Feed sources), and
-   composites both canvases: **landscape** and **vertical**. The first start makes a default scene
-   collection with both canvases and a source for each of the profile's feeds.
-3. **Its two outputs go back into Relay** over loopback, into the profile's own inputs. Relay
-   restreams them exactly as it restreams a desktop CTD OBS: destinations, test mode, alerts,
-   reports and chat all work unchanged. **CTD OBS never streams to a platform directly.**
-4. **You control it** at **`https://<your server>/obs/`** (for example
-   `https://relay.example.com/obs/`): scenes, sources, transitions, start and stop. It uses the
-   server's sign-in; there is no second login. The Live apps control it the same way they control a
-   desktop CTD OBS: they see no difference.
+- set `RELAY_PRO_OBS=1` on the app (TrueNAS: Apps → the app → Edit → environment). This forces it
+  on: the setting below cannot turn it off again;
+- or the setting. It is changed with `PUT /api/system/obs`. Where the switch is in **Settings** in
+  the web UI: to be confirmed on the first Max build.
 
-**If CTD OBS crashes**, the server restarts it (waiting a little longer after each crash) and says
-so on the dashboard. A crash never stops Relay or the restreams already running: destinations wait
-for the feed to come back.
+Turn it on only while nothing is live. `/healthz` then has `"obs":"starting"`, and after a moment
+`"obs":"running"`. How the dashboard shows it: to be confirmed on the first Max build.
 
-**Where its data lives:** `DATA_DIR/obs/` in the server's data directory (config, scene collections,
-profiles). It is backed up with the rest of the dataset. Turning server mode off stops CTD OBS and
-keeps that folder for next time.
+### Where the cameras go
 
-**What it needs:** compositing two canvases in software takes real CPU. Check the dashboard's CTD OBS
-card (fps, CPU, skipped frames) during a test-mode run before a real show; the published benchmark
-says what a NAS-class CPU manages. If frames are skipped, lower the canvases' resolution or frame rate,
-or use hybrid for that show.
+**In server mode a profile's Landscape and Vertical inputs are CTD OBS's outputs.** CTD OBS sends
+its two finished pictures into them. Never send a camera into them.
 
-**Not in server mode:** capture cards or screens on the server, the virtual camera, NDI and OBS's
-updater. Cameras come in over the network.
+A camera goes into an **Extra feed** (a guest feed):
+
+1. On the dashboard, in the **Extra feeds** card, add a feed and press **Copy ingest details**.
+2. Give the details to the camera or phone. The SRT address has a stream id of the form
+   `publish:guest/<slot>`. Keep SRT encryption on. The details hold a key: share them privately.
+3. A profile has up to 4 Extra feeds.
+
+Two things not to do in server mode:
+
+- Do not use the addresses under **Settings → OBS setup** for a camera. They are the profile's own
+  Landscape and Vertical inputs.
+- Do not route an Extra feed straight into the profile's Landscape or Vertical input. That goes
+  around CTD OBS.
+
+### What happens then
+
+1. **CTD OBS takes the Extra feeds** over loopback inside the server (CTD Relay Feed sources) and
+   composites two canvases: **landscape** and **vertical**. What the first start puts in the
+   scenes, and whether an admin must mark the profile's inputs as "fed by CTD OBS": to be confirmed
+   on the first Max build.
+2. **Its two outputs go back into Relay** over loopback, into the profile's Landscape and Vertical
+   inputs. Relay restreams them the way it restreams a desktop CTD OBS: destinations, test mode,
+   alerts, reports and chat work as before. **CTD OBS never streams to a platform itself.**
+3. **You control it** in two ways:
+   - **CTD OBS Web** at `https://<your server>/obs/` (for example `https://relay.example.com/obs/`).
+     It is behind the server's sign-in. There is no second sign-in. What the page offers: to be
+     confirmed on the first Max build.
+   - **The Live apps.** They reach CTD OBS's obs-websocket through the Live apps' socket on the
+     server. They see no difference from a desktop CTD OBS. obs-websocket itself is never open to
+     the network. It is not what `/obs/` is: `/obs/` is CTD OBS Web.
+
+The Live console is not part of this. It is the Studio's, at `/studio/`.
+
+### Going live
+
+With CTD OBS on, **auto go-live** is to be **off** by default for a profile that CTD OBS feeds. CTD
+OBS sends its pictures as soon as it runs, so with auto go-live on a show would start by itself.
+This default is being built: to be confirmed on the first Max build. Until then, check **Auto
+go-live** on the dashboard before you turn server mode on.
+
+### If CTD OBS stops during a show
+
+**In server mode CTD OBS is the feed.** If it stops, the picture stops.
+
+- The server starts it again by itself: after 1 second, then 2, 4, 8 and 16, and 30 at most.
+- Relay waits for the picture for the **disconnect grace**: 15 seconds by default (Settings →
+  General → Disconnect grace).
+- If the picture is not back in that time, **Relay ends the stream on every platform.**
+
+A holding picture, or a longer grace for server mode, is being decided. Neither exists today, and
+this guide promises neither.
+
+What a stop of CTD OBS does not do: it does not stop Relay, Overlay or the server's container, and
+`/healthz` stays `ok`. That is about the server staying up. It says nothing about the picture.
+
+### What `/obs/` answers
+
+| When | Answer |
+| --- | --- |
+| Signed out, a page load | A redirect to `/login?next=/obs/…` |
+| Signed out, anything else | `401` |
+| CTD OBS is switched off | `503` with the code `obs_disabled` |
+| CTD OBS is on but not answering (starting, restarting, stopped) | The code `obs_unavailable`. On Relay Pro's `max` branch today it comes with `503`. Go by the code |
+
+### Stopping the server
+
+CTD OBS needs up to 30 seconds to quit cleanly. With it on, Relay forces its own exit after 58
+seconds. So every deploy file for this product has `stop_grace_period: 60s`. With less, Docker ends
+CTD OBS before it has quit.
+
+### Where its data lives
+
+In the server's data directory (`DATA_DIR`, `/data` in the container):
+
+| Folder | What | Who can read it |
+| --- | --- | --- |
+| `obs/` | CTD OBS's own: config, scene collections, profiles | The app's user only (0700) |
+| `obs-config/` | Relay's secret files for CTD OBS: the obs-websocket password (`ws-password`), the identity key (`relay-identity.key`) and, later, the built-in token (`relay-internal.token`) | The app's user only (0700) |
+
+Both are backed up with the rest of the dataset. Treat `obs-config/` like `master.key`: never copy
+it into a ticket or a chat. Turning server mode off stops CTD OBS and keeps both folders for next
+time.
+
+### What it needs
+
+- An **x86-64** machine. The image is built for amd64 only.
+- Real CPU. Compositing two canvases in software is heavy. There is no CPU figure yet: the
+  benchmark will give one.
+- The starting picture size is **1280×720 landscape and 720×1280 vertical at 30 fps**. It is a
+  starting point, to be confirmed by the benchmark.
+- Before a real show, run it in test mode and watch CTD OBS's fps and skipped frames. If frames are
+  skipped, use a smaller picture or a lower frame rate, or use hybrid for that show.
+
+### Not in server mode
+
+Capture cards or screens on the server, the virtual camera, NDI and OBS's updater. Cameras come in
+over the network.
 
 ## Both at once
 
-Server mode and a desktop CTD OBS can be on the same show, with the desktop as the backup: both
-feed the same profile, and you choose which one is on air. Automatic failover between them is a
-later phase; for now the switch is manual.
+The plan allows server mode and a desktop CTD OBS on the same show, with the desktop as the backup.
+How you choose which one is on air is not built yet: to be confirmed on the first Max build.
+Automatic failover between them is a later phase.
 
 ## Which one to use
 
 - **An operator at a desk with local cameras:** hybrid.
 - **Everything remote (phones, BELABOX, cameras at a venue), operator anywhere:** server mode.
-- **Not sure:** start in hybrid (nothing changes from today), try server mode in test mode, then use
-  it for the shows that suit it.
+- **Not sure:** start in hybrid (nothing changes from today). Try server mode on a test install
+  first.
 
 ## Ports (both modes)
 
-| Port | What | Router |
-| --- | --- | --- |
-| 443/tcp, 80/tcp (to the app's 30443/30080 on TrueNAS) | Web UI, API, `/studio/`, `/obs/`, Let's Encrypt | Forward (or use the Cloudflare tunnel instead) |
-| 8890/udp | SRT in (encrypted) | Forward only for senders outside your network |
-| 5000/udp | SRTLA (bonded cellular SRT) | Forward only for bonded senders |
-| 1935 | RTMP | **Never forwarded** |
+| Port | What | Published by the app | Router |
+| --- | --- | --- | --- |
+| 443/tcp and 80/tcp (on TrueNAS, Relay Pro's app file gives them the host ports 30443 and 30080) | Web UI, API, `/studio/`, `/obs/`, Let's Encrypt | Yes | Forward (or use the Cloudflare tunnel instead) |
+| 8890/udp | SRT in (encrypted) | Yes | Forward only for senders outside your network |
+| 5000/udp | SRTLA (bonded cellular SRT) | Yes | Forward only for bonded senders |
+| 4848/tcp | Overlay's own port: OBS on the LAN opens overlays there | Yes, for the LAN (not in the test install) | **Never forwarded** |
+| 1935/tcp | RTMP | **Never published** in this product. Relay keeps it inside the container. (Relay Pro's older deploy files publish it on the LAN. This product's files do not.) | **Never forwarded** |
+| 4455/tcp | obs-websocket of the CTD OBS inside the server | **Never published.** Loopback only. The Live apps reach it through the Live apps' socket on the server | **Never forwarded** |
+| 4860/tcp | CTD OBS Web | **Never published.** Loopback only. Reached at `/obs/` | **Never forwarded** |
 
-Server mode opens no new port: CTD OBS's own ports (web 4860, obs-websocket 4455) listen on
-loopback inside the container only and are reached through `/obs/`.
+Server mode opens no new port.
 
 ## Related
 
-- [Moving over from Relay Pro](MOVING-OVER.md) (same data, server mode opt-in, rollback tag).
-- [Test install next to prod](TEST-INSTALL.md).
+- [Test install: runbook](TEST-INSTALL.md).
 - [Licences and source](LICENSES.md).
 - Remote access, SRT and sign-in in detail: `relay-pro/docs/relay-pro/` (REMOTE-ACCESS.md,
-  SIGN-IN.md, STUDIO.md).
+  SIGN-IN.md, STUDIO.md, OBS.md).
