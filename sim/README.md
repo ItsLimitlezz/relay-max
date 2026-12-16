@@ -80,11 +80,27 @@ the cleaned server log, CPU and memory samples and the container state.
   Picture sizes are then CTD OBS's own canvases: landscape must be wider than tall and vertical
   taller than wide; no exact size is required.
 
+- `SIM_OBS=1` also adds checks of what Relay must guarantee around the CTD OBS it runs. On an image
+  that is not a Max image they are skipped; without `SIM_OBS=1` they are not listed at all.
+
+  | Check | What it proves |
+  | --- | --- |
+  | `obs-state` | CTD OBS runs under the supervisor, healthy, both outputs live, and its own web and WebSocket ports cannot be reached from another machine |
+  | `obs-proxy` | `/obs/` opens only when signed in: signed out, a page load is sent to sign-in and anything else gets 401; a WebSocket without Relay's own Origin gets 403. On the stand-in image also: it accepts the identity Relay signs, the page's own WebSocket is accepted, and its control API cannot be reached through Relay |
+  | `soak` | Also reads CTD OBS's own health every sample: running, both outputs live, no restart and no crash; reports its frame rate, CPU and skipped frames |
+  | `obs-unlink` | Both inputs unlinked: they go offline and stay free, CTD OBS keeps running, and an outside OBS with the profile's own key is accepted again |
+  | `obs-relink` | Linked again: CTD OBS feeds both inputs and no show starts by itself |
+  | `r-obs` | After the server restart: CTD OBS runs and feeds again, auto go-live is still off, and the session stays offline |
+
+- Every row in `report-*.json` has `at`, the UTC time the check started, so the CPU and memory
+  samples under `host/` can be matched to a check.
+
 ## Not covered
 
 - Bonded SRTLA sending: the image ships the receiver only. The receiver and its addresses are
   checked.
 - Real platforms (sign-in, chat, titles, stream keys from a platform).
 - The real CTD OBS. `SIM_OBS=1` has been run against the stand-in image
-  (`max-stub-sha-*`, a stand-in CTD OBS that sends a test picture): 33 passed, 0 failed, 1 skipped.
+  (`max-stub-sha-*`, a stand-in CTD OBS that sends a test picture): 42 passed, 0 failed, 1 skipped
+  on `max-stub-sha-4db7357`.
   It has not been run against an image with the real CTD OBS (`max-sha-*`), because none exists yet.
