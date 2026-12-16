@@ -62,12 +62,28 @@ the cleaned server log, CPU and memory samples and the container state.
 - Keys, passphrases, tokens, setup codes and addresses are masked in every report and log.
 - With `SIM_OBS=1` a fresh instance must have auto go-live **off** by default; the run fails if it
   is on.
+- With `SIM_OBS=1` on a Max image, **CTD OBS inside the server is the OBS that feeds the profile**.
+  Relay marks both inputs as fed by it and refuses the profile's own key there, so the simulated
+  desktop OBS is not used for those two inputs. The checks about OBS sending and stopping act on
+  that child instead, the way an admin does in Settings:
+
+  | Check | With CTD OBS in the server |
+  | --- | --- |
+  | `bad-key` | A wrong key is refused, and so is the profile's own right key: one publisher per input it feeds |
+  | `feeds-rtmp` | Nothing is sent from the simulation; both inputs must come online fed by CTD OBS (Relay must see it publishing) |
+  | `obs-drops` | CTD OBS is stopped mid-show and started again once both destinations noticed; they must be live again and it must be the same show |
+  | `auto-go-live` | Turning it on without the confirmation must be refused (409) and change nothing; with the confirmation the show starts, because CTD OBS is already sending |
+  | `feeds-srt` | CTD OBS is stopped and started while offline; both inputs must come back fed by it and no show may start by itself |
+  | `guest-route-in` | The landscape input is unmarked for the guest picture and marked again afterwards; CTD OBS must feed it again |
+
+  Picture sizes are then CTD OBS's own canvases: landscape must be wider than tall and vertical
+  taller than wide; no exact size is required.
 
 ## Not covered
 
 - Bonded SRTLA sending: the image ships the receiver only. The receiver and its addresses are
   checked.
 - Real platforms (sign-in, chat, titles, stream keys from a platform).
-- CTD OBS as the feed source. Until a Max image exists, the `SIM_OBS=1` path is untested: it checks
-  the health field, the `/obs/` page and the auto go-live default, while the feeds still come from
-  the simulated OBS.
+- The real CTD OBS. `SIM_OBS=1` has been run against the stand-in image
+  (`max-stub-sha-*`, a stand-in CTD OBS that sends a test picture): 33 passed, 0 failed, 1 skipped.
+  It has not been run against an image with the real CTD OBS (`max-sha-*`), because none exists yet.
