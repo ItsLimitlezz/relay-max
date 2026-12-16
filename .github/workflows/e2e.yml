@@ -166,6 +166,14 @@ jobs:
       - name: ctd-obs (submodule, for the combined image)
         if: steps.which.outputs.kind == 'max'
         run: git submodule update --init --recursive --depth 1 ctd-obs
+      # The runner has ~14 GB free; CTD OBS's build stages need more (the runner dies mid-build otherwise).
+      - name: Free disk space (for the CTD OBS build)
+        if: steps.which.outputs.kind == 'max'
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL \
+            /usr/local/share/boost /usr/share/swift
+          sudo docker image prune --all --force >/dev/null
+          df -h /
       # The root Dockerfile takes ctd-obs's own CTD OBS stage as a named context: docker-bake.hcl wires it (L1).
       # Reads the Image workflow's layer caches (max-ctd-obs, max-image) rather than keeping a second copy.
       - name: Build the combined image (docker-bake.hcl, L1)
