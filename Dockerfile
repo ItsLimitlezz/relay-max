@@ -102,13 +102,20 @@ RUN set -eu; \
 # ---------------------------------------------------------------------------------------------------
 # 6a. cef: the Chromium Embedded Framework build OBS pins (ctd-obs/CMakePresets.json, "cef"), checksum-verified.
 #     The browser source links against it; a CTD OBS bump that moves the pin moves this download with it.
+#     libcef.so ships with its symbols (1.9 GB): stripped to ~0.2 GB here, which keeps every later stage, the layer
+#     cache, the runner's disk and the image small. Its dynamic symbols (what obs-browser links against) stay.
 # ---------------------------------------------------------------------------------------------------
 FROM --platform=$BUILDPLATFORM ${UBUNTU_IMAGE} AS cef
 ARG TARGETARCH
 ARG DEBIAN_FRONTEND=noninteractive
-RUN apt-get update \
- && apt-get install -y --no-install-recommends ca-certificates curl jq xz-utils \
- && rm -rf /var/lib/apt/lists/*
+RUN set -eu; \
+    case "${TARGETARCH:-amd64}" in \
+      arm64) binutils=binutils-aarch64-linux-gnu ;; \
+      *) binutils=binutils-x86-64-linux-gnu ;; \
+    esac; \
+    apt-get update; \
+    apt-get install -y --no-install-recommends ca-certificates curl jq xz-utils "$binutils"; \
+    rm -rf /var/lib/apt/lists/*
 COPY ctd-obs/CMakePresets.json /tmp/CMakePresets.json
 RUN set -eu; \
     case "${TARGETARCH:-amd64}" in \
@@ -127,11 +134,15 @@ RUN set -eu; \
     echo "${hash}  /tmp/cef.tar.xz" | sha256sum -c -; \
     mkdir -p /cef; \
     XZ_OPT=-T0 tar --strip-components 1 -xJf /tmp/cef.tar.xz -C /cef; \
-    rm /tmp/cef.tar.xz
+    rm /tmp/cef.tar.xz; \
+    case "${TARGETARCH:-amd64}" in arm64) strip=aarch64-linux-gnu-strip ;; *) strip=x86_64-linux-gnu-strip ;; esac; \
+    "$strip" --strip-unneeded /cef/Release/libcef.so; \
+    du -sh /cef/Release/libcef.so
 
 # ---------------------------------------------------------------------------------------------------
 # 6b. ctd-obs: CTD OBS for Linux (amd64 first), headless-friendly: no Wayland, PipeWire, VLC, scripting, AJA, WebRTC.
 #     Relocatable, installed under /opt/ctd-obs. Follows ctd-obs's own server image (server/Dockerfile on F7).
+#     Release, not RelWithDebInfo: the install strips the binaries anyway, and debug info only fills the runner's disk.
 # ---------------------------------------------------------------------------------------------------
 FROM ${UBUNTU_IMAGE} AS ctd-obs
 ARG DEBIAN_FRONTEND=noninteractive
@@ -185,7 +196,7 @@ RUN --mount=type=cache,id=ctd-obs-ccache,target=/ccache \
     done; \
     ccache --zero-stats >/dev/null; \
     cmake --preset ubuntu -B /build \
-      -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+      -DCMAKE_BUILD_TYPE=Release \
       -DCMAKE_INSTALL_PREFIX=/opt/ctd-obs \
       -DENABLE_RELOCATABLE=ON \
       -DOBS_VERSION_OVERRIDE="${OBS_BASE_VERSION}${CTD_OBS_COMMIT:+-g${CTD_OBS_COMMIT}}" \
