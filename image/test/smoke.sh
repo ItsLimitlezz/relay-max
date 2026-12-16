@@ -106,15 +106,27 @@ for _ in $(seq 1 "$OBS_TIMEOUT"); do
 done
 [ "$state" = "running" ] || fail "Relay's CTD OBS child didn't reach running within ${OBS_TIMEOUT}s (last: ${state:-none})"
 echo "Relay /healthz: $(relay_health)"
-obs_body="$(inside_get http://127.0.0.1:4860/healthz || true)"
+# Relay says "running" once CTD OBS's web server answers; CTD OBS itself (and obs-websocket) can still be starting.
+obs_body=""
+for _ in $(seq 1 "$OBS_TIMEOUT"); do
+	obs_body="$(inside_get http://127.0.0.1:4860/healthz || true)"
+	[ "$(printf '%s' "$obs_body" | jq -r '.obs // empty' 2>/dev/null)" = "running" ] && break
+	sleep 1
+done
 [ -n "$obs_body" ] || fail "CTD OBS's /healthz on 127.0.0.1:4860 didn't answer"
 echo "CTD OBS /healthz: $obs_body"
+[ "$(jq -r '.obs // empty' <<<"$obs_body")" = "running" ] || fail "CTD OBS's own /healthz didn't reach running within ${OBS_TIMEOUT}s"
 endstep
 
 # --- 3. Listeners and modules ---------------------------------------------------------------------------------------------
 step "3. CTD OBS listens on loopback only; its modules loaded"
 for port in 4860 4455; do
-	addrs="$(listeners "$port")"
+	addrs=""
+	for _ in $(seq 1 60); do
+		addrs="$(listeners "$port")"
+		[ -n "$addrs" ] && break
+		sleep 1
+	done
 	[ -n "$addrs" ] || fail "nothing listens on ${port}"
 	echo "port ${port}: $(tr '\n' ' ' <<<"$addrs")"
 	# 0100007F = 127.0.0.1; 00000000000000000000000001000000 = ::1
