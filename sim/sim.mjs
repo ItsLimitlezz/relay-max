@@ -970,12 +970,22 @@ test('guest-route-in', "Guest feed used as the profile's landscape input", async
     return x?.online && x.video?.width === FEEDS.guest.w ? x : null;
   }, 45000, 1000, 'the guest picture on the landscape input');
   await http('DELETE', `${base}/routes/${id}`);
+  if (serverObs()) {
+    // Given back in a fixed order, so the result does not depend on which message CTD OBS happens to
+    // act on: the route is gone and the input is free, THEN it is linked again, and only then the
+    // guest slot is removed. Linking tells CTD OBS to ask for its addresses (relay-pro max 3ee5ee2);
+    // on an image from before that, removing the slot afterwards does (both send guest.feeds.changed).
+    // Before, the slot was removed first and the link came last: an older Relay then told CTD OBS
+    // nothing after the link, and it found its address only if another event happened to follow.
+    await until(async () => !(await landscape())?.online, 45000, 1000, 'the landscape input to be free again');
+    await ok('PUT', '/api/obs-local/default', { landscape: true });
+    const linked = (await ok('GET', '/api/obs-local/default')).inputs ?? {};
+    need(linked.landscape?.fedBy === 'ctd-obs-server', 'the landscape input is not linked to CTD OBS after linking it');
+  }
   await kill(ctx.senders.guest);
   const gone = await http('DELETE', base);
   need(gone.status === 204 || gone.status === 200, `deleting the guest slot got HTTP ${gone.status}`);
   if (serverObs()) {
-    await until(async () => !(await landscape())?.online, 45000, 1000, 'the landscape input to be free again');
-    await ok('PUT', '/api/obs-local/default', { landscape: true });
     const back = await until(async () => {
       const x = await landscape();
       return x?.online && x.video?.width !== FEEDS.guest.w ? x : null;
