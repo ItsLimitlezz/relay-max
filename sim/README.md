@@ -31,6 +31,23 @@ SIM_OBS=1 ./run-sim.sh <max image> 120
 `SIM_OBS=1` turns on CTD OBS inside the server (Relay Pro Max images). `SIM_KEEP=1` keeps the
 instance data and the test admin after the run. `SIM_ONLY=id,id` runs only the named checks.
 
+**With a camera.** `SIM_CAMERA=cam720` (needs `SIM_OBS=1`) shows a 1280x720, 30 fps camera in CTD OBS's
+scene for the whole soak. Without it the scene holds no camera, which costs far less than a show does:
+
+```bash
+SIM_OBS=1 SIM_CAMERA=cam720 ./run-sim.sh <max image> 300
+```
+
+The camera is a ready-made clip (about 4 Mbps, made by the image's own ffmpeg before the server starts) sent to
+an extra feed. `camera.mjs` puts that feed into CTD OBS's scene from inside the server's container. Two
+checks are added: `camera` (the scene shows it at 1280x720) and `camera-end` (it was still sending and
+online at the end of the soak).
+
+What it costs: on 8 cores without a graphics card the server used **5.2 cores on average and 6.9 at the peak,
+against 2.6 and 4.5 without a camera** (averages over the whole run, 600 s soak, pull request 18, 15a22ff,
+2026-12-17). Run it on a machine with at least 8 free cores and with nothing else running, or the frame rate says
+more about the machine than about the image.
+
 **Without a graphics card.** There CTD OBS sends landscape only (software rendering, vertical
 canvas off) and Relay makes the vertical input from the landscape one (relay-pro #15). The checks
 follow what CTD OBS itself reports: when it says so, the vertical input must be made by Relay
@@ -113,8 +130,8 @@ container state.
 - Bonded SRTLA sending: the image ships the receiver only. The receiver and its addresses are
   checked.
 - Real platforms (sign-in, chat, titles, stream keys from a platform).
-- A real show in the real CTD OBS: its scene holds no camera and no overlay here, so it costs less
-  than a show does.
+- A real show in the real CTD OBS: its scene holds no overlay here, and a camera only with
+  `SIM_CAMERA=cam720`, so it costs less than a show does.
 
 Results with `SIM_OBS=1`:
 

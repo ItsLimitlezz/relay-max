@@ -48,11 +48,14 @@ services:
       SIM_PHASE: main
       SIM_OBS: ${SIM_OBS:-}
       SIM_OBS_MIN_FPS: ${SIM_OBS_MIN_FPS:-}
+      SIM_CAMERA: ${SIM_CAMERA:-}
     env_file:
       - ${SIM_RUN:?}/secrets/sim.env
     volumes:
       - ./sim.mjs:/sim/sim.mjs:ro
       - ${SIM_RUN:?}/out:/out
+      # The camera clip, when SIM_CAMERA asks for one (made by run-sim.sh).
+      - ${SIM_RUN:?}/clip:/clip:ro
       # The cleaned server log, for the last phase (server-log).
       - ${SIM_RUN:?}/host:/host:ro
     networks: [sealed]
