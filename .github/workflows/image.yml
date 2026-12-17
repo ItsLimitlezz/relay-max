@@ -49,6 +49,8 @@ jobs:
         run: shellcheck image/entrypoint.sh image/test/*.sh
       - name: Entrypoint tests (CPU line)
         run: sh image/test/entrypoint.test.sh
+      - name: CTD OBS stop-check tests
+        run: sh image/test/obs-stop-check.test.sh
       - name: obs-check.mjs parses
         run: node --check image/test/obs-check.mjs
 
