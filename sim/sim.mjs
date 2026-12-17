@@ -17,6 +17,11 @@ const BASE = (process.env.SIM_BASE ?? 'https://relay:8443').replace(/\/+$/, '');
 const RELAY_HOST = new URL(BASE).hostname;
 const SELF = process.env.SIM_SELF ?? 'sim';
 const PHASE = process.env.SIM_PHASE ?? 'main';
+// The lowest frame rate CTD OBS in the server may draw at during the soak. The destination always gets
+// 30 fps, because OBS repeats the last picture when it is late, so only this shows a choppy show.
+const OBS_MIN_FPS = Number(process.env.SIM_OBS_MIN_FPS) || 25;
+// A camera for CTD OBS's scene during the soak (SIM_CAMERA=cam720; run-sim.sh makes the clip and checks the value).
+const CAMERA = process.env.SIM_CAMERA ?? '';
 const SECONDS = Math.max(10, Number(process.env.SIM_SECONDS ?? 60));
 const OUT = process.env.SIM_OUT ?? '/out';
 const TOOLS = process.env.SIM_TOOLS ?? '/opt/ctd/tools';
@@ -638,6 +643,35 @@ test('platform-gets', 'Simulated platform receives the right picture and sound',
   return parts.join('; ');
 });
 
+if (OBS_ON && CAMERA) {
+  test('camera', "A 1280x720 camera is shown in CTD OBS's scene for the soak", async () => {
+    need(ctx.live, 'not run: the session is not live');
+    if (!serverObs()) skip('not a Max image: there is no CTD OBS in the server');
+    const made = await ok('POST', '/api/profiles/default/guest-feeds', { name: 'Sim camera' });
+    const slot = made.guestFeed.slot;
+    // A ready-made clip sent as it is, so the sender itself costs next to nothing.
+    const sender = run('camera', FFMPEG, ['-nostdin', '-loglevel', 'error', '-re', '-stream_loop', '-1', '-i', `/clip/${CAMERA}.flv`, '-c', 'copy', '-f', 'flv', toRelay(made.ingest.fullUrl)]);
+    ctx.camera = { slot, sender };
+    await until(async () => {
+      if (!alive(sender)) throw new Fatal(`the camera stopped: ${sender.tail.slice(-2).join(' | ')}`);
+      return ((await ok('GET', '/api/profiles/default/guest-feeds')).guestFeeds ?? []).find((f) => f.slot === slot)?.online;
+    }, 45000, 1000, 'the camera to come online');
+    // Only the server's own container may control CTD OBS, so run-sim.sh runs camera.mjs there when it sees this file.
+    fs.writeFileSync(`${OUT}/camera-slot`, slot);
+    await until(async () => fs.existsSync(`${OUT}/camera-ready`), 60000, 500, 'the camera to be put into the scene');
+    const said = fs.readFileSync(`${OUT}/camera-ready`, 'utf8').trim();
+    let r;
+    try {
+      r = JSON.parse(said);
+    } catch {
+      throw new Error(`the camera could not be put into the scene: ${said.slice(0, 200)}`);
+    }
+    need(r.shown?.some((x) => x.source === '1280x720' && x.visible), `the scene shows no 1280x720 camera: ${said.slice(0, 300)}`);
+    await sleep(15000); // let it settle before the soak measures
+    return `${r.shown.length} camera source(s) in the scene: ${r.shown.map((x) => `${x.source} drawn ${x.drawn}`).join(', ')}`;
+  });
+}
+
 test('soak', `Stays live for ${SECONDS} s with steady frame rate and no reconnects`, async () => {
   need(ctx.live, 'not run: the session is not live');
   const ids = [ctx.dest.landscape, ctx.dest.vertical];
@@ -689,8 +723,26 @@ test('soak', `Stays live for ${SECONDS} s with steady frame rate and no reconnec
   need(obs.bad === 0, `CTD OBS was not running and healthy with both outputs live in ${obs.bad} sample(s)`);
   need(obs.restarts === 0 && obs.crashes === 0, `CTD OBS restarted ${obs.restarts} time(s) and crashed ${obs.crashes} time(s) during the soak`);
   const skipped = obs.skipped.length ? max(obs.skipped) - obs.skipped[0] : NaN;
-  return `${text}; CTD OBS itself: ${min(obs.fps)} to ${max(obs.fps)} fps, cpu up to ${max(obs.cpu)}, ${skipped} skipped frames, 0 restarts`;
+  const own = `CTD OBS itself: ${min(obs.fps)} to ${max(obs.fps)} fps, cpu up to ${max(obs.cpu)}, ${skipped} skipped frames`;
+  need(obs.fps.length > 0, 'CTD OBS reported no frame rate');
+  need(min(obs.fps) >= OBS_MIN_FPS, `${own}; the limit is ${OBS_MIN_FPS} fps. The destinations still got ${min(seen.fps).toFixed(1)} fps or more, as repeated pictures`);
+  return `${text}; ${own}, 0 restarts`;
 });
+
+if (OBS_ON && CAMERA) {
+  test('camera-end', 'The camera was there for the whole soak', async () => {
+    need(ctx.camera, 'not run: there was no camera');
+    const { slot, sender } = ctx.camera;
+    const feed = ((await ok('GET', '/api/profiles/default/guest-feeds')).guestFeeds ?? []).find((f) => f.slot === slot);
+    const ran = alive(sender);
+    const last = sender.tail.slice(-2).join(' | ');
+    await kill(sender);
+    await ok('DELETE', `/api/profiles/default/guest-feeds/${slot}`);
+    need(ran, `the camera stopped during the soak: ${last}`);
+    need(feed?.online, 'the server says the camera is offline at the end of the soak');
+    return 'still sending and online at the end; its slot is removed again';
+  });
+}
 
 test('obs-drops', 'OBS feed drops and returns: destination waits, then recovers', async () => {
   need(ctx.live, 'not run: the session is not live');
@@ -1227,6 +1279,48 @@ if (OBS_ON) {
     }
     return `CTD OBS running and feeding both inputs ${secs} s into the check; auto go-live still off; the session stayed offline for 15 s with the feeds online`;
   }, 'after-restart');
+}
+
+// ================================================================ SERVER-LOG PHASE
+// run-sim.sh runs this last, with the cleaned server log of the whole run mounted at /host.
+if (OBS_ON) {
+  test('obs-clean-stop', 'CTD OBS quits cleanly every time it is stopped', async () => {
+    // The status can call a crash at a stop a normal stop (the launcher ends with 0 either way), so this
+    // reads what the launcher's shell wrote when the process died, and how each stop ended.
+    const lines = fs.readFileSync('/host/relay.log', 'utf8').split('\n').flatMap((l) => {
+      try {
+        const j = JSON.parse(l);
+        return j.mod === 'obs' ? [j] : [];
+      } catch {
+        return [];
+      }
+    });
+    if (!lines.length) skip('not a Max image: the server log has no CTD OBS lines');
+    const stops = { done: 0, crashed: 0, killed: 0, badExit: [] };
+    let stopping = false;
+    let otherCrashes = 0;
+    for (const j of lines) {
+      const msg = String(j.msg ?? '');
+      if (msg === 'stopping CTD OBS') stopping = true;
+      else if (/core dumped|\bAborted\b|Segmentation fault|Bus error|Illegal instruction|Floating point exception/.test(msg)) stopping ? stops.crashed++ : otherCrashes++;
+      else if (/didn't quit in/.test(msg)) stops.killed++;
+      else if (msg === 'CTD OBS stopped') {
+        stops.done++;
+        stopping = false;
+        // 143 and SIGTERM are a process that simply ended when asked to.
+        if (![0, 143, null, undefined].includes(j.code) || ![null, undefined, 'SIGTERM'].includes(j.signal)) stops.badExit.push(j.signal ?? j.code);
+      } else if (msg === 'CTD OBS started') stopping = false;
+    }
+    need(stops.done > 0, 'CTD OBS was not stopped once in this run, so nothing was checked');
+    const bad = [
+      stops.crashed && `crashed in ${stops.crashed} of ${stops.done} stops`,
+      stops.killed && `had to be killed in ${stops.killed} of ${stops.done} stops`,
+      stops.badExit.length && `ended with ${stops.badExit.join(', ')} in ${stops.badExit.length} of ${stops.done} stops`,
+      otherCrashes && `crashed ${otherCrashes} time(s) while it was not being stopped`,
+    ].filter(Boolean);
+    need(!bad.length, `CTD OBS ${bad.join('; ')}`);
+    return `${stops.done} stops in this run, all clean: no crash, not killed, normal exit`;
+  }, 'server-log');
 }
 
 await runAll();

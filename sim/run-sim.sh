@@ -5,6 +5,7 @@
 #   SIM_OBS=1 ./run-sim.sh ghcr.io/itslimitlezz/relay-pro:max-sha-xxxxxxx 120     (Relay Pro Max)
 #   SIM_OBS=1 SIM_NO_GPU=1 ./run-sim.sh ghcr.io/itslimitlezz/relay-pro:max-stub-sha-xxxxxxx 120
 #       (a stand-in image only: as on a server without a graphics card, Relay makes the vertical input)
+#   SIM_OBS=1 SIM_CAMERA=cam720 ./run-sim.sh <max image> 300      (a 720p30 camera in CTD OBS's scene during the soak)
 #
 # Every run gets its own folder under runs/<time>/ : a fresh data folder, a throwaway admin made up
 # here (mode 0600 in runs/<time>/secrets, never printed), the report and the cleaned server log.
@@ -16,10 +17,15 @@ cd "$(dirname "$0")"
 
 IMG="${1:-ghcr.io/itslimitlezz/relay-pro:sha-b58e131}"
 SECS="${2:-60}"
+case "${SIM_CAMERA:-}" in
+  "") ;;
+  cam720) [ -n "${SIM_OBS:-}" ] || { echo "SIM_CAMERA needs SIM_OBS=1: the camera goes into CTD OBS's scene"; exit 2; } ;;
+  *) echo "SIM_CAMERA can only be cam720"; exit 2 ;;
+esac
 STAMP="$(date -u +%Y%m%d-%H%M%S)"
 RUN="$PWD/runs/$STAMP"
-mkdir -p "$RUN/data" "$RUN/out" "$RUN/host" "$RUN/secrets"
-sudo -n chown 568:568 "$RUN/data" "$RUN/out"
+mkdir -p "$RUN/data" "$RUN/out" "$RUN/host" "$RUN/secrets" "$RUN/clip"
+sudo -n chown 568:568 "$RUN/data" "$RUN/out" "$RUN/clip"
 chmod 700 "$RUN/secrets"
 
 ( umask 077; printf 'SIM_USER=simadmin\nSIM_PASS=%s\n' "$(openssl rand -hex 16)" > "$RUN/secrets/sim.env" )
@@ -29,6 +35,8 @@ dc() { docker compose -f compose.yml "$@"; }
 relay_id() { dc ps -q relay 2>/dev/null | head -1; }
 cleanup() {
   [ -n "${SAMPLER:-}" ] && kill "$SAMPLER" 2>/dev/null
+  [ -n "${CAMERA_JOB:-}" ] && kill "$CAMERA_JOB" 2>/dev/null
+  sudo -n rm -rf "$RUN/clip"
   dc --profile tools down -t 30 >/dev/null 2>&1
   # Teardown: the throwaway admin and the instance data go away with the run (SIM_KEEP=1 keeps them).
   if [ "${SIM_KEEP:-0}" != 1 ] && [ -n "$STAMP" ] && [ -d "$RUN" ]; then
@@ -54,6 +62,14 @@ mask() { sed -E 's/"setupCode":"[^"]*"/"setupCode":"<hidden>"/g; s/[A-Z0-9]{4}-[
 echo "image: $IMG"
 echo "run:   runs/$STAMP"
 dc --profile tools down -t 10 >/dev/null 2>&1
+if [ -n "${SIM_CAMERA:-}" ]; then
+  # The camera: 20 s of 1280x720 at 30 fps with noise in it, H.264 at about 4 Mbps, made before the server starts so that
+  # it costs nothing while the server is measured.
+  docker run --rm --network none -u 568 -v "$RUN/clip:/clip" --entrypoint /opt/ctd/tools/ffmpeg "$IMG" \
+    -nostdin -v error -f lavfi -i "testsrc2=size=1280x720:rate=30,noise=alls=12:allf=t" -f lavfi -i "sine=frequency=330:sample_rate=48000" \
+    -t 20 -c:v libx264 -preset veryfast -pix_fmt yuv420p -b:v 4000k -maxrate 4000k -bufsize 8000k -g 60 -keyint_min 60 -sc_threshold 0 \
+    -c:a aac -b:a 128k -ac 2 -f flv "/clip/$SIM_CAMERA.flv" || { echo "could not make the camera clip"; exit 2; }
+fi
 dc up -d relay >/dev/null 2>&1 || { echo "could not start the relay container"; exit 2; }
 T0=$(date +%s)
 if ! wait_healthy; then docker logs "$(relay_id)" 2>&1 | mask | tail -25; exit 2; fi
@@ -68,6 +84,16 @@ RID="$(relay_id)"
     sleep 5
   done ) &
 SAMPLER=$!
+
+# The camera check writes down which extra feed is the camera; camera.mjs shows it in CTD OBS's scene, from inside the server's
+# container, because CTD OBS takes orders only from there.
+CAMERA_JOB=""
+if [ -n "${SIM_CAMERA:-}" ]; then
+  ( while ! sudo -n test -s "$RUN/out/camera-slot"; do sleep 1; done
+    docker exec -i -u 568 "$RID" node --input-type=module - "$(sudo -n cat "$RUN/out/camera-slot")" 1280x720 < camera.mjs 2>&1 | tail -1 | mask | sudo -n tee "$RUN/out/camera-ready.part" >/dev/null
+    sudo -n mv "$RUN/out/camera-ready.part" "$RUN/out/camera-ready" ) &
+  CAMERA_JOB=$!
+fi
 
 dc --profile tools run --rm --use-aliases -e SIM_PHASE=main sim; RC1=$?
 
@@ -84,11 +110,15 @@ docker logs "$RID" 2>&1 | mask > "$RUN/host/relay.log"
 docker inspect -f 'oom={{.State.OOMKilled}} restarts={{.RestartCount}} exit={{.State.ExitCode}}' "$RID" > "$RUN/host/state.txt" 2>&1
 sudo -n dmesg 2>/dev/null | grep -Eic 'invalid opcode|illegal instruction|out of memory|oom-kill' > "$RUN/host/kernel-bad-events.txt" 2>/dev/null
 
+# The checks that read the server log of the whole run, the restart included (Relay Pro Max only).
+RC3=0
+if [ -n "${SIM_OBS:-}" ]; then dc --profile tools run --rm --use-aliases -e SIM_PHASE=server-log sim; RC3=$?; fi
+
 echo
 echo "relay container: $(cat "$RUN/host/state.txt") | kernel bad events: $(cat "$RUN/host/kernel-bad-events.txt" 2>/dev/null)"
 awk -F, 'NR>0{gsub("%","",$2); c=$2+0; if(c>m)m=c; s+=c; n++} END{if(n)printf "relay cpu: avg %.0f%% peak %.0f%% over %d samples (100%% = one core)\n", s/n, m, n}' "$RUN/host/stats.csv" 2>/dev/null
 echo "relay memory, last sample: $(tail -1 "$RUN/host/stats.csv" 2>/dev/null | cut -d, -f3)"
 echo "warning or error lines in the relay log: $(grep -cE '"level":(4|5|6)0' "$RUN/host/relay.log")"
 echo "report: runs/$STAMP/out/report.txt"
-[ "$RC1" = 0 ] && [ "$RC2" = 0 ] && { echo "RESULT: PASS"; exit 0; }
-echo "RESULT: FAIL (main=$RC1 after-restart=$RC2)"; exit 1
+[ "$RC1" = 0 ] && [ "$RC2" = 0 ] && [ "$RC3" = 0 ] && { echo "RESULT: PASS"; exit 0; }
+echo "RESULT: FAIL (main=$RC1 after-restart=$RC2 server-log=$RC3)"; exit 1

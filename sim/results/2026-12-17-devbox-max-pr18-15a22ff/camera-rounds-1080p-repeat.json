@@ -1,0 +1,112 @@
+[
+ {
+  "round": "1080p30 camera, no frame counters",
+  "cores_whole_container": 7.15,
+  "obs": {
+   "secs": 120.1,
+   "base": "1280x720",
+   "out": "1280x720",
+   "fpsSet": 30,
+   "active": [
+    "simple_stream 1280x720"
+   ],
+   "rendered_fps": 26.66,
+   "shown_fps": [
+    22.26,
+    27.1,
+    30
+   ],
+   "ms_per_frame": [
+    30.8,
+    35.7,
+    44.9
+   ],
+   "missed_pct": 11.1,
+   "encoder_skipped": 0,
+   "obs_mem_mb": 722
+  },
+  "inputs": {},
+  "health": {
+   "renderer": "software",
+   "verticalCanvas": false,
+   "outputs": {
+    "landscape": "live",
+    "vertical": "off"
+   },
+   "fps": 27.1
+  },
+  "verticalFromLandscape": {
+   "state": "running",
+   "message": null
+  },
+  "crashes": 0,
+  "stop": {
+   "secs": 3.5,
+   "exit": "0",
+   "crash_lines": 0
+  }
+ },
+ {
+  "round": "1080p30 camera, with frame counters",
+  "cores_whole_container": 7.14,
+  "obs": {
+   "secs": 120.1,
+   "base": "1280x720",
+   "out": "1280x720",
+   "fpsSet": 30,
+   "active": [
+    "simple_stream 1280x720"
+   ],
+   "rendered_fps": 26.83,
+   "shown_fps": [
+    23.23,
+    26.71,
+    30
+   ],
+   "ms_per_frame": [
+    29.1,
+    36.2,
+    40.1
+   ],
+   "missed_pct": 10.5,
+   "encoder_skipped": 0,
+   "obs_mem_mb": 723
+  },
+  "inputs": {
+   "landscape": {
+    "frames": 3470,
+    "secs": 115.6,
+    "fps": 30,
+    "worst_second": 29,
+    "longest_gap_ms": 34
+   },
+   "vertical": {
+    "frames": 3441,
+    "secs": 114.7,
+    "fps": 30,
+    "worst_second": 30,
+    "longest_gap_ms": 34
+   },
+   "relay_encode_cores": 1.17
+  },
+  "health": {
+   "renderer": "software",
+   "verticalCanvas": false,
+   "outputs": {
+    "landscape": "live",
+    "vertical": "off"
+   },
+   "fps": 29.03
+  },
+  "verticalFromLandscape": {
+   "state": "running",
+   "message": null
+  },
+  "crashes": 0,
+  "stop": {
+   "secs": 2.0,
+   "exit": "0",
+   "crash_lines": 0
+  }
+ }
+]

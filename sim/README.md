@@ -29,7 +29,25 @@ SIM_OBS=1 ./run-sim.sh <max image> 120
 ```
 
 `SIM_OBS=1` turns on CTD OBS inside the server (Relay Pro Max images). `SIM_KEEP=1` keeps the
-instance data and the test admin after the run. `SIM_ONLY=id,id` runs only the named checks.
+instance data and the test admin after the run. `SIM_ONLY=id,id` runs only the named checks:
+name the ones they build on too (such as `setup`), and a pass then says nothing about the rest.
+
+**With a camera.** `SIM_CAMERA=cam720` (needs `SIM_OBS=1`) shows a 1280x720, 30 fps camera in CTD OBS's
+scene for the whole soak. Without it the scene holds no camera, which costs far less than a show does:
+
+```bash
+SIM_OBS=1 SIM_CAMERA=cam720 ./run-sim.sh <max image> 300
+```
+
+The camera is a ready-made clip (about 4 Mbps, made by the image's own ffmpeg before the server starts) sent to
+an extra feed. `camera.mjs` puts that feed into CTD OBS's scene from inside the server's container. Two
+checks are added: `camera` (the scene shows it at 1280x720) and `camera-end` (it was still sending and
+online at the end of the soak).
+
+What it costs: on 8 cores without a graphics card the server used **5.2 cores on average and 6.9 at the peak,
+against 2.6 and 4.5 without a camera** (averages over the whole run, 600 s soak, pull request 18, 15a22ff,
+2026-12-17). Run it on a machine with at least 8 free cores and with nothing else running, or the frame rate says
+more about the machine than about the image.
 
 **Without a graphics card.** There CTD OBS sends landscape only (software rendering, vertical
 canvas off) and Relay makes the vertical input from the landscape one (relay-pro #15). The checks
@@ -43,8 +61,9 @@ SIM_OBS=1 SIM_NO_GPU=1 ./run-sim.sh <max-stub image> 120
 ```
 
 The script exits 0 and prints `RESULT: PASS` only when every check passes. Each run leaves
-`runs/<time>/out/report.txt`, `report-main.json`, `report-after-restart.json` and, under `host/`,
-the cleaned server log, CPU and memory samples and the container state.
+`runs/<time>/out/report.txt`, `report-main.json`, `report-after-restart.json` and, with `SIM_OBS=1`,
+`report-server-log.json`; and under `host/` the cleaned server log, CPU and memory samples and the
+container state.
 
 ## What it proves
 
@@ -98,10 +117,11 @@ the cleaned server log, CPU and memory samples and the container state.
   | --- | --- |
   | `obs-state` | CTD OBS runs under the supervisor, healthy, both outputs live, and its own web and WebSocket ports cannot be reached from another machine |
   | `obs-proxy` | `/obs/` opens only when signed in: signed out, a page load is sent to sign-in and anything else gets 401; a WebSocket without Relay's own Origin gets 403. On the stand-in image also: it accepts the identity Relay signs, the page's own WebSocket is accepted, and its control API cannot be reached through Relay |
-  | `soak` | Also reads CTD OBS's own health every sample: running, both outputs live, no restart and no crash; reports its frame rate, CPU and skipped frames |
+  | `soak` | Also reads CTD OBS's own health every sample: running, both outputs live, no restart and no crash. Its own frame rate may not fall below 25 fps in any sample (`SIM_OBS_MIN_FPS` sets another limit, e.g. 20 for a 24 fps canvas): the destination always gets 30, because OBS repeats the last picture when it is late |
   | `obs-unlink` | Both inputs unlinked: they go offline and stay free, CTD OBS keeps running, and an outside OBS with the profile's own key is accepted again |
   | `obs-relink` | Linked again: CTD OBS feeds both inputs and no show starts by itself |
   | `r-obs` | After the server restart: CTD OBS runs and feeds again, auto go-live is still off, and the session stays offline |
+  | `obs-clean-stop` | Runs last, over the server log of the whole run: every time CTD OBS was stopped it quit without a crash, without being killed and with a normal exit, and it did not crash at any other time. It reads the log because the status can call a crash at a stop a normal stop |
 
 - Every row in `report-*.json` has `at`, the UTC time the check started, so the CPU and memory
   samples under `host/` can be matched to a check.
@@ -111,7 +131,13 @@ the cleaned server log, CPU and memory samples and the container state.
 - Bonded SRTLA sending: the image ships the receiver only. The receiver and its addresses are
   checked.
 - Real platforms (sign-in, chat, titles, stream keys from a platform).
-- The real CTD OBS. `SIM_OBS=1` has been run against the stand-in image
-  (`max-stub-sha-*`, a stand-in CTD OBS that sends a test picture): 42 passed, 0 failed, 1 skipped
-  on `max-stub-sha-4db7357`.
-  It has not been run against an image with the real CTD OBS (`max-sha-*`), because none exists yet.
+- A real show in the real CTD OBS: its scene holds no overlay here, and a camera only with
+  `SIM_CAMERA=cam720`, so it costs less than a show does.
+
+Results with `SIM_OBS=1`:
+
+- Stand-in CTD OBS (`max-stub-sha-4db7357`), 60 s soak, 2026-12-16: 44 passed, 0 failed, 1 skipped.
+- Real CTD OBS (`max-sha-67e8fa6`) on 8 cores without a GPU, 60 s soak, 2026-12-16: 41 passed, 3 failed, 1 skipped. The three
+  are real problems of that build, not of the simulation: `soak` (CTD OBS draws 12 to 14 fps),
+  `obs-relink` (a linked input stays silent) and `obs-clean-stop` (a crash in 5 of 5 stops).
+- Real CTD OBS, pull request 18 (15a22ff), same machine, 600 s soak, 2026-12-17: 45 passed, 0 failed, 1 skipped.
