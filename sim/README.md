@@ -116,9 +116,10 @@ container state.
 - A real show in the real CTD OBS: its scene holds no camera and no overlay here, so it costs less
   than a show does.
 
-Results with `SIM_OBS=1` and a 60 s soak, 2026-12-16:
+Results with `SIM_OBS=1`:
 
-- Stand-in CTD OBS (`max-stub-sha-4db7357`): 44 passed, 0 failed, 1 skipped.
-- Real CTD OBS (`max-sha-67e8fa6`) on 8 cores without a GPU: 41 passed, 3 failed, 1 skipped. The three
+- Stand-in CTD OBS (`max-stub-sha-4db7357`), 60 s soak, 2026-12-16: 44 passed, 0 failed, 1 skipped.
+- Real CTD OBS (`max-sha-67e8fa6`) on 8 cores without a GPU, 60 s soak, 2026-12-16: 41 passed, 3 failed, 1 skipped. The three
   are real problems of that build, not of the simulation: `soak` (CTD OBS draws 12 to 14 fps),
   `obs-relink` (a linked input stays silent) and `obs-clean-stop` (a crash in 5 of 5 stops).
+- Real CTD OBS, pull request 18 (15a22ff), same machine, 600 s soak, 2026-12-17: 45 passed, 0 failed, 1 skipped.
