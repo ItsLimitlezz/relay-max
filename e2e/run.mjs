@@ -332,10 +332,23 @@ async function main() {
   // ---- 3s. the vertical canvas switched off live ------------------------------------------------------------------
   // Only when CTD OBS makes the vertical (a GPU, or CTD_OBS_FRESH_VERTICAL_CANVAS=on): turning its vertical canvas off
   // over obs-websocket (vendor aitum-vertical-canvas, set_enabled) must show in its /healthz within 5 s, and Relay must
-  // take the vertical input over (verticalFromLandscape running, the vertical feed online).
+  // take the vertical input over (verticalFromLandscape running, and the vertical feed online from a publisher that
+  // came after the switch: Relay may report "running" while CTD OBS's old vertical is still on the input).
+  // E2E_VERTICAL_SWITCH_AFTER_MS (default 0): switch only once both inputs have been online that long. 0 switches in
+  // CTD OBS's first seconds; ~10000 is a switch later in a show, which takes another path in Relay.
   await steps.run('3s', "the vertical canvas switched off live: CTD OBS reports it and Relay makes the vertical", async (pending) => {
     if (MODE !== 'image' || report.obs.vertical?.from !== 'ctd-obs') pending('CTD OBS has no vertical canvas on here (software rendering): nothing to switch off');
     const password = fs.readFileSync(path.join(dataDir, 'obs-config', 'ws-password'), 'utf8').trim();
+    const after = Number(env.E2E_VERTICAL_SWITCH_AFTER_MS ?? 0);
+    if (after > 0) {
+      let up = null;
+      await until(async () => {
+        const x = await session();
+        const both = ['landscape', 'vertical'].every((f) => x.feeds.find((y) => y.feed === f)?.online);
+        up = both ? (up ?? Date.now()) : null;
+        return both && Date.now() - up >= after;
+      }, after + 60_000, `both inputs online for ${after} ms before the switch`);
+    }
     const t = Date.now();
     const r = await obsSession(`ws://127.0.0.1:${obsWsPort}`, {
       password,
@@ -343,10 +356,22 @@ async function main() {
     });
     const st = r.responses[0]?.requestStatus;
     if (!st?.result) throw new Error(`set_enabled {enabled:false} failed: ${JSON.stringify(st)}`);
+    // The landscape must not drop while the vertical switches off (ctd-obs #110: one SRT output closing no longer shuts
+    // libsrt down for the other). Every sample until Relay's vertical is online: Relay's landscape input online, and
+    // CTD OBS's landscape output not reconnecting.
+    const landscapeDrops = [];
+    const sampleLandscape = async (x) => {
+      const sess = await session().catch(() => null);
+      const feed = sess?.feeds?.find((y) => y.feed === 'landscape');
+      if (x?.outputs?.landscape === 'reconnecting' || (sess && !feed?.online)) {
+        landscapeDrops.push({ atMs: Date.now() - t, output: x?.outputs?.landscape ?? null, input: feed ? feed.online : null });
+      }
+    };
     let lastHealth = null;
     await until(async () => {
       const x = await obsHealth().catch(() => null);
       lastHealth = x;
+      await sampleLandscape(x);
       return x?.verticalCanvas === false && x.outputs?.vertical === 'off' ? x : null;
     }, Number(env.E2E_VERTICAL_SWITCH_MS ?? 5_000), "CTD OBS's /healthz: verticalCanvas false and the vertical output off").catch((err) => {
       throw new Error(`${err.message}; last /healthz: ${JSON.stringify(lastHealth && { verticalCanvas: lastHealth.verticalCanvas, outputs: lastHealth.outputs, renderer: lastHealth.renderer })}; vendor answer: ${JSON.stringify(r.responses[0]?.responseData ?? null)}`);
@@ -355,13 +380,16 @@ async function main() {
     const v = await until(async () => {
       const sys = await admin.raw('GET', '/api/system/obs').then((y) => (y.ok ? y.json() : null)).catch(() => null);
       if (sys?.verticalFromLandscape?.state !== 'running') return null;
+      await sampleLandscape(await obsHealth().catch(() => null));
       const x = await session();
       const v = x.feeds.find((y) => y.feed === 'vertical');
-      return v?.online && v.video ? v : null;
-    }, 30_000, "Relay's verticalFromLandscape running and the vertical input online");
+      // the publisher on the input must be one that came after the switch (Relay's), not CTD OBS's old vertical
+      return v?.online && v.video && Date.parse(v.since) > t ? v : null;
+    }, 30_000, "Relay's verticalFromLandscape running and the vertical input online from a publisher newer than the switch");
+    if (landscapeDrops.length) throw new Error(`the landscape dropped while the vertical switched off: ${JSON.stringify(landscapeDrops.slice(0, 5))}`);
     DIMS.vert = [v.video.width, v.video.height]; // the later steps expect Relay's vertical now
     report.obs.vertical = { ...report.obs.vertical, switchedOffLive: true, from: 'relay' };
-    return { summary: `/healthz verticalCanvas false in ${(healthMs / 1000).toFixed(1)} s; Relay makes the vertical (${v.video.width}x${v.video.height}), online ${((Date.now() - t) / 1000).toFixed(1)} s after the switch` };
+    return { summary: `${after > 0 ? `switched ${(after / 1000).toFixed(0)} s after both inputs were online; ` : ''}/healthz verticalCanvas false in ${(healthMs / 1000).toFixed(1)} s; Relay makes the vertical (${v.video.width}x${v.video.height}), online ${((Date.now() - t) / 1000).toFixed(1)} s after the switch; the landscape stayed up throughout` };
   });
 
   // ---- 4. the restream ---------------------------------------------------------------------------------
