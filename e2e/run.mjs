@@ -512,9 +512,12 @@ async function main() {
         if (!d || ['idle', 'disabled', 'ending', 'error'].includes(d.phase)) throw new Error(`${f} destination went ${d?.phase} after the OBS kill: ${d?.message ?? ''}`);
       }
       const h = await obsHealth().catch(() => null);
+      // A new child: its pid from Relay's /api/system/obs (the real CTD OBS's /healthz has no pid, so h.pid alone
+      // would read "new" before the kill even took effect).
+      const nowPid = supervisedByRelay ? await admin.raw('GET', '/api/system/obs').then((r) => (r.ok ? r.json() : null)).then((x) => x?.pid ?? null).catch(() => null) : h?.pid;
       const feedsBack = s.feeds.every((f) => f.online);
       const live = ['landscape', 'vertical'].every((f) => destState(s, f)?.phase === 'live');
-      if (h?.obs === 'running' && h.pid !== pid && feedsBack && live && sinks.landscape.bytes() > bytesBefore.landscape + 200_000 && sinks.vertical.bytes() > bytesBefore.vertical + 200_000) {
+      if (h?.obs === 'running' && nowPid && nowPid !== pid && feedsBack && live && sinks.landscape.bytes() > bytesBefore.landscape + 200_000 && sinks.vertical.bytes() > bytesBefore.vertical + 200_000) {
         back = { ms: Date.now() - t, h };
         break;
       }
@@ -525,7 +528,10 @@ async function main() {
     await sleep(4000);
     const probes = {};
     for (const f of ['landscape', 'vertical']) {
-      const p = avSummary(await ffprobe(FFPROBE, sinks[f].file(sinks[f].n)));
+      // the newest sink file that exists (a connection is counted when it opens, its file a moment later)
+      let n = sinks[f].n;
+      while (n > 1 && !fs.existsSync(sinks[f].file(n))) n--;
+      const p = avSummary(await ffprobe(FFPROBE, sinks[f].file(n)));
       const [w, h] = f === 'landscape' ? DIMS.land : DIMS.vert;
       if (p.video?.width !== w || p.video?.height !== h) throw new Error(`${f} sink after the restart: ${JSON.stringify(p.video)}`);
       probes[f] = { ...p, newConnection: sinks[f].n > filesBefore[f] };
