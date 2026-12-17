@@ -123,6 +123,9 @@ async function main() {
     relayEnv.RELAY_PRO_OBS_CMD = launcher;
   }
   if (MODE === 'image') {
+    // CTD OBS's fresh-profile settings (canvas sizes, fps, bitrates, x264 preset; ctd-obs-plugin #85), passed through
+    // when set: the E2E workflow uses a light profile on its 2-core runner. Relay passes CTD_OBS_* on to the child.
+    for (const [k, v] of Object.entries(process.env)) if (k.startsWith('CTD_OBS_FRESH_') && v) relayEnv[k] = v;
     delete relayEnv.CTD_OBS_COMMAND; // the image's own CTD OBS
     delete relayEnv.CTD_OBS_STUB_SIZE;
   }
@@ -295,6 +298,26 @@ async function main() {
       // than tall and vertical taller than wide; the sizes are recorded and used for the later checks.
       if (!(f.landscape.video.width > f.landscape.video.height)) throw new Error(`landscape input is ${got(f.landscape)}: not landscape`);
       if (!(f.vertical.video.height > f.vertical.video.width)) throw new Error(`vertical input is ${got(f.vertical)}: not vertical`);
+      // Where the vertical comes from. Without a graphics card (software rendering) CTD OBS's vertical canvas is off
+      // by default and Relay makes the vertical input from landscape (Relay-Pro #15): CTD OBS doesn't publish it, and
+      // Relay's verticalFromLandscape runs. With the canvas on, both come from CTD OBS as before.
+      const h = await obsHealth().catch(() => null);
+      const verticalByRelay = h?.verticalCanvas === false;
+      report.obs.vertical = { renderer: h?.renderer ?? null, verticalCanvas: h?.verticalCanvas ?? null, from: verticalByRelay ? 'relay' : 'ctd-obs' };
+      if (verticalByRelay) {
+        const sys = await admin.raw('GET', '/api/system/obs').then((r) => (r.ok ? r.json() : null)).catch(() => null);
+        if (sys?.verticalFromLandscape?.state !== 'running') throw new Error(`CTD OBS's vertical canvas is off, but Relay's verticalFromLandscape is ${JSON.stringify(sys?.verticalFromLandscape ?? null)}, not running`);
+        const local = await admin.raw('GET', `/api/obs-local/${PROFILE}`).then(async (r) => (r.ok ? (await r.json()).inputs : null)).catch(() => null);
+        if (local?.vertical?.publishing === true) throw new Error('CTD OBS publishes the vertical input although its vertical canvas is off');
+      }
+      // Sizes asked for with CTD_OBS_FRESH_* (a fresh data dir) must be the sizes that arrive (the vertical only when
+      // CTD OBS makes it).
+      for (const [feed, key] of [['landscape', 'CTD_OBS_FRESH_LANDSCAPE'], ...(verticalByRelay ? [] : [['vertical', 'CTD_OBS_FRESH_VERTICAL']])]) {
+        const want = /^(\d+)x(\d+)$/.exec(process.env[key] ?? '');
+        if (want && (f[feed].video.width !== Number(want[1]) || f[feed].video.height !== Number(want[2]))) {
+          throw new Error(`${feed} input is ${got(f[feed])}, expected ${want[0]} (${key})`);
+        }
+      }
       DIMS.land = [f.landscape.video.width, f.landscape.video.height];
       DIMS.vert = [f.vertical.video.width, f.vertical.video.height];
     } else {
@@ -302,7 +325,43 @@ async function main() {
       if (f.vertical.video.width !== DIMS.vert[0] || f.vertical.video.height !== DIMS.vert[1]) throw new Error(`vertical input is ${got(f.vertical)}, expected ${DIMS.vert.join('x')}`);
     }
     report.feeds = s.feeds;
-    return { summary: `landscape ${got(f.landscape)}, vertical ${got(f.vertical)}` };
+    const from = report.obs.vertical?.from === 'relay' ? ' (made by Relay from landscape: no vertical canvas in CTD OBS)' : '';
+    return { summary: `landscape ${got(f.landscape)}, vertical ${got(f.vertical)}${from}` };
+  });
+
+  // ---- 3s. the vertical canvas switched off live ------------------------------------------------------------------
+  // Only when CTD OBS makes the vertical (a GPU, or CTD_OBS_FRESH_VERTICAL_CANVAS=on): turning its vertical canvas off
+  // over obs-websocket (vendor aitum-vertical-canvas, set_enabled) must show in its /healthz within 5 s, and Relay must
+  // take the vertical input over (verticalFromLandscape running, the vertical feed online).
+  await steps.run('3s', "the vertical canvas switched off live: CTD OBS reports it and Relay makes the vertical", async (pending) => {
+    if (MODE !== 'image' || report.obs.vertical?.from !== 'ctd-obs') pending('CTD OBS has no vertical canvas on here (software rendering): nothing to switch off');
+    const password = fs.readFileSync(path.join(dataDir, 'obs-config', 'ws-password'), 'utf8').trim();
+    const t = Date.now();
+    const r = await obsSession(`ws://127.0.0.1:${obsWsPort}`, {
+      password,
+      requests: [{ requestType: 'CallVendorRequest', requestData: { vendorName: 'aitum-vertical-canvas', requestType: 'set_enabled', requestData: { enabled: false } } }],
+    });
+    const st = r.responses[0]?.requestStatus;
+    if (!st?.result) throw new Error(`set_enabled {enabled:false} failed: ${JSON.stringify(st)}`);
+    let lastHealth = null;
+    await until(async () => {
+      const x = await obsHealth().catch(() => null);
+      lastHealth = x;
+      return x?.verticalCanvas === false && x.outputs?.vertical === 'off' ? x : null;
+    }, Number(env.E2E_VERTICAL_SWITCH_MS ?? 5_000), "CTD OBS's /healthz: verticalCanvas false and the vertical output off").catch((err) => {
+      throw new Error(`${err.message}; last /healthz: ${JSON.stringify(lastHealth && { verticalCanvas: lastHealth.verticalCanvas, outputs: lastHealth.outputs, renderer: lastHealth.renderer })}; vendor answer: ${JSON.stringify(r.responses[0]?.responseData ?? null)}`);
+    });
+    const healthMs = Date.now() - t;
+    const v = await until(async () => {
+      const sys = await admin.raw('GET', '/api/system/obs').then((y) => (y.ok ? y.json() : null)).catch(() => null);
+      if (sys?.verticalFromLandscape?.state !== 'running') return null;
+      const x = await session();
+      const v = x.feeds.find((y) => y.feed === 'vertical');
+      return v?.online && v.video ? v : null;
+    }, 30_000, "Relay's verticalFromLandscape running and the vertical input online");
+    DIMS.vert = [v.video.width, v.video.height]; // the later steps expect Relay's vertical now
+    report.obs.vertical = { ...report.obs.vertical, switchedOffLive: true, from: 'relay' };
+    return { summary: `/healthz verticalCanvas false in ${(healthMs / 1000).toFixed(1)} s; Relay makes the vertical (${v.video.width}x${v.video.height}), online ${((Date.now() - t) / 1000).toFixed(1)} s after the switch` };
   });
 
   // ---- 4. the restream ---------------------------------------------------------------------------------
@@ -453,9 +512,12 @@ async function main() {
         if (!d || ['idle', 'disabled', 'ending', 'error'].includes(d.phase)) throw new Error(`${f} destination went ${d?.phase} after the OBS kill: ${d?.message ?? ''}`);
       }
       const h = await obsHealth().catch(() => null);
+      // A new child: its pid from Relay's /api/system/obs (the real CTD OBS's /healthz has no pid, so h.pid alone
+      // would read "new" before the kill even took effect).
+      const nowPid = supervisedByRelay ? await admin.raw('GET', '/api/system/obs').then((r) => (r.ok ? r.json() : null)).then((x) => x?.pid ?? null).catch(() => null) : h?.pid;
       const feedsBack = s.feeds.every((f) => f.online);
       const live = ['landscape', 'vertical'].every((f) => destState(s, f)?.phase === 'live');
-      if (h?.obs === 'running' && h.pid !== pid && feedsBack && live && sinks.landscape.bytes() > bytesBefore.landscape + 200_000 && sinks.vertical.bytes() > bytesBefore.vertical + 200_000) {
+      if (h?.obs === 'running' && nowPid && nowPid !== pid && feedsBack && live && sinks.landscape.bytes() > bytesBefore.landscape + 200_000 && sinks.vertical.bytes() > bytesBefore.vertical + 200_000) {
         back = { ms: Date.now() - t, h };
         break;
       }
@@ -466,7 +528,10 @@ async function main() {
     await sleep(4000);
     const probes = {};
     for (const f of ['landscape', 'vertical']) {
-      const p = avSummary(await ffprobe(FFPROBE, sinks[f].file(sinks[f].n)));
+      // the newest sink file that exists (a connection is counted when it opens, its file a moment later)
+      let n = sinks[f].n;
+      while (n > 1 && !fs.existsSync(sinks[f].file(n))) n--;
+      const p = avSummary(await ffprobe(FFPROBE, sinks[f].file(n)));
       const [w, h] = f === 'landscape' ? DIMS.land : DIMS.vert;
       if (p.video?.width !== w || p.video?.height !== h) throw new Error(`${f} sink after the restart: ${JSON.stringify(p.video)}`);
       probes[f] = { ...p, newConnection: sinks[f].n > filesBefore[f] };

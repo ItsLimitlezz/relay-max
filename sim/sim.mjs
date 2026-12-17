@@ -134,8 +134,22 @@ async function serverObsStart() {
 }
 const obsStatus = () => ok('GET', '/api/system/obs');
 const obsLocal = () => ok('GET', '/api/obs-local/default');
-/** True when Relay sees CTD OBS in the server publishing every one of these inputs. */
-const fedByServerObs = (marks, feeds = ['landscape', 'vertical']) => feeds.every((f) => marks.inputs?.[f]?.fedBy === 'ctd-obs-server' && marks.inputs[f].publishing === true);
+/**
+ * Without a graphics card CTD OBS sends landscape only (its vertical canvas is off) and Relay makes
+ * the vertical input itself from the landscape one (relay-pro #15). The status of CTD OBS says so
+ * (`verticalFromLandscape`). True when that is the case on this server right now.
+ */
+const relayMakesVertical = (st) => !!st?.verticalFromLandscape;
+/**
+ * Is this input fed by who should feed it? Linked to CTD OBS in the server and published by it; or,
+ * for a vertical input Relay makes itself, linked and NOT published by CTD OBS (Relay publishes it).
+ */
+const sourceOk = (inputs, feed, relayVertical) =>
+  inputs?.[feed]?.fedBy === 'ctd-obs-server' && (feed === 'vertical' && relayVertical ? inputs[feed].publishing !== true : inputs[feed].publishing === true);
+/** CTD OBS's own word for its outputs: both live, or landscape live and vertical "off" while Relay makes the vertical input. */
+const outputsOk = (outputs, relayVertical) => outputs?.landscape === 'live' && outputs?.vertical === (relayVertical ? 'off' : 'live');
+/** True when every one of these inputs is fed by who should feed it (see sourceOk). */
+const fedByServerObs = (marks, relayVertical = false, feeds = ['landscape', 'vertical']) => feeds.every((f) => sourceOk(marks.inputs, f, relayVertical));
 const tcpOpen = (host, port) =>
   new Promise((resolve) => {
     const c = net.connect({ host, port, timeout: 3000 });
@@ -459,8 +473,9 @@ test('feeds-rtmp', 'Simulated OBS sends landscape and vertical over RTMP', async
   }
   if (serverObs()) {
     const fed = (await ok('GET', '/api/obs-local/default')).inputs ?? {};
-    for (const feed of ['landscape', 'vertical']) need(fed[feed]?.fedBy === 'ctd-obs-server' && fed[feed]?.publishing, `${feed} is online but Relay does not see CTD OBS in the server publishing it (${JSON.stringify(fed[feed] ?? null)})`);
-    return `fed by CTD OBS in the server, nothing sent from here: ${parts.join('; ')}`;
+    const byRelay = relayMakesVertical(await obsStatus());
+    for (const feed of ['landscape', 'vertical']) need(sourceOk(fed, feed, byRelay), `${feed} is online but not fed by who should feed it (${JSON.stringify(fed[feed] ?? null)}; vertical made by Relay: ${byRelay})`);
+    return `${byRelay ? 'landscape fed by CTD OBS in the server, vertical made by Relay from it' : 'fed by CTD OBS in the server'}, nothing sent from here: ${parts.join('; ')}`;
   }
   return parts.join('; ');
 });
@@ -475,14 +490,45 @@ if (OBS_ON) {
       return x.state === 'running' && x.health?.ok ? x : null;
     }, 180000, 2000, 'CTD OBS to report running and healthy');
     need(st.enabled === true && st.forced === true, `switch state is enabled=${st.enabled} forced=${st.forced}, expected both true with RELAY_PRO_OBS=1`);
-    need(st.health.outputs?.landscape === 'live' && st.health.outputs?.vertical === 'live', `CTD OBS outputs are ${JSON.stringify(st.health.outputs ?? null)}, expected both live`);
+    const byRelay = relayMakesVertical(st);
+    need(outputsOk(st.health.outputs, byRelay), `CTD OBS outputs are ${JSON.stringify(st.health.outputs ?? null)}, expected ${byRelay ? 'landscape live and vertical off (Relay makes the vertical input)' : 'both live'}`);
     // CTD OBS's own web and WebSocket ports are for Relay only: the one way in is /obs/, behind the sign-in.
     const open = [];
     for (const port of [st.webPort ?? 4860, st.wsPort ?? 4455]) if (await tcpOpen(RELAY_HOST, port)) open.push(port);
     need(open.length === 0, `CTD OBS's own port(s) ${open.join(', ')} can be reached from another machine; they must be loopback only`);
     ctx.obs = { profile: st.profileId };
     const crashes = typeof st.crashes === 'number' ? `, crashes ${st.crashes}` : '';
-    return `state running, switched on by the container setting, feeds profile "${st.profileId}", restarts ${st.restarts ?? 0}${crashes}; inside: ${st.health.fps} fps, cpu ${st.health.cpu}, both outputs live; its own two ports are closed to other machines`;
+    return `state running, switched on by the container setting, feeds profile "${st.profileId}", restarts ${st.restarts ?? 0}${crashes}; inside: ${st.health.fps} fps, cpu ${st.health.cpu}, ${byRelay ? 'landscape output live, vertical canvas off' : 'both outputs live'}; its own two ports are closed to other machines`;
+  });
+
+  test('obs-vertical-by-relay', 'Without a graphics card: CTD OBS sends landscape only and Relay makes the vertical input', async () => {
+    if (!serverObs()) skip('not a Max image: the health check has no "obs" field');
+    const first = await obsStatus();
+    const h = first.health ?? {};
+    // Only where CTD OBS itself says so: software rendering with its vertical canvas off.
+    if (!(h.renderer === 'software' && h.verticalCanvas === false)) {
+      need(!relayMakesVertical(first), `Relay makes the vertical input although CTD OBS reports renderer=${h.renderer ?? 'not reported'}, verticalCanvas=${h.verticalCanvas ?? 'not reported'}`);
+      skip(`CTD OBS sends the vertical input itself here (renderer ${h.renderer ?? 'not reported'}, vertical canvas ${h.verticalCanvas === false ? 'off' : h.verticalCanvas === true ? 'on' : 'not reported'})`);
+    }
+    const t0 = Date.now();
+    const st = await until(async () => {
+      const x = await obsStatus();
+      if (x.verticalFromLandscape?.state === 'failed') throw new Fatal(`Relay's vertical picture failed: ${x.verticalFromLandscape.message ?? 'no reason given'}`);
+      return x.verticalFromLandscape?.state === 'running' ? x : null;
+    }, 90000, 1000, 'Relay to make the vertical input from landscape');
+    const feeds = (await session()).feeds ?? [];
+    const v = feeds.find((f) => f.feed === 'vertical');
+    const l = feeds.find((f) => f.feed === 'landscape');
+    need(l?.online && v?.online, `landscape online=${l?.online}, vertical online=${v?.online}`);
+    need(/264/i.test(v.video?.codec ?? '') && v.video?.width === 720 && v.video?.height === 1280, `the vertical input is ${v.video?.codec} ${v.video?.width}x${v.video?.height}, expected H.264 720x1280`);
+    const fed = (await obsLocal()).inputs ?? {};
+    need(fed.vertical?.fedBy === 'ctd-obs-server', 'the vertical input is not linked to CTD OBS in the server');
+    need(fed.vertical?.publishing !== true, 'CTD OBS publishes the vertical input although its vertical canvas is off');
+    need(fed.landscape?.publishing === true, 'CTD OBS is not publishing the landscape input');
+    need(st.health?.outputs?.vertical === 'off', `CTD OBS reports its vertical output as "${st.health?.outputs?.vertical}", expected "off"`);
+    need(!/rtmp:|srt:|key=|pass=/.test(JSON.stringify(st)), 'the status of CTD OBS holds an address or a key');
+    need((await session()).status === 'offline', 'a show started by itself when the vertical input came online');
+    return `software rendering, vertical canvas off: Relay makes the vertical input (${v.video.codec} ${v.video.width}x${v.video.height}${v.video.fps ? `@${v.video.fps}` : ''}) from landscape ${l.video?.width ?? '?'}x${l.video?.height ?? '?'}, running ${Math.round((Date.now() - t0) / 1000)} s into the check; CTD OBS publishes landscape only; no show started`;
   });
 
   test('obs-proxy', 'CTD OBS Web opens only through Relay and only when signed in', async () => {
@@ -618,7 +664,9 @@ test('soak', `Stays live for ${SECONDS} s with steady frame rate and no reconnec
     if (obs0) {
       const st = await obsStatus();
       const h = st.health ?? {};
-      if (st.state !== 'running' || h.ok !== true || h.outputs?.landscape !== 'live' || h.outputs?.vertical !== 'live') obs.bad++;
+      // Vertical "off" is right while Relay makes that input (no graphics card); then Relay's picture must be running.
+      const byRelay = relayMakesVertical(st);
+      if (st.state !== 'running' || h.ok !== true || !outputsOk(h.outputs, byRelay) || (byRelay && st.verticalFromLandscape.state !== 'running')) obs.bad++;
       obs.restarts = Math.max(obs.restarts, (st.restarts ?? 0) - (obs0.restarts ?? 0));
       obs.crashes = Math.max(obs.crashes, (st.crashes ?? 0) - (obs0.crashes ?? 0));
       if (typeof h.fps === 'number') obs.fps.push(h.fps);
@@ -783,7 +831,8 @@ test('feeds-srt', 'Simulated OBS sends both feeds over SRT (encrypted)', async (
       return (s.feeds ?? []).filter((f) => f.online && f.video).length >= 2 ? s : null;
     }, 120000, 1000, 'CTD OBS in the server to feed both inputs again');
     const fed = (await ok('GET', '/api/obs-local/default')).inputs ?? {};
-    for (const feed of ['landscape', 'vertical']) need(fed[feed]?.fedBy === 'ctd-obs-server' && fed[feed]?.publishing, `${feed} is not published by CTD OBS in the server after its restart`);
+    const byRelay = relayMakesVertical(await obsStatus());
+    for (const feed of ['landscape', 'vertical']) need(sourceOk(fed, feed, byRelay), `${feed} is not fed by who should feed it after CTD OBS's restart (${JSON.stringify(fed[feed] ?? null)}; vertical made by Relay: ${byRelay})`);
     need((await session()).status === 'offline', 'a show started by itself when CTD OBS came back');
     ctx.srtFeeds = true;
     const hasPass = /passphrase=/.test(ctx.feedInfo.landscape.srtUrl);
@@ -970,12 +1019,22 @@ test('guest-route-in', "Guest feed used as the profile's landscape input", async
     return x?.online && x.video?.width === FEEDS.guest.w ? x : null;
   }, 45000, 1000, 'the guest picture on the landscape input');
   await http('DELETE', `${base}/routes/${id}`);
+  if (serverObs()) {
+    // Given back in a fixed order, so the result does not depend on which message CTD OBS happens to
+    // act on: the route is gone and the input is free, THEN it is linked again, and only then the
+    // guest slot is removed. Linking tells CTD OBS to ask for its addresses (relay-pro max 3ee5ee2);
+    // on an image from before that, removing the slot afterwards does (both send guest.feeds.changed).
+    // Before, the slot was removed first and the link came last: an older Relay then told CTD OBS
+    // nothing after the link, and it found its address only if another event happened to follow.
+    await until(async () => !(await landscape())?.online, 45000, 1000, 'the landscape input to be free again');
+    await ok('PUT', '/api/obs-local/default', { landscape: true });
+    const linked = (await ok('GET', '/api/obs-local/default')).inputs ?? {};
+    need(linked.landscape?.fedBy === 'ctd-obs-server', 'the landscape input is not linked to CTD OBS after linking it');
+  }
   await kill(ctx.senders.guest);
   const gone = await http('DELETE', base);
   need(gone.status === 204 || gone.status === 200, `deleting the guest slot got HTTP ${gone.status}`);
   if (serverObs()) {
-    await until(async () => !(await landscape())?.online, 45000, 1000, 'the landscape input to be free again');
-    await ok('PUT', '/api/obs-local/default', { landscape: true });
     const back = await until(async () => {
       const x = await landscape();
       return x?.online && x.video?.width !== FEEDS.guest.w ? x : null;
@@ -1020,7 +1079,7 @@ if (OBS_ON) {
     need((await session()).status === 'offline', 'the session is not offline');
     await ok('PUT', '/api/obs-local/default', { landscape: true, vertical: true });
     const t0 = Date.now();
-    await until(async () => (await obsState()) === 'running' && fedByServerObs(await obsLocal()) && (await feedsOnline()) >= 2, 120000, 1000, 'CTD OBS in the server to feed both inputs again');
+    await until(async () => (await obsState()) === 'running' && fedByServerObs(await obsLocal(), relayMakesVertical(await obsStatus())) && (await feedsOnline()) >= 2, 120000, 1000, 'CTD OBS in the server to feed both inputs again');
     need((await session()).status === 'offline', 'linking the inputs started a show');
     return `CTD OBS in the server fed both inputs again ${Math.round((Date.now() - t0) / 1000)} s after linking; no show started by itself`;
   });
@@ -1156,7 +1215,7 @@ if (OBS_ON) {
     await until(async () => {
       const st = await obsStatus();
       if (st.state === 'stopped' || st.state === 'disabled') throw new Fatal(`CTD OBS is ${st.state}: ${st.problem ?? 'no reason given'}`);
-      return st.state === 'running' && st.health?.ok && fedByServerObs(await obsLocal()) && (await feedsOnline()) >= 2;
+      return st.state === 'running' && st.health?.ok && fedByServerObs(await obsLocal(), relayMakesVertical(st)) && (await feedsOnline()) >= 2;
     }, 240000, 2000, 'CTD OBS to run and feed both inputs after the restart');
     const secs = Math.round((Date.now() - t0) / 1000);
     need((await session()).autoGoLive === false, 'auto go-live is ON after the restart');
