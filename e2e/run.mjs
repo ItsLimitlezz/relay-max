@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// CTD Live Server Pro (Relay Pro Max) end to end: the whole product, black box, over HTTP only.
+// CTD Live Server Pro (Relay Max) end to end: the whole product, black box, over HTTP only.
 //
 //   FFmpeg camera ──SRT + passphrase──▶ Relay (MediaMTX) extra feed
 //        ──loopback SRT (pull link)──▶ CTD OBS (server mode) composites landscape + vertical

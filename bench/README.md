@@ -1,6 +1,6 @@
 # bench/: can a CPU-only server run headless OBS?
 
-L4 of the Relay Pro Max build. A reproducible benchmark that answers one question for Juan: can a server with
+L4 of the Relay Max build. A reproducible benchmark that answers one question for Juan: can a server with
 **no GPU** (the production TrueNAS) composite and x264-encode **landscape 1920x1080@30 and vertical 1080x1920@30**
 in real time with headless OBS, and how many cores does it take?
 
@@ -93,7 +93,7 @@ private, so the standard runner is a small shared VM. They are a regression sign
 Upstream OBS for Linux comes from the obsproject PPA (signed, key pinned in the workflow). The PPA currently
 ships **OBS 32.2**, not 33; the canvas API and the render/encode paths measured here are the same.
 
-Switch to CTD OBS once L1's image is published (`ghcr.io/itslimitlezz/relay-pro:max-sha-*`, OBS at
+Switch to CTD OBS once L1's image is published (`ghcr.io/itslimitlezz/relay-max:sha-*`, OBS at
 `/opt/ctd-obs/bin/obs`): `run.py --obs /opt/ctd-obs/bin/obs` inside the image. **Blocker today:** L1 builds CTD
 OBS with `-DENABLE_SCRIPTING=OFF`, and this harness drives OBS through a Python script. Either a bench build with
 scripting on, or a second driver (obs-websocket + the CTD vertical canvas' own config), is needed first.

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Smoke test for the Relay Pro Max image (the root Dockerfile). Used by .github/workflows/image.yml; runs locally too:
+# Smoke test for the Relay Max image (the root Dockerfile). Used by .github/workflows/image.yml; runs locally too:
 #
-#   image/test/smoke.sh relay-pro-max:ci
+#   image/test/smoke.sh relay-max:ci
 #
 # The container runs as it will in production: --shm-size 1g (CEF), --cap-drop ALL, no-new-privileges, uid 568.
 # 1. Relay alone: GET /healthz answers {"ok": true} with no "obs" (CTD OBS off means inert), and the entrypoint
@@ -18,7 +18,7 @@
 set -euo pipefail
 
 IMAGE="${1:?usage: smoke.sh <image>}"
-NAME="relay-pro-max-smoke-$$"
+NAME="relay-max-smoke-$$"
 HOST_PORT="${SMOKE_PORT:-18443}"
 RELAY_TIMEOUT="${SMOKE_RELAY_TIMEOUT:-180}"
 OBS_TIMEOUT="${SMOKE_OBS_TIMEOUT:-300}"
@@ -88,7 +88,7 @@ step "1. Relay starts; /healthz answers; CTD OBS is off"
 start_container
 wait_relay
 jq -e 'has("obs") | not' <<<"$(relay_health)" >/dev/null || fail "CTD OBS should be off (no \"obs\" on /healthz) without RELAY_PRO_OBS"
-cpu_line="$(grep -m1 '^\[relay-pro-max\] CPU:' <<<"$(docker logs "$NAME" 2>&1)" || true)"
+cpu_line="$(grep -m1 '^\[relay-max\] CPU:' <<<"$(docker logs "$NAME" 2>&1)" || true)"
 [ -n "$cpu_line" ] || fail "the entrypoint didn't log the CPU line"
 echo "$cpu_line"
 docker exec "$NAME" /opt/ctd-obs/bin/obs --version || fail "CTD OBS --version failed"

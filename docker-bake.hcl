@@ -1,15 +1,15 @@
-# Relay Pro Max's build (docker buildx bake): two targets, one image.
+# Relay Max's build (docker buildx bake): two targets, one image.
 #   ctd-obs  CTD OBS, built by ctd-obs's own Dockerfile (ctd-obs/server/Dockerfile, target ctd-obs): a FROM scratch
 #            stage holding /out/opt/ctd-obs (self-contained) and /out/usr/share/doc/ctd-obs. CTD OBS is built there
 #            only; this repository doesn't build it a second time.
 #   image    the root Dockerfile, with that stage passed in as its named context "ctd-obs".
 #
 #   git submodule update --init --recursive
-#   docker buildx bake --load                 # relay-pro-max:local
-#   TAG=relay-pro-max:ci docker buildx bake --load
+#   docker buildx bake --load                 # relay-max:local
+#   TAG=relay-max:ci docker buildx bake --load
 # CI (.github/workflows/image.yml) adds the cache settings and the revisions below.
 
-variable "TAG" { default = "relay-pro-max:local" }
+variable "TAG" { default = "relay-max:local" }
 variable "CTD_BUILD_COMMIT" { default = "" }
 variable "CTD_BUILD_DATE" { default = "" }
 # CTD OBS's version string and licence notices (its build context has no .git)
@@ -47,7 +47,7 @@ target "image" {
     CTD_BUILD_DATE   = CTD_BUILD_DATE
   }
   labels = {
-    "org.opencontainers.image.title"    = "Relay Pro Max"
+    "org.opencontainers.image.title"    = "Relay Max"
     "org.opencontainers.image.licenses" = "AGPL-3.0-only AND GPL-2.0-or-later"
   }
   tags = [TAG]

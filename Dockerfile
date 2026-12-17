@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 #
-# Relay Pro Max: CTD Relay + CTD Overlay (Relay Pro) and headless CTD OBS in one image (docs/PLAN.md).
+# Relay Max: CTD Relay + CTD Overlay (Relay Pro) and headless CTD OBS in one image (docs/PLAN.md).
 #
 # This follows relay-pro/Dockerfile (Relay-Pro `max`) stage for stage, paths prefixed with relay-pro/: Relay's web UI
 # + API, MediaMTX, FFmpeg, srtla_rec, cloudflared, Playwright Chromium, and Overlay as Relay's supervised child, on
@@ -12,11 +12,11 @@
 # ctd-obs stage in):
 #
 #   git submodule update --init --recursive
-#   docker buildx bake --load                      # -> relay-pro-max:local
+#   docker buildx bake --load                      # -> relay-max:local
 #
 # Without bake: build the stage first, then pass it in:
 #   docker build --target ctd-obs -f ctd-obs/server/Dockerfile -t ctd-obs-stage ctd-obs
-#   docker buildx build --build-context ctd-obs=docker-image://ctd-obs-stage -t relay-pro-max .
+#   docker buildx build --build-context ctd-obs=docker-image://ctd-obs-stage -t relay-max .
 #
 # amd64 first. It must run on CPUs without AVX2 (x86-64-v2 with AVX, e.g. Sandy Bridge Xeons): CI starts every
 # binary on an emulated Sandy Bridge (image/test/no-avx2.sh), and the entrypoint logs the CPU's features.
@@ -101,7 +101,7 @@ RUN set -eu; \
 # ---------------------------------------------------------------------------------------------------
 FROM ${NODE_IMAGE} AS runtime
 
-LABEL org.opencontainers.image.title="Relay Pro Max" \
+LABEL org.opencontainers.image.title="Relay Max" \
       org.opencontainers.image.description="CTD Relay, CTD Overlay and headless CTD OBS as one server: multistreaming, chat, overlays, shows and server-side production." \
       org.opencontainers.image.licenses="AGPL-3.0-only AND GPL-2.0-or-later"
 
@@ -170,7 +170,7 @@ COPY LICENSES/ /usr/share/doc/ctd-live-server-pro/LICENSES/
 COPY docs/LICENSES.md /usr/share/doc/ctd-live-server-pro/LICENSES.md
 
 # Logs the CPU's model and the features that matter (AVX2 or not, the x86-64 level) once at start, then runs CMD.
-COPY --chmod=755 image/entrypoint.sh /usr/local/bin/relay-pro-max-entrypoint
+COPY --chmod=755 image/entrypoint.sh /usr/local/bin/relay-max-entrypoint
 
 ARG CTD_BUILD_COMMIT=""
 ARG CTD_BUILD_DATE=""
@@ -183,7 +183,7 @@ USER 568:568
 # HTTP-01 + redirect · 8890/udp SRT · 5000/udp SRTLA
 # · 4848 CTD Overlay's own port: OBS opens overlays there (http://<server>:4848/o/…); overlay URLs are
 #   permanent, so it stays published (OVERLAY_PORT).
-# Not exposed: 1935 (RTMP: never published for Relay Pro Max, so `docker run -P` can't publish it either);
+# Not exposed: 1935 (RTMP: never published for Relay Max, so `docker run -P` can't publish it either);
 # 8090 (TUNNEL_PORT, cloudflared only); CTD OBS's 4860 (web) and 4455 (obs-websocket), loopback only.
 EXPOSE 8443 8080 8890/udp 5000/udp 4848
 VOLUME ["/data"]
@@ -194,5 +194,5 @@ HEALTHCHECK --interval=30s --timeout=10s --start-period=90s --retries=3 \
 
 # Plain SIGTERM goes to Node only (the entrypoint execs it), which ends lives and stops
 # FFmpeg/MediaMTX/Chromium/Overlay/CTD OBS itself.
-ENTRYPOINT ["/usr/bin/tini", "-s", "--", "/usr/local/bin/relay-pro-max-entrypoint"]
+ENTRYPOINT ["/usr/bin/tini", "-s", "--", "/usr/local/bin/relay-max-entrypoint"]
 CMD ["node", "dist/server/src/index.js"]

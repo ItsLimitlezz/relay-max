@@ -20,7 +20,7 @@ services:
     environment:
       TLS_MODE: self-signed
       TZ: UTC
-      # Relay Pro Max only: "1" starts CTD OBS inside the container. Empty = off.
+      # Relay Max only: "1" starts CTD OBS inside the container. Empty = off.
       RELAY_PRO_OBS: ${SIM_OBS:-}
       # Stand-in images only (max-stub-*): "1" makes the stand-in CTD OBS behave as on a server without a
       # graphics card (software rendering, vertical canvas off, landscape only), so Relay makes the

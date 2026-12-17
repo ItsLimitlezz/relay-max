@@ -1,20 +1,20 @@
 #!/bin/sh
-# Relay Pro Max's entrypoint (/usr/local/bin/relay-pro-max-entrypoint; tini runs it, it execs the CMD).
+# Relay Max's entrypoint (/usr/local/bin/relay-max-entrypoint; tini runs it, it execs the CMD).
 # Logs one line about the CPU before Relay starts: its model, the cores this container sees, the features that
 # decide what the software encoders and CEF can use, and the x86-64 level. The image must run without AVX2
 # (x86-64-v2 + AVX, e.g. Sandy Bridge Xeons); this line says at a glance which kind of machine a log came from.
-#   relay-pro-max-entrypoint <command…>      (the image's CMD: node dist/server/src/index.js)
-#   relay-pro-max-entrypoint --cpu-report    print the line and exit
+#   relay-max-entrypoint <command…>      (the image's CMD: node dist/server/src/index.js)
+#   relay-max-entrypoint --cpu-report    print the line and exit
 set -eu
 
 # The cpuinfo file is overridable for the tests only (image/test/entrypoint.test.sh).
-CPUINFO="${RELAY_PRO_MAX_CPUINFO:-/proc/cpuinfo}"
+CPUINFO="${RELAY_MAX_CPUINFO:-/proc/cpuinfo}"
 
 cpu_report() {
 	arch=$(uname -m)
 	cores=$(nproc 2>/dev/null || echo "?")
 	if [ ! -r "$CPUINFO" ]; then
-		echo "[relay-pro-max] CPU: ${arch}, ${cores} cores (no /proc/cpuinfo)"
+		echo "[relay-max] CPU: ${arch}, ${cores} cores (no /proc/cpuinfo)"
 		return 0
 	fi
 	model=$(sed -n 's/^model name[[:space:]]*:[[:space:]]*//p' "$CPUINFO" | head -n1)
@@ -41,10 +41,10 @@ cpu_report() {
 		fi
 		note=""
 		has avx2 || note=" (no AVX2: software encoding takes the AVX/SSE paths)"
-		echo "[relay-pro-max] CPU: ${model:-unknown}, ${cores} cores, ${level}; has:${found:- none}; lacks:${missing:- none}${note}"
+		echo "[relay-max] CPU: ${model:-unknown}, ${cores} cores, ${level}; has:${found:- none}; lacks:${missing:- none}${note}"
 		;;
 	*)
-		echo "[relay-pro-max] CPU: ${model:-unknown} (${arch}), ${cores} cores"
+		echo "[relay-max] CPU: ${model:-unknown} (${arch}), ${cores} cores"
 		;;
 	esac
 }
