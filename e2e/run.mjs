@@ -329,6 +329,41 @@ async function main() {
     return { summary: `landscape ${got(f.landscape)}, vertical ${got(f.vertical)}${from}` };
   });
 
+  // ---- 3s. the vertical canvas switched off live ------------------------------------------------------------------
+  // Only when CTD OBS makes the vertical (a GPU, or CTD_OBS_FRESH_VERTICAL_CANVAS=on): turning its vertical canvas off
+  // over obs-websocket (vendor aitum-vertical-canvas, set_enabled) must show in its /healthz within 5 s, and Relay must
+  // take the vertical input over (verticalFromLandscape running, the vertical feed online).
+  await steps.run('3s', "the vertical canvas switched off live: CTD OBS reports it and Relay makes the vertical", async (pending) => {
+    if (MODE !== 'image' || report.obs.vertical?.from !== 'ctd-obs') pending('CTD OBS has no vertical canvas on here (software rendering): nothing to switch off');
+    const password = fs.readFileSync(path.join(dataDir, 'obs-config', 'ws-password'), 'utf8').trim();
+    const t = Date.now();
+    const r = await obsSession(`ws://127.0.0.1:${obsWsPort}`, {
+      password,
+      requests: [{ requestType: 'CallVendorRequest', requestData: { vendorName: 'aitum-vertical-canvas', requestType: 'set_enabled', requestData: { enabled: false } } }],
+    });
+    const st = r.responses[0]?.requestStatus;
+    if (!st?.result) throw new Error(`set_enabled {enabled:false} failed: ${JSON.stringify(st)}`);
+    let lastHealth = null;
+    await until(async () => {
+      const x = await obsHealth().catch(() => null);
+      lastHealth = x;
+      return x?.verticalCanvas === false && x.outputs?.vertical === 'off' ? x : null;
+    }, Number(env.E2E_VERTICAL_SWITCH_MS ?? 5_000), "CTD OBS's /healthz: verticalCanvas false and the vertical output off").catch((err) => {
+      throw new Error(`${err.message}; last /healthz: ${JSON.stringify(lastHealth && { verticalCanvas: lastHealth.verticalCanvas, outputs: lastHealth.outputs, renderer: lastHealth.renderer })}; vendor answer: ${JSON.stringify(r.responses[0]?.responseData ?? null)}`);
+    });
+    const healthMs = Date.now() - t;
+    const v = await until(async () => {
+      const sys = await admin.raw('GET', '/api/system/obs').then((y) => (y.ok ? y.json() : null)).catch(() => null);
+      if (sys?.verticalFromLandscape?.state !== 'running') return null;
+      const x = await session();
+      const v = x.feeds.find((y) => y.feed === 'vertical');
+      return v?.online && v.video ? v : null;
+    }, 30_000, "Relay's verticalFromLandscape running and the vertical input online");
+    DIMS.vert = [v.video.width, v.video.height]; // the later steps expect Relay's vertical now
+    report.obs.vertical = { ...report.obs.vertical, switchedOffLive: true, from: 'relay' };
+    return { summary: `/healthz verticalCanvas false in ${(healthMs / 1000).toFixed(1)} s; Relay makes the vertical (${v.video.width}x${v.video.height}), online ${((Date.now() - t) / 1000).toFixed(1)} s after the switch` };
+  });
+
   // ---- 4. the restream ---------------------------------------------------------------------------------
   const dests = {};
   for (const feed of ['landscape', 'vertical']) {
