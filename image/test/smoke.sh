@@ -12,7 +12,8 @@
 #    canvas, the browser source, obs-websocket and x264 loaded.
 # 4. Over obs-websocket, with the password Relay wrote ($DATA_DIR/obs-config/ws-password): a browser source draws, and
 #    an encoder records (image/test/obs-check.mjs).
-# 5. docker stop: Relay stops cleanly (with CTD OBS) within the grace period.
+# 5. docker stop: Relay stops cleanly (with CTD OBS) within the grace period, and CTD OBS itself ended with code 0, no
+#    signal and no crash or core dump (image/test/obs-stop-check.sh reads the container log).
 # Never publishes a port beyond 127.0.0.1; no keys, no real platforms.
 set -euo pipefail
 
@@ -169,6 +170,8 @@ docker logs --tail 8 "$NAME" 2>&1
 echo "stopped in ${took}s, exit code ${code}"
 [ "$took" -lt 60 ] || fail "the container needed the whole grace period (killed, not stopped)"
 case "$code" in 0 | 143) ;; *) fail "the container exited with ${code} on docker stop" ;; esac
+# Relay's exit code says nothing about how CTD OBS ended: check its own end in the log.
+docker logs "$NAME" 2>&1 | "$HERE/obs-stop-check.sh" || fail "CTD OBS didn't stop cleanly (signal, core dump or non-zero exit)"
 endstep
 
 echo "smoke: OK"
