@@ -86,10 +86,13 @@ export class Procs {
     child.stderr?.setEncoding('utf8');
     child.stdout?.on('data', onData);
     child.stderr?.on('data', onData);
-    child.on('exit', (code, sig) => {
+    // The process is gone at 'exit' (stopAll and exited() go by that), but its stdout/stderr can still deliver
+    // output until 'close' (same code and signal): the log file ends there, or a late line is lost or throws
+    // "write after end".
+    child.on('exit', () => this.all.delete(child));
+    child.on('close', (code, sig) => {
       file.write(`--- exited code=${code} signal=${sig}\n`);
       file.end();
-      this.all.delete(child);
     });
     this.all.add(child);
     return child;
