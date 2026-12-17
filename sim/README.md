@@ -31,6 +31,17 @@ SIM_OBS=1 ./run-sim.sh <max image> 120
 `SIM_OBS=1` turns on CTD OBS inside the server (Relay Pro Max images). `SIM_KEEP=1` keeps the
 instance data and the test admin after the run. `SIM_ONLY=id,id` runs only the named checks.
 
+**Without a graphics card.** There CTD OBS sends landscape only (software rendering, vertical
+canvas off) and Relay makes the vertical input from the landscape one (relay-pro #15). The checks
+follow what CTD OBS itself reports: when it says so, the vertical input must be made by Relay
+(H.264 720x1280, not published by CTD OBS) and `obs-vertical-by-relay` checks it; otherwise that
+check is skipped and CTD OBS must publish both inputs, as before. The real CTD OBS decides by
+itself. A stand-in image (`max-stub-*`) is told with `SIM_NO_GPU=1`:
+
+```bash
+SIM_OBS=1 SIM_NO_GPU=1 ./run-sim.sh <max-stub image> 120
+```
+
 The script exits 0 and prints `RESULT: PASS` only when every check passes. Each run leaves
 `runs/<time>/out/report.txt`, `report-main.json`, `report-after-restart.json` and, under `host/`,
 the cleaned server log, CPU and memory samples and the container state.
