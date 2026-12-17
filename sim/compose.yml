@@ -49,6 +49,7 @@ services:
       SIM_OBS: ${SIM_OBS:-}
       SIM_OBS_MIN_FPS: ${SIM_OBS_MIN_FPS:-}
       SIM_CAMERA: ${SIM_CAMERA:-}
+      SIM_ONLY: ${SIM_ONLY:-}
     env_file:
       - ${SIM_RUN:?}/secrets/sim.env
     volumes:

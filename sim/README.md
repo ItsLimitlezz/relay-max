@@ -29,7 +29,8 @@ SIM_OBS=1 ./run-sim.sh <max image> 120
 ```
 
 `SIM_OBS=1` turns on CTD OBS inside the server (Relay Pro Max images). `SIM_KEEP=1` keeps the
-instance data and the test admin after the run. `SIM_ONLY=id,id` runs only the named checks.
+instance data and the test admin after the run. `SIM_ONLY=id,id` runs only the named checks:
+name the ones they build on too (such as `setup`), and a pass then says nothing about the rest.
 
 **With a camera.** `SIM_CAMERA=cam720` (needs `SIM_OBS=1`) shows a 1280x720, 30 fps camera in CTD OBS's
 scene for the whole soak. Without it the scene holds no camera, which costs far less than a show does:
