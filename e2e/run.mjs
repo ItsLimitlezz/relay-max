@@ -298,8 +298,21 @@ async function main() {
       // than tall and vertical taller than wide; the sizes are recorded and used for the later checks.
       if (!(f.landscape.video.width > f.landscape.video.height)) throw new Error(`landscape input is ${got(f.landscape)}: not landscape`);
       if (!(f.vertical.video.height > f.vertical.video.width)) throw new Error(`vertical input is ${got(f.vertical)}: not vertical`);
-      // Sizes asked for with CTD_OBS_FRESH_* (a fresh data dir) must be the sizes that arrive.
-      for (const [feed, key] of [['landscape', 'CTD_OBS_FRESH_LANDSCAPE'], ['vertical', 'CTD_OBS_FRESH_VERTICAL']]) {
+      // Where the vertical comes from. Without a graphics card (software rendering) CTD OBS's vertical canvas is off
+      // by default and Relay makes the vertical input from landscape (Relay-Pro #15): CTD OBS doesn't publish it, and
+      // Relay's verticalFromLandscape runs. With the canvas on, both come from CTD OBS as before.
+      const h = await obsHealth().catch(() => null);
+      const verticalByRelay = h?.verticalCanvas === false;
+      report.obs.vertical = { renderer: h?.renderer ?? null, verticalCanvas: h?.verticalCanvas ?? null, from: verticalByRelay ? 'relay' : 'ctd-obs' };
+      if (verticalByRelay) {
+        const sys = await admin.raw('GET', '/api/system/obs').then((r) => (r.ok ? r.json() : null)).catch(() => null);
+        if (sys?.verticalFromLandscape?.state !== 'running') throw new Error(`CTD OBS's vertical canvas is off, but Relay's verticalFromLandscape is ${JSON.stringify(sys?.verticalFromLandscape ?? null)}, not running`);
+        const local = await admin.raw('GET', `/api/obs-local/${PROFILE}`).then(async (r) => (r.ok ? (await r.json()).inputs : null)).catch(() => null);
+        if (local?.vertical?.publishing === true) throw new Error('CTD OBS publishes the vertical input although its vertical canvas is off');
+      }
+      // Sizes asked for with CTD_OBS_FRESH_* (a fresh data dir) must be the sizes that arrive (the vertical only when
+      // CTD OBS makes it).
+      for (const [feed, key] of [['landscape', 'CTD_OBS_FRESH_LANDSCAPE'], ...(verticalByRelay ? [] : [['vertical', 'CTD_OBS_FRESH_VERTICAL']])]) {
         const want = /^(\d+)x(\d+)$/.exec(process.env[key] ?? '');
         if (want && (f[feed].video.width !== Number(want[1]) || f[feed].video.height !== Number(want[2]))) {
           throw new Error(`${feed} input is ${got(f[feed])}, expected ${want[0]} (${key})`);
@@ -312,7 +325,8 @@ async function main() {
       if (f.vertical.video.width !== DIMS.vert[0] || f.vertical.video.height !== DIMS.vert[1]) throw new Error(`vertical input is ${got(f.vertical)}, expected ${DIMS.vert.join('x')}`);
     }
     report.feeds = s.feeds;
-    return { summary: `landscape ${got(f.landscape)}, vertical ${got(f.vertical)}` };
+    const from = report.obs.vertical?.from === 'relay' ? ' (made by Relay from landscape: no vertical canvas in CTD OBS)' : '';
+    return { summary: `landscape ${got(f.landscape)}, vertical ${got(f.vertical)}${from}` };
   });
 
   // ---- 4. the restream ---------------------------------------------------------------------------------
