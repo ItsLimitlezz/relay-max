@@ -1,0 +1,27 @@
+image: relay-pro:max-local-a38319c
+run:   runs/20261217-182303
+relay healthy after 5 s
+PASS sealed         Nothing outside is reachable from the test network :: two outside connections and one outside name lookup all failed, as they must
+PASS health         Server answers its health check :: version 0.2.120, studio=running, obs=running
+PASS setup          First-run setup creates the admin with the one-time code :: wrong code refused (403), right code made the admin, second setup refused (409)
+PASS auth           Sign-out, sign-in and the signed-out wall :: signed in as an admin; signed-out read 401; change without CSRF token 403
+PASS ingest         OBS setup lists RTMP, SRT and SRTLA addresses for both feeds :: RTMP on 1935, SRT on (port 8890), SRTLA on (port 5000)
+PASS sink           Simulated platform starts (local MediaMTX, any publisher) :: listening for RTMP on port 1935 inside the test network only
+PASS destinations   Two Custom RTMP destinations point at the simulated platform :: 2 destinations, both Custom RTMP to the simulated platform
+PASS defaults       Fresh-instance defaults; auto go-live is off before OBS starts sending :: session offline; auto go-live default is off; test mode default is off; left untouched, because off is the required default when CTD OBS is on
+PASS feeds-rtmp     Simulated OBS sends landscape and vertical over RTMP :: landscape fed by CTD OBS in the server, vertical made by Relay from it, nothing sent from here: landscape h264 1280x720@? + aac 4603 kbps; vertical h264 720x1280@? + aac 4097 kbps
+PASS go-live        Session goes live and both destinations reach "live" :: live after 5.1 s; session status live
+PASS soak           Stays live for 30 s with steady frame rate and no reconnects :: 10 samples: lowest 31.4 fps, lowest speed 1.06x, average 4267 kbps per destination, 0 reconnects; CTD OBS itself: 30 to 30 fps, cpu up to 24.9, 0 skipped frames, 0 restarts
+PASS stop           Stop ends the session and the platform stops receiving :: session offline; destination phases idle; simulated platform receives nothing
+PASS feed-starts    Both inputs reach their bitrate in each of 6 starts :: landscape 4538, 4538, 4538, 4538, 4612, 4541; vertical 4036, 4036, 4036, 4040, 4101, 4038 kbps
+-- main: 13 passed, 0 failed, 0 skipped
+restarting the relay container to check that settings survive
+-- after-restart: 0 passed, 0 failed, 0 skipped
+-- server-log: 0 passed, 0 failed, 0 skipped
+
+relay container: oom=false restarts=0 exit=0 | kernel bad events: 5
+relay cpu: avg 184% peak 285% over 37 samples (100% = one core)
+relay memory, last sample: 571MiB / 10GiB
+warning or error lines in the relay log: 11
+report: runs/20261217-182303/out/report.txt
+RESULT: PASS

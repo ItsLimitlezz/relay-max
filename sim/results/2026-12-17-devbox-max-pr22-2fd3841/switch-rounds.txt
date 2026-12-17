@@ -1,0 +1,21 @@
+harness 2fd3841; routes out of the sealed network: 0
+a38319c after=0 round=1 exit=0 back=9.0 healthz=0.1
+2fd3841 after=0 round=1 exit=0 back=3.9 healthz=0.1
+a38319c after=10000 round=1 exit=0 back=4.7 healthz=0.1
+2fd3841 after=10000 round=1 exit=0 back=3.9 healthz=0.1
+a38319c after=0 round=2 exit=0 back=6.0 healthz=0.4
+2fd3841 after=0 round=2 exit=0 back=4.2 healthz=0.4
+a38319c after=10000 round=2 exit=0 back=5.0 healthz=0.1
+2fd3841 after=10000 round=2 exit=0 back=3.9 healthz=0.1
+a38319c after=0 round=3 exit=0 back=5.0 healthz=0.1
+2fd3841 after=0 round=3 exit=0 back=3.9 healthz=0.1
+a38319c after=10000 round=3 exit=0 back=5.0 healthz=0.1
+2fd3841 after=10000 round=3 exit=0 back=3.9 healthz=0.1
+a38319c after=0 round=4 exit=0 back=5.2 healthz=0.1
+2fd3841 after=0 round=4 exit=0 back=3.1 healthz=0.3
+a38319c after=10000 round=4 exit=0 back=5.0 healthz=0.1
+2fd3841 after=10000 round=4 exit=0 back=3.9 healthz=0.1
+a38319c after=0 round=5 exit=0 back=5.0 healthz=0.1
+2fd3841 after=0 round=5 exit=0 back=4.1 healthz=0.3
+a38319c after=10000 round=5 exit=0 back=5.0 healthz=0.1
+2fd3841 after=10000 round=5 exit=0 back=4.0 healthz=0.1

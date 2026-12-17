@@ -1,0 +1,24 @@
+image: relay-pro:max-local-2fd3841
+run:   runs/20261217-223755
+relay healthy after 5 s
+PASS sealed         Nothing outside is reachable from the test network :: two outside connections and one outside name lookup all failed, as they must
+PASS health         Server answers its health check :: version 0.2.120, studio=running, obs=running
+PASS setup          First-run setup creates the admin with the one-time code :: wrong code refused (403), right code made the admin, second setup refused (409)
+PASS auth           Sign-out, sign-in and the signed-out wall :: signed in as an admin; signed-out read 401; change without CSRF token 403
+PASS ingest         OBS setup lists RTMP, SRT and SRTLA addresses for both feeds :: RTMP on 1935, SRT on (port 8890), SRTLA on (port 5000)
+PASS sink           Simulated platform starts (local MediaMTX, any publisher) :: listening for RTMP on port 1935 inside the test network only
+PASS destinations   Two Custom RTMP destinations point at the simulated platform :: 2 destinations, both Custom RTMP to the simulated platform
+PASS defaults       Fresh-instance defaults; auto go-live is off before OBS starts sending :: session offline; auto go-live default is off; test mode default is off; left untouched, because off is the required default when CTD OBS is on
+PASS feeds-rtmp     Simulated OBS sends landscape and vertical over RTMP :: landscape fed by CTD OBS in the server, vertical made by Relay from it, nothing sent from here: landscape h264 1280x720@? + aac 4529 kbps; vertical h264 720x1280@? + aac 4028 kbps
+PASS feed-starts    Both inputs reach their bitrate in each of 30 starts :: landscape 4541, 4538, 4543, 4545, 4545, 4619, 4618, 4545, 4543, 4541, 4618, 4545, 4616, 4545, 4543, 4536, 4543, 4536, 4543, 4548, 4545, 4545, 4545, 4545, 4545, 4545, 4543, 4541, 4591, 4600; vertical 4038, 4030, 4038, 4108, 4038, 4038, 4106, 3971, 4038, 4038, 4038, 4038, 4040, 4040, 4038, 4032, 4038, 4032, 4042, 4043, 4040, 4043, 4038, 4043, 4038, 4043, 4036, 4106, 4006, 4026 kbps
+-- main: 10 passed, 0 failed, 0 skipped
+restarting the relay container to check that settings survive
+-- after-restart: 0 passed, 0 failed, 0 skipped
+-- server-log: 0 passed, 0 failed, 0 skipped
+
+relay container: oom=false restarts=0 exit=0 | kernel bad events: 8
+relay cpu: avg 155% peak 256% over 133 samples (100% = one core)
+relay memory, last sample: 555.6MiB / 10GiB
+warning or error lines in the relay log: 32
+report: runs/20261217-223755/out/report.txt
+RESULT: PASS
