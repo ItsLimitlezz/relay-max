@@ -99,6 +99,8 @@ E2E_IMAGE=relay-pro:local node run.mjs   # mode 2: a built image (docker run --n
 | `E2E_TIMEOUT_SEC` | `600` | the whole run |
 | `E2E_ARTIFACTS` | `artifacts/<mode>` | where the report goes |
 | `E2E_KEEP_MEDIA` | `0` | `1`: keep the sink recordings (`sinks/*.ts`) |
+| `E2E_VERTICAL_SWITCH_MS` | `5000` | step 3s: how long CTD OBS's `/healthz` may take to report the vertical canvas off |
+| `E2E_VERTICAL_SWITCH_AFTER_MS` | `0` | step 3s: switch the vertical canvas off only once both inputs have been online this long (`0`: in CTD OBS's first seconds; `10000`: later in a show, another path in Relay) |
 
 Every port is a free random one, and the data dir is a fresh temp dir, deleted afterwards. Mode 2
 mounts it at `/data` and runs the container as the current user. Nothing listens on 1935.
