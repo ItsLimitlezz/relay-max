@@ -22,6 +22,10 @@ services:
       TZ: UTC
       # Relay Pro Max only: "1" starts CTD OBS inside the container. Empty = off.
       RELAY_PRO_OBS: ${SIM_OBS:-}
+      # Stand-in images only (max-stub-*): "1" makes the stand-in CTD OBS behave as on a server without a
+      # graphics card (software rendering, vertical canvas off, landscape only), so Relay makes the
+      # vertical input. The real CTD OBS decides this by itself and ignores the variable. Empty = off.
+      CTD_OBS_STUB_NO_GPU: ${SIM_NO_GPU:-}
     volumes:
       - ${SIM_RUN:?}/data:/data
     networks: [sealed]

@@ -3,6 +3,8 @@
 #
 #   ./run-sim.sh [image] [soak seconds]
 #   SIM_OBS=1 ./run-sim.sh ghcr.io/itslimitlezz/relay-pro:max-sha-xxxxxxx 120     (Relay Pro Max)
+#   SIM_OBS=1 SIM_NO_GPU=1 ./run-sim.sh ghcr.io/itslimitlezz/relay-pro:max-stub-sha-xxxxxxx 120
+#       (a stand-in image only: as on a server without a graphics card, Relay makes the vertical input)
 #
 # Every run gets its own folder under runs/<time>/ : a fresh data folder, a throwaway admin made up
 # here (mode 0600 in runs/<time>/secrets, never printed), the report and the cleaned server log.
