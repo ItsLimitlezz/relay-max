@@ -206,6 +206,11 @@ jobs:
         env:
           E2E_MODE: image
           E2E_IMAGE: ${{ steps.which.outputs.ref }}
+          # A light CTD OBS profile for the 2-core runner (a fresh data dir only; the image's defaults are unchanged)
+          CTD_OBS_FRESH_LANDSCAPE: 960x540
+          CTD_OBS_FRESH_VERTICAL: 540x960
+          CTD_OBS_FRESH_FPS: '25'
+          CTD_OBS_FRESH_X264_PRESET: superfast
         run: |
           echo "Image: $E2E_IMAGE (${{ steps.which.outputs.kind }})" | tee -a "$GITHUB_STEP_SUMMARY"
           node run.mjs

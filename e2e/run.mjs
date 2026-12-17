@@ -123,6 +123,9 @@ async function main() {
     relayEnv.RELAY_PRO_OBS_CMD = launcher;
   }
   if (MODE === 'image') {
+    // CTD OBS's fresh-profile settings (canvas sizes, fps, bitrates, x264 preset; ctd-obs-plugin #85), passed through
+    // when set: the E2E workflow uses a light profile on its 2-core runner. Relay passes CTD_OBS_* on to the child.
+    for (const [k, v] of Object.entries(process.env)) if (k.startsWith('CTD_OBS_FRESH_') && v) relayEnv[k] = v;
     delete relayEnv.CTD_OBS_COMMAND; // the image's own CTD OBS
     delete relayEnv.CTD_OBS_STUB_SIZE;
   }
@@ -295,6 +298,13 @@ async function main() {
       // than tall and vertical taller than wide; the sizes are recorded and used for the later checks.
       if (!(f.landscape.video.width > f.landscape.video.height)) throw new Error(`landscape input is ${got(f.landscape)}: not landscape`);
       if (!(f.vertical.video.height > f.vertical.video.width)) throw new Error(`vertical input is ${got(f.vertical)}: not vertical`);
+      // Sizes asked for with CTD_OBS_FRESH_* (a fresh data dir) must be the sizes that arrive.
+      for (const [feed, key] of [['landscape', 'CTD_OBS_FRESH_LANDSCAPE'], ['vertical', 'CTD_OBS_FRESH_VERTICAL']]) {
+        const want = /^(\d+)x(\d+)$/.exec(process.env[key] ?? '');
+        if (want && (f[feed].video.width !== Number(want[1]) || f[feed].video.height !== Number(want[2]))) {
+          throw new Error(`${feed} input is ${got(f[feed])}, expected ${want[0]} (${key})`);
+        }
+      }
       DIMS.land = [f.landscape.video.width, f.landscape.video.height];
       DIMS.vert = [f.vertical.video.width, f.vertical.video.height];
     } else {
