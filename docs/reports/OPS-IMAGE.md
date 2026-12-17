@@ -46,3 +46,11 @@ After access is fixed: re-run the Publish job on run 49863000012 (or dispatch Im
 - Image run for `67e8fa6` (https://github.com/ItsLimitlezz/ctd-live-server-pro/actions/runs/49881560977): build, no-AVX2, smoke and Launcher pass; Publish fails with the same `write_package` denial (19:24 UTC).
 - Still needed: the package owner adds `ctd-live-server-pro` with Write under the `relay-pro` package's Manage Actions access. Then re-run the failed Publish job of run 49881560977, confirm the tag and its CTD OBS label, and message the Mac Runner and Lester.
 - L1 will follow with a ctd-obs pin PR (Lucia's #85 plus a light CI profile), which will produce a later max-sha.
+
+## Update 2026-12-16 19:31 UTC: published
+- After the package access change, Publish for `67e8fa6` succeeded on attempt 2 of run 49881560977 (https://github.com/ItsLimitlezz/ctd-live-server-pro/actions/runs/49881560977), finished 19:31:22 UTC. "Published = tested" passed (image id `sha256:c30d003f9fcc...`).
+- Tag: `ghcr.io/itslimitlezz/relay-pro:max-sha-67e8fa6` (main `67e8fa6`, relay-pro `b92b6c4`, ctd-obs `8a69100`).
+- Label: `org.opencontainers.image.title` = "Relay Pro Max"; description names headless CTD OBS; the Dockerfile takes CTD OBS from ctd-obs's own stage (real build, not the stand-in).
+- Not checked: an anonymous registry request returns 401 (package is private), so the tag was confirmed from the job log, not by pulling.
+- Mac Runner and Lester were sent the tag and the `run-sim.sh <tag> 600` / `SIM_OBS=1` request.
+- A later `max-sha` is expected after L1's ctd-obs pin PR (Lucia's #85 and a light CI profile).
