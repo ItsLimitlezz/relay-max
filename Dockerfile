@@ -120,6 +120,11 @@ ENV NODE_ENV=production \
     CTD_IN_CONTAINER=1 \
     NPM_CONFIG_UPDATE_NOTIFIER=false
 
+# This image is Relay Max: Relay, Overlay and the video engine (CTD OBS, under /opt/ctd-obs). Relay is one codebase
+# for Relay Pro and Relay Max and asks only this (relay-pro: docs/relay-pro/OBS.md, "Relay Pro or Relay Max"). Without
+# it the same Relay is Relay Pro: no engine, no /obs/, nothing of it on any page. Not for a person to change.
+ENV RELAY_EDITION=max
+
 # tini: PID 1 that forwards signals and reaps FFmpeg/MediaMTX/srtla_rec/cloudflared/Chromium/Overlay children.
 RUN apt-get update \
  && apt-get install -y --no-install-recommends tini ca-certificates fonts-liberation fonts-noto-color-emoji \

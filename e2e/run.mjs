@@ -107,6 +107,9 @@ async function main() {
     MEDIAMTX_BIN: MEDIAMTX, FFMPEG_BIN: FFMPEG,
     WEB_DIR: path.join(dataDir, 'no-web'), // the API is what's tested; the SPA would answer unknown paths
     LOG_LEVEL: 'info',
+    // This Relay is Relay Max (the image sets it itself; from source it is said here). Without it Relay is Relay Pro
+    // and has no CTD OBS at all.
+    RELAY_EDITION: 'max',
     // Server mode (contract): Relay supervises CTD OBS when it knows how. Harmless for a Relay that doesn't.
     RELAY_PRO_OBS: '1',
     CTD_OBS_COMMAND: `${process.execPath} ${obsCmd}`,
