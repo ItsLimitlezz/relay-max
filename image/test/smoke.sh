@@ -88,6 +88,11 @@ step "1. Relay starts; /healthz answers; CTD OBS is off"
 start_container
 wait_relay
 jq -e 'has("obs") | not' <<<"$(relay_health)" >/dev/null || fail "CTD OBS should be off (no \"obs\" on /healthz) without RELAY_PRO_OBS"
+# The image says which product it is (ENV RELAY_EDITION=max), and Relay's page carries the name and the tag.
+[ "$(docker exec "$NAME" printenv RELAY_EDITION 2>/dev/null)" = "max" ] || fail "the image doesn't set RELAY_EDITION=max: Relay would run as Relay Pro, with no CTD OBS"
+page="$(curl -fsS --max-time 5 "http://127.0.0.1:${HOST_PORT}/" 2>/dev/null || true)"
+grep -q 'name="relay-edition" content="max"' <<<"$page" || fail "Relay's page doesn't say it is Relay Max (no relay-edition tag)"
+grep -q '<title>Relay Max</title>' <<<"$page" || fail "Relay's page isn't titled Relay Max"
 cpu_line="$(grep -m1 '^\[relay-max\] CPU:' <<<"$(docker logs "$NAME" 2>&1)" || true)"
 [ -n "$cpu_line" ] || fail "the entrypoint didn't log the CPU line"
 echo "$cpu_line"
