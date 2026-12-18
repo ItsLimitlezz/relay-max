@@ -27,7 +27,7 @@ services:
   ctd-live-server-pro-test:
     # A Max test build, pinned to one commit. Never :latest. Never a :max-stub-sha-<short> build
     # either: those carry a stand-in for CTD OBS, not CTD OBS.
-    image: ghcr.io/itslimitlezz/relay-pro:max-sha-<short>
+    image: ghcr.io/itslimitlezz/relay-max:sha-<short>
     # The image's own user. The data folder must belong to it (step 3 above).
     user: "568:568"
     restart: unless-stopped

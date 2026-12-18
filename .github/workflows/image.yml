@@ -1,9 +1,9 @@
-# Relay Pro Max's image: the root Dockerfile + ctd-obs's own CTD OBS stage (docker-bake.hcl) -> ghcr.io/itslimitlezz/relay-pro.
+# Relay Max's image: the root Dockerfile + ctd-obs's own CTD OBS stage (docker-bake.hcl) -> ghcr.io/itslimitlezz/relay-max.
 #   pull request    -> checks; build amd64 (not pushed); no-AVX2 check; smoke test
-#   push to main    -> the same, then the publish job pushes :max-sha-<short commit>
+#   push to main    -> the same, then the publish job pushes :sha-<short commit>
 #   run by hand     -> the same; it publishes only when run on main
 # amd64 only for now (arm64 later). Never :latest: Relay Pro's own releases (relay-pro, tag v*) own :latest and :X.Y.Z;
-# this repository owns the :max-sha-* line (Relay-Pro's stand-in test builds are :max-stub-sha-*).
+# this package is Relay Max's own (Relay-Pro's stand-in test builds are relay-pro:max-stub-sha-*).
 #
 # Rights: only the publish job can write packages, only on main, only after the checks and the tested build pass. The
 # jobs that run the pull request's own Dockerfile and scripts have read access only. Every action is pinned by SHA.
@@ -31,7 +31,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
-  IMAGE_LOCAL: relay-pro-max:ci
+  IMAGE_LOCAL: relay-max:ci
 
 jobs:
   checks:
@@ -149,7 +149,7 @@ jobs:
           id=$(docker image inspect -f '{{.Id}}' "$IMAGE_LOCAL")
           echo "image_id=${id}" >> "$GITHUB_OUTPUT"
           {
-            echo "### Relay Pro Max image (amd64)"
+            echo "### Relay Max image (amd64)"
             echo ""
             echo "| | |"
             echo "| --- | --- |"
@@ -170,7 +170,7 @@ jobs:
         run: image/test/smoke.sh "$IMAGE_LOCAL"
 
   publish:
-    name: Publish :max-sha-${{ needs.image.outputs.short }}
+    name: Publish relay-max:sha-${{ needs.image.outputs.short }}
     needs: [checks, image]
     if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-24.04
@@ -187,7 +187,7 @@ jobs:
 
       - name: Image name
         id: name
-        run: echo "tag=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/relay-pro:max-sha-${{ needs.image.outputs.short }}" >> "$GITHUB_OUTPUT"
+        run: echo "tag=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/relay-max:sha-${{ needs.image.outputs.short }}" >> "$GITHUB_OUTPUT"
 
       - name: Free disk space
         run: |

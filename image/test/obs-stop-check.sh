@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Did CTD OBS stop cleanly? Reads a Relay Pro Max container's log (docker logs) on stdin, after a docker stop of a
+# Did CTD OBS stop cleanly? Reads a Relay Max container's log (docker logs) on stdin, after a docker stop of a
 # container that ran CTD OBS (RELAY_PRO_OBS=1). Used by image/test/smoke.sh; tested by obs-stop-check.test.sh.
 #
 #   docker logs <container> 2>&1 | image/test/obs-stop-check.sh

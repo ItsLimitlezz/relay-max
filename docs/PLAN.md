@@ -1,5 +1,7 @@
 # RELAY PRO MAX: CTD OBS + Relay Pro in one (working name)
 
+> **Phase 1 plan, kept as it was written.** The product is named **Relay Max** since 2026-12-17, and its image is `ghcr.io/itslimitlezz/relay-max`. Phase 2 is in the hub: `team/plans/RELAY-MAX.md`.
+
 **Owner:** CTO · **Asked by:** Juan, 2026-12-16 ("integrate OBS and CTD Relay PRO in 1. We will call it RELAY PRO MAX for now")
 **Status: BUILDING (Juan, 2026-12-16: "Make a swarm and BUILD IT RIGHT NOW. Stop at nothing until its ready.")** The input round is skipped; Lester and Lucia build in parallel against the contract below, each with their own agents. This is the ROADMAP **End goal: CTD Server**, now with a name and a start date.
 

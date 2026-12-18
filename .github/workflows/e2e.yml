@@ -1,4 +1,4 @@
-# End-to-end test of CTD Live Server Pro (Relay Pro Max): e2e/README.md.
+# End-to-end test of CTD Live Server Pro (Relay Max): e2e/README.md.
 #
 #   unit          the CTD OBS stub's contract surface + redaction (seconds)
 #   mode 1        Relay Pro from source (the relay-pro submodule) + the CTD OBS stub
@@ -28,7 +28,7 @@ on:
         required: false
         default: ""
       image:
-        description: "Mode 2: an image to test instead of building one (e.g. ghcr.io/itslimitlezz/relay-pro:max-sha-abc1234)"
+        description: "Mode 2: an image to test instead of building one (e.g. ghcr.io/itslimitlezz/relay-max:sha-abc1234)"
         required: false
         default: ""
       strict:

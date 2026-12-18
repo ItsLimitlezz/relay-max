@@ -1,6 +1,8 @@
-# CTD Live Server Pro
+# Relay Max
 
-**CTD OBS + Relay Pro (Relay + Overlay) as one product.** It runs remote and just works. Working name during the build: *Relay Pro Max*.
+**Relay, Overlay and OBS as one app on the server, run from the browser.** For shows with no OBS computer. It runs remote and just works. Relay Pro (Relay and Overlay, with OBS on your own computer) ships next to it.
+
+It was called Relay Pro Max while phase 1 was built; old reports and the phase 1 plan (`docs/PLAN.md`) keep that name. This repository is still named ctd-live-server-pro.
 
 This repo pulls in everything it needs and holds the glue: the one image, the supervisor wiring, the end-to-end tests and the deploy files.
 
@@ -30,7 +32,7 @@ git submodule update --remote   # move both to their branch heads
 
 ## Rules
 - **Ports:** 443/80, 8890/udp SRT (encrypted), 5000/udp SRTLA. 1935 is never published and never forwarded. obs-websocket (4455) and CTD OBS Web (4860) are loopback only, never published.
-- **Images:** `ghcr.io/itslimitlezz/relay-pro:max-sha-<short>` is the product image with the real CTD OBS (built here, amd64 only; not built yet). Relay Pro's own test builds with a stand-in for CTD OBS are `:max-stub-sha-<short>`. Never `:latest` for either. No image is called ready before the sealed simulation (`sim/`) has passed on it.
+- **Images:** `ghcr.io/itslimitlezz/relay-max:sha-<short>` is the product image with the real CTD OBS (built here, amd64 only); a released version will be `relay-max:<version>`. Relay Pro's own test builds with a stand-in for CTD OBS are `ghcr.io/itslimitlezz/relay-pro:max-stub-sha-<short>`. Never `:latest` for either. No image is called ready before the sealed simulation (`sim/`) has passed on it.
 - **Never commit:** server addresses, keys, tokens, pairing codes. Use `relay.example.com`.
 - **Prod** (the production install, the one that runs the real shows): deploys only with Juan, while nothing is live; TrueNAS changes on the Apps page only. A test install never reads or opens prod, and has no platform account and no destination on a real platform.
 - **Licences:** CTD OBS is GPL-2.0-or-later. Relay and Overlay are AGPL-3.0-only. Our reading: they are separate programs in one image, each with its source published. [docs/LICENSES.md](docs/LICENSES.md) (to be completed when the CTD OBS stage lands).

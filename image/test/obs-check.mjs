@@ -1,4 +1,4 @@
-// Run inside the Relay Pro Max container by image/test/smoke.sh (docker exec -i … node --input-type=module -), against
+// Run inside the Relay Max container by image/test/smoke.sh (docker exec -i … node --input-type=module -), against
 // the CTD OBS that Relay Pro supervises. Over obs-websocket, with the password Relay wrote for it:
 //   1. a browser source showing a solid colour really draws (CEF, headless, Xvfb, no GPU): screenshot, pixel check;
 //   2. an encoder runs: a short recording (software x264), then its file is checked non-empty.

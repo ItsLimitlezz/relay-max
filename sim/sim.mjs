@@ -1193,7 +1193,7 @@ test('srtla', 'SRTLA receiver is up and every feed has a bonded address', async 
 
 test('srtla-send', 'Bonded send over several links', async () => skip('the image has no bonded sender (srtla_send), so this is not simulated; plain SRT covers the same key and passphrase path'));
 
-test('obs-in-server', 'CTD OBS inside the server (Relay Pro Max only)', async () => {
+test('obs-in-server', 'CTD OBS inside the server (Relay Max only)', async () => {
   const h = (await http('GET', '/healthz', undefined, { auth: false })).json ?? {};
   const page = await http('GET', '/obs/');
   if (!('obs' in h)) skip(`not a Max image: the health check has no "obs" field (/obs/ answers HTTP ${page.status})`);

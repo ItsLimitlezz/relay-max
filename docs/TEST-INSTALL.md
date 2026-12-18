@@ -16,7 +16,7 @@ runbook never opens it, never reads it and never changes it.
 ## Where things stand
 
 - **No Max image is built yet.** The product image is
-  `ghcr.io/itslimitlezz/relay-pro:max-sha-<short>`: built from this repository, x86-64 (amd64)
+  `ghcr.io/itslimitlezz/relay-max:sha-<short>`: built from this repository, x86-64 (amd64)
   only, with the real CTD OBS inside. `<short>` is the 7-character commit it was built from.
 - Relay Pro's own test builds are `:max-stub-sha-<short>`. They carry a **stand-in** for CTD OBS,
   not CTD OBS. This runbook is not for them: a stand-in build can never be called ready with it.
@@ -64,7 +64,7 @@ install. See [`sim/README.md`](../sim/README.md), "Not covered".
 | | Prod | This test |
 | --- | --- | --- |
 | App name | `<prod-app>`: write down what the Apps page shows | `ctd-live-server-pro-test` |
-| Image | `ghcr.io/itslimitlezz/relay-pro:<prod-tag>`: write down what the Apps page shows | `ghcr.io/itslimitlezz/relay-pro:max-sha-<short>` |
+| Image | `ghcr.io/itslimitlezz/relay-pro:<prod-tag>`: write down what the Apps page shows | `ghcr.io/itslimitlezz/relay-max:sha-<short>` |
 | Dataset | `<prod-dataset>`: write down what the Apps page shows | `<pool>/apps/ctd-live-server-pro-test` (new, empty) |
 | Host ports | Its own. The Apps page lists them | 31443/tcp and 31890/udp only |
 | Router | Its own forwards | **Nothing.** LAN only |
@@ -93,7 +93,7 @@ own computer (B).
 ```sh
 # Paste block 0: once per terminal window. Replace <short> first. Nothing here is committed.
 SHORT='<short>'                         # the 7-character commit of the Max image to test
-IMAGE="ghcr.io/itslimitlezz/relay-pro:max-sha-${SHORT}"
+IMAGE="ghcr.io/itslimitlezz/relay-max:sha-${SHORT}"
 TEST='https://127.0.0.1:31443'          # A: on the Docker host, or through the SSH tunnel (step 2A)
 # TEST='https://<NAS-LAN-address>:31443'  # B: use this line instead, with the NAS's LAN address
 filled() { case "$1" in '' | *'<'*) echo "Replace the placeholder in angle brackets first. Nothing was done."; return 1 ;; esac; }
@@ -360,7 +360,7 @@ is sealed. On the test install Test mode stays **on**, and **Go live** is never 
 
 ## What to write down
 
-- The image tag tested (`max-sha-<short>`), and A or B.
+- The image tag tested (`relay-max:sha-<short>`), and A or B.
 - Step 1: `RESULT: PASS` or `FAIL`, and the last lines the script printed.
 - Pass or fail for each check in steps 4 and 5.
 - CTD OBS's fps, CPU and skipped frames, and the container's CPU and memory (A:

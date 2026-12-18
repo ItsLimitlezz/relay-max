@@ -83,7 +83,7 @@ git submodule update --init relay-pro
 cd e2e && npm ci
 npm test                                 # the stub's contract surface (seconds)
 node run.mjs                             # mode 1: Relay Pro from source (~1 min)
-E2E_IMAGE=relay-pro:local node run.mjs   # mode 2: a built image (docker run --network host)
+E2E_IMAGE=relay-max:local node run.mjs   # mode 2: a built image (docker run --network host)
 ```
 
 | Setting | Default | |

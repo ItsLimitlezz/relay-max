@@ -53,7 +53,7 @@ Going back is that tag together with the snapshot from step 2.
 | | Image |
 | --- | --- |
 | Before (prod today) | `ghcr.io/itslimitlezz/relay-pro:<prod-tag>` |
-| After | `ghcr.io/itslimitlezz/relay-pro:max-sha-<short>`: the build that passed the sealed simulation and the test install |
+| After | `ghcr.io/itslimitlezz/relay-max:sha-<short>`: the build that passed the sealed simulation and the test install |
 
 Never `:latest`, and never a `:max-stub-sha-<short>` build (those carry a stand-in for CTD OBS).
 
@@ -63,7 +63,7 @@ Never `:latest`, and never a `:max-stub-sha-<short>` build (those carry a stand-
   the next hour. Lester runs it.
 - **TrueNAS changes on the web UI only:** the Apps page, and the Datasets page for the snapshot.
   Never in a shell.
-- Only a `max-sha-<short>` that passed the sealed simulation and every step of the
+- Only a `relay-max:sha-<short>` that passed the sealed simulation and every step of the
   [test install](TEST-INSTALL.md) runbook.
 
 ## The move (TrueNAS)
@@ -74,7 +74,7 @@ Never `:latest`, and never a `:max-stub-sha-<short>` build (those carry a stand-
    `pre-live-server-pro-<yyyy-mm-dd>`. This is what going back restores.
 3. **Change two lines.** Apps → `<prod-app>` → **Edit** (the YAML):
    - the `image:` line, from `ghcr.io/itslimitlezz/relay-pro:<prod-tag>` to
-     `ghcr.io/itslimitlezz/relay-pro:max-sha-<short>`;
+     `ghcr.io/itslimitlezz/relay-max:sha-<short>`;
    - `stop_grace_period:` to `60s`. CTD OBS needs up to 30 seconds to quit, and with it on Relay
      forces its own exit after 58 seconds. With less than 60 seconds Docker ends CTD OBS before it
      has quit.
@@ -132,7 +132,7 @@ the dataset's snapshot list first, and choose with Juan:
 
 ## Docker Compose elsewhere
 
-The same: stop, copy the data directory, change `image:` to `max-sha-<short>` and
+The same: stop, copy the data directory, change `image:` to `ghcr.io/itslimitlezz/relay-max:sha-<short>` and
 `stop_grace_period:` to `60s`, start. Go back by restoring the copy and the tag you wrote down
 (`<prod-tag>`).
 

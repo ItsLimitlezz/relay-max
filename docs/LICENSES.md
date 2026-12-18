@@ -64,7 +64,7 @@ Not in the table above, but shipped all the same, each under its own licence:
 
 **Where.** The complete corresponding source of every GPL and AGPL program in an image is published
 at the links above, at the commits that image was built from. An image's own commit is in its tag
-(`max-sha-<short>`) and in the environment variable `CTD_BUILD_COMMIT` inside the image. This
+(`sha-<short>`) and in the environment variable `CTD_BUILD_COMMIT` inside the image. This
 repository at that commit pins `ctd-obs/` and `relay-pro/` to the exact submodule commits, and the
 image's Dockerfile pins the tool versions. Once that Dockerfile is in this repository, the image is
 built from source with:

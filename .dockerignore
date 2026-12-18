@@ -1,4 +1,4 @@
-# Relay Pro Max's image (the root Dockerfile) builds from this repository with relay-pro checked out. It needs:
+# Relay Max's image (the root Dockerfile) builds from this repository with relay-pro checked out. It needs:
 #   relay-pro/relay/{package*.json, tsconfig.json, vite.config.ts, shared, server, web, scripts, LICENSE}
 #   relay-pro/overlay/{package.json, src, templates, scripts, docs/standard/schemas}
 #   image/entrypoint.sh, LICENSES/ and docs/LICENSES.md (the image's licence notices)

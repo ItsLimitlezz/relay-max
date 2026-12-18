@@ -28,7 +28,7 @@ Needs Docker with Compose v2 and `sudo` without a password (the data folder belo
 SIM_OBS=1 ./run-sim.sh <max image> 120
 ```
 
-`SIM_OBS=1` turns on CTD OBS inside the server (Relay Pro Max images). `SIM_KEEP=1` keeps the
+`SIM_OBS=1` turns on CTD OBS inside the server (Relay Max images). `SIM_KEEP=1` keeps the
 instance data and the test admin after the run. `SIM_ONLY=id,id` runs only the named checks:
 name the ones they build on too (such as `setup`), and a pass then says nothing about the rest.
 

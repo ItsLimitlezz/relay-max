@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# No-AVX2 check for the Relay Pro Max image: it must run on x86-64 CPUs with AVX but without AVX2 (the first test box is
+# No-AVX2 check for the Relay Max image: it must run on x86-64 CPUs with AVX but without AVX2 (the first test box is
 # a Xeon E5-2690, Sandy Bridge). Used by .github/workflows/image.yml; runs locally too:
 #
-#   image/test/no-avx2.sh relay-pro-max:ci /usr/bin/qemu-x86_64-static
+#   image/test/no-avx2.sh relay-max:ci /usr/bin/qemu-x86_64-static
 #
 # 1. Static: no ELF file in the image is marked as needing x86-64-v3 or v4 (the GNU property "x86 ISA needed", which
 #    glibc's loader enforces: such a library refuses to load on a Sandy Bridge), and there is no glibc-hwcaps
@@ -14,7 +14,7 @@
 # What this does NOT prove: qemu's user mode executes AVX2 instructions even with -cpu SandyBridge (checked with qemu
 # 8.2 and 10.2), so a binary compiled for x86-64-v3 throughout, with no ISA marker, would pass here. Intel SDE (-snb)
 # would catch that; its download isn't scriptable here. The last word is the real machine: run
-#   docker run --rm --entrypoint /usr/local/bin/relay-pro-max-entrypoint <image> --cpu-report
+#   docker run --rm --entrypoint /usr/local/bin/relay-max-entrypoint <image> --cpu-report
 # and image/test/smoke.sh there.
 set -euo pipefail
 

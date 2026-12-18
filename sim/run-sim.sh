@@ -2,7 +2,7 @@
 # Run the sealed simulation against one image.
 #
 #   ./run-sim.sh [image] [soak seconds]
-#   SIM_OBS=1 ./run-sim.sh ghcr.io/itslimitlezz/relay-pro:max-sha-xxxxxxx 120     (Relay Pro Max)
+#   SIM_OBS=1 ./run-sim.sh ghcr.io/itslimitlezz/relay-max:sha-xxxxxxx 120     (Relay Max)
 #   SIM_OBS=1 SIM_NO_GPU=1 ./run-sim.sh ghcr.io/itslimitlezz/relay-pro:max-stub-sha-xxxxxxx 120
 #       (a stand-in image only: as on a server without a graphics card, Relay makes the vertical input)
 #   SIM_OBS=1 SIM_CAMERA=cam720 ./run-sim.sh <max image> 300      (a 720p30 camera in CTD OBS's scene during the soak)
@@ -110,7 +110,7 @@ docker logs "$RID" 2>&1 | mask > "$RUN/host/relay.log"
 docker inspect -f 'oom={{.State.OOMKilled}} restarts={{.RestartCount}} exit={{.State.ExitCode}}' "$RID" > "$RUN/host/state.txt" 2>&1
 sudo -n dmesg 2>/dev/null | grep -Eic 'invalid opcode|illegal instruction|out of memory|oom-kill' > "$RUN/host/kernel-bad-events.txt" 2>/dev/null
 
-# The checks that read the server log of the whole run, the restart included (Relay Pro Max only).
+# The checks that read the server log of the whole run, the restart included (Relay Max only).
 RC3=0
 if [ -n "${SIM_OBS:-}" ]; then dc --profile tools run --rm --use-aliases -e SIM_PHASE=server-log sim; RC3=$?; fi
 

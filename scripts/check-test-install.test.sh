@@ -173,8 +173,13 @@ expect_fail "a token" "$both" ':1: text: looks like a token' "$token" \
   "1i\\# ${token}"
 expect_fail "an SRT passphrase" "$both" ':1: text: a key, token or passphrase with a value' "$phrase" \
   "1i\\# srt://<host>:31890?streamid=publish:guest/<slot>\\&${phrase}"
-expect_fail "an image tag that is not a placeholder" "$both" ':1: text: a relay-pro image tag' "$prod_like" \
+expect_fail "an image tag that is not a placeholder" "$both" ':1: text: a relay-max or relay-pro image tag' "$prod_like" \
   "1i\\# prod runs relay-pro:${prod_like}"
+expect_fail "a Relay Max image tag that is not a placeholder" "$both" ':1: text: a relay-max or relay-pro image tag' "$prod_like" \
+  "1i\\# tested on relay-max:${prod_like}"
+old_name="relay-$(printf '%s' pro):max-sha-<short>"
+expect_fail "the old name of the Relay Max image" "$both" ':1: text: a relay-max or relay-pro image tag' "" \
+  "1i\\# the image was ${old_name}"
 
 echo
 if [ "$wrong" -gt 0 ]; then

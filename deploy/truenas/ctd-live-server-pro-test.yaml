@@ -22,7 +22,7 @@
 #      EMPTY dataset: never point this file at prod's dataset.
 #   2. In this file, replace  <pool>  with your pool name, and  <short>  with the 7-character commit
 #      of the Max image to test. The image workflow publishes
-#      ghcr.io/itslimitlezz/relay-pro:max-sha-<short>. Use only a tag that passed the sealed
+#      ghcr.io/itslimitlezz/relay-max:sha-<short>. Use only a tag that passed the sealed
 #      simulation (sim/).
 # Install: Apps -> Discover Apps -> (three-dot menu) -> Install via YAML ->
 #   Name: ctd-live-server-pro-test -> paste this file -> Save.
@@ -35,7 +35,7 @@ services:
   ctd-live-server-pro-test:
     # A Max test build, pinned to one commit. Never :latest. Never a :max-stub-sha-<short> build
     # either: those carry a stand-in for CTD OBS, not CTD OBS.
-    image: ghcr.io/itslimitlezz/relay-pro:max-sha-<short>
+    image: ghcr.io/itslimitlezz/relay-max:sha-<short>
     # TrueNAS "apps" user. Must be able to write the dataset below.
     user: "568:568"
     restart: unless-stopped
