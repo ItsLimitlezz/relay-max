@@ -32,7 +32,7 @@ Both are one product. You can change from one to the other **while nothing is li
 | How it is controlled | CTD OBS's own window, the Live apps and the Producer dock | CTD OBS Web at **`/obs/`** and the Live apps. No window |
 | Ports on the OBS computer | None: CTD OBS connects out to the server (the uplink) | There is no OBS computer |
 | Good for | Shows with local cameras and an operator at the desk. The most rendering power | Remote shows: phones and cameras anywhere, the operator on a laptop or phone, nothing left running at home |
-| Default | **On** (it is how Relay Pro already works) | **Off** until turned on |
+| Default | How Relay Pro works. In Relay Max it is what is left when the server is started with `RELAY_PRO_OBS=0` | **On in Relay Max**, from the first start. There is no switch for it (see It is on, below) |
 
 ## Hybrid
 
