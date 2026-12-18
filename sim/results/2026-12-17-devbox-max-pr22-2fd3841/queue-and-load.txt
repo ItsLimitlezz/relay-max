@@ -1,0 +1,17 @@
+cam720 PR 22: try 1, start 21:00:10, 12 cores
+cam720 PR 22: STOPPED, others were using the machine; exit 143 21:03:36; others: 0.7 cores average, 4.8 highest, 6 of 21 samples over 0.8
+cam720 PR 22: try 2, start 21:08:37, 12 cores
+sim 2fd3841 cam720: exit 0 after 708 s
+cam720 PR 22: exit 0 21:20:28; others: 0.0 cores average, 0.8 highest, 0 of 71 samples over 0.8
+cam720 PR 20: try 1, start 21:25:29, 12 cores
+sim a38319c cam720: exit 0 after 741 s
+cam720 PR 20: exit 0 21:37:50; others: 0.0 cores average, 0.0 highest, 0 of 74 samples over 0.8
+switch: try 1, start 21:42:51, 12 cores
+switch: STOPPED, others were using the machine; exit 143 21:44:37; others: 1.9 cores average, 3.0 highest, 8 of 10 samples over 0.8
+switch: try 2, start 22:00:10, 12 cores
+switch: exit 0 22:17:32; others: 0.0 cores average, 1.0 highest, 1 of 104 samples over 0.8
+starts: try 1, start 22:22:33, 12 cores
+starts: exit 0 22:32:54; others: 0.0 cores average, 0.1 highest, 0 of 62 samples over 0.8
+obs-starts: try 1, start 22:37:55, 12 cores
+obs-starts: exit 0 22:51:26; others: 0.9 cores average, 10.1 highest, 10 of 81 samples over 0.8
+containers left: 0
