@@ -1,0 +1,15 @@
+harness at 5812ba6, relay-pro f4280a9, node v24.24.0
+unit: exit 0
+ℹ tests 6
+ℹ pass 6
+ℹ fail 0
+routes out of the sealed network: 0
+mode1: exit 0 in 51 s
+mode2-light: exit 0 in 38 s
+mode2-defaults: exit 0 in 48 s
+mode2-vertical-off-early: exit 0 in 50 s
+mode2-vertical-off-later: exit 0 in 60 s
+- [3s] the vertical canvas switched off live: CTD OBS reports it and Relay makes the vertical ... ok (3.2 s)
+| ✅ 3s | the vertical canvas switched off live: CTD OBS reports it and Relay makes the vertical | 3.2 s | /healthz verticalCanvas false in 0.1 s; Relay makes the vertical (720x1280), online 3.2 s after the switch; the landscape stayed up throughout |
+- [3s] the vertical canvas switched off live: CTD OBS reports it and Relay makes the vertical ... ok (14.1 s)
+| ✅ 3s | the vertical canvas switched off live: CTD OBS reports it and Relay makes the vertical | 14.1 s | switched 10 s after both inputs were online; /healthz verticalCanvas false in 0.1 s; Relay makes the vertical (720x1280), online 3.9 s after the switch; the landscape stayed up throughout |

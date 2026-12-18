@@ -1,0 +1,43 @@
+Fri Dec 18 01:55:37 UTC 2026
+== Relay Max 5812ba6: build and image checks
+shellcheck: OK
+all passed
+obs-check parses: OK
+build relay-max:local-5812ba6: exit 0 after 15 min 12 s
+least memory free 12612 MiB, least disk free 54311 MiB
+id sha256:b4856321ac94326921aadf099c55c336dee47e78a06ee7e224c84bb2b61e873f  size 1112610622 bytes  title Relay Max
+CTD OBS 0.10.0 (9b2d03c) (based on OBS Studio 33.0.1-g9b2d03c)
+no-avx2: exit 0 in 76 s
+no-avx2: OK (see the header for what this proves and what it doesn't)
+smoke: exit 0 in 21 s
+stopped in 3s, exit code 0
+obs-stop: CTD OBS stopped cleanly (1 end line(s), code 0, no signal, no crash)
+::endgroup::
+smoke: OK
+lines with 'core dumped' in the smoke log: 0
+containers left: 0
+== Relay Max 5812ba6: the smoke test must fail when the image does not say it is Max
+smoke on the image without RELAY_EDITION: exit 1
+::error::smoke: the image doesn't set RELAY_EDITION=max: Relay would run as Relay Pro, with no CTD OBS
+throwaway image removed
+== Relay Pro f4280a9: build and smoke
+build relay-pro:local-f4280a9: exit 0 after 2 min 32 s
+id sha256:bb611c0645f8852bdf65617f54c47b457ccbe6689332e1f07f32e3e87346cc74  size 721074088 bytes  title Relay Pro
+health: healthy after 5 s
+healthz: {"ok":true,"version":"0.2.120","keys":["ok","version","studio"]}
+RELAY_EDITION: not set (Relay Pro)
+page title: <title>Relay Pro</title>; edition tag: 
+/obs/ signed out: HTTP 200; /obs/x: HTTP 200
+FAIL: /obs/ answers 200, not 404
+engine files in /data: 2
+FAIL: engine files in /data
+/data/blobs
+/data/blobs/tmp
+stopped in 0 s, exit code 0
+lines with core dumped in the log: 0
+pro-smoke: FAIL
+containers left: 0
+max sim no camera: try 1, start 02:20:50, 12 cores
+sim 5812ba6 no camera: exit 0 after 678 s
+max sim no camera: exit 0 02:32:11; others: 0.0 cores average, 0.0 highest, 0 of 68 samples over 0.8
+max sim cam720: try 1, start 02:37:22, 12 cores
