@@ -86,9 +86,9 @@ Two things not to do in server mode:
 ### What happens then
 
 1. **CTD OBS takes the Extra feeds** over loopback inside the server (CTD Relay Feed sources) and
-   composites two canvases: **landscape** and **vertical**. What the first start puts in the
-   scenes, and whether an admin must mark the profile's inputs as "fed by CTD OBS": to be confirmed
-   on the first Max build.
+   composites two canvases: **landscape** and **vertical**. Nobody marks the profile's inputs as
+   fed: the Switcher feeds them, and each input's card says so. What the first start puts in the
+   scenes: to be confirmed on the first Max build.
 2. **Its two outputs go back into Relay** over loopback, into the profile's Landscape and Vertical
    inputs. Relay restreams them the way it restreams a desktop CTD OBS: destinations, test mode,
    alerts, reports and chat work as before. **CTD OBS never streams to a platform itself.**
