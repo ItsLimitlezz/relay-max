@@ -166,8 +166,8 @@ COPY relay-pro/overlay/docs/standard/schemas ./overlay/docs/standard/schemas
 # CTD OBS: ctd-obs's own stage (ctd-obs/server/Dockerfile, target ctd-obs), passed in as the named build context
 # "ctd-obs" (docker-bake.hcl). It holds /opt/ctd-obs, self-contained down to glibc and its loader, with its launcher
 # at /opt/ctd-obs/bin/ctd-obs-server (Relay's RELAY_PRO_OBS_CMD default), and /usr/share/doc/ctd-obs (its licence
-# notices and source offer). It runs only when the person running the container sets RELAY_PRO_OBS=1 (or the
-# setting). It needs shm_size 1gb (CEF).
+# notices and source offer). Relay Max runs it always (RELAY_PRO_OBS=0 is the one way to run the container without
+# it). It needs shm_size 1gb (CEF).
 COPY --from=ctd-obs /out/ /
 
 # This repository's licences page (docs/LICENSES.md) and the licence texts it points to.
