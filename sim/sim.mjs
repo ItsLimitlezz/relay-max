@@ -20,8 +20,9 @@ const PHASE = process.env.SIM_PHASE ?? 'main';
 // The lowest frame rate CTD OBS in the server may draw at during the soak. The destination always gets
 // 30 fps, because OBS repeats the last picture when it is late, so only this shows a choppy show.
 const OBS_MIN_FPS = Number(process.env.SIM_OBS_MIN_FPS) || 25;
-// A camera for CTD OBS's scene during the soak (SIM_CAMERA=cam720; run-sim.sh makes the clip and checks the value).
+// A camera for CTD OBS's scene during the soak (SIM_CAMERA=cam720 or cam1080; run-sim.sh makes the clip and checks the value).
 const CAMERA = process.env.SIM_CAMERA ?? '';
+const CAMERA_SIZE = { cam720: '1280x720', cam1080: '1920x1080' }[CAMERA] ?? '';
 // What both inputs are sent at with CTD OBS in the server, still picture or not (constant bitrate): CTD OBS's fresh profile
 // (ctd-live-source, docs/supervised.md), and Relay's own vertical without a graphics card (relay-pro, media/vertical-crop.ts).
 // Less than three quarters of it for more than LOW_MAX_SECONDS means the encoder started wrong: a blocky picture, while all
@@ -655,7 +656,7 @@ test('platform-gets', 'Simulated platform receives the right picture and sound',
 });
 
 if (OBS_ON && CAMERA) {
-  test('camera', "A 1280x720 camera is shown in CTD OBS's scene for the soak", async () => {
+  test('camera', `A ${CAMERA_SIZE} camera is shown in CTD OBS's scene for the soak`, async () => {
     need(ctx.live, 'not run: the session is not live');
     if (!serverObs()) skip('not a Max image: there is no CTD OBS in the server');
     const made = await ok('POST', '/api/profiles/default/guest-feeds', { name: 'Sim camera' });
@@ -677,7 +678,7 @@ if (OBS_ON && CAMERA) {
     } catch {
       throw new Error(`the camera could not be put into the scene: ${said.slice(0, 200)}`);
     }
-    need(r.shown?.some((x) => x.source === '1280x720' && x.visible), `the scene shows no 1280x720 camera: ${said.slice(0, 300)}`);
+    need(r.shown?.some((x) => x.source === CAMERA_SIZE && x.visible), `the scene shows no ${CAMERA_SIZE} camera: ${said.slice(0, 300)}`);
     await sleep(15000); // let it settle before the soak measures
     return `${r.shown.length} camera source(s) in the scene: ${r.shown.map((x) => `${x.source} drawn ${x.drawn}`).join(', ')}`;
   });

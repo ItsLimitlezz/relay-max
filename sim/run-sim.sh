@@ -6,6 +6,7 @@
 #   SIM_OBS=1 SIM_NO_GPU=1 ./run-sim.sh ghcr.io/itslimitlezz/relay-pro:max-stub-sha-xxxxxxx 120
 #       (a stand-in image only: as on a server without a graphics card, Relay makes the vertical input)
 #   SIM_OBS=1 SIM_CAMERA=cam720 ./run-sim.sh <max image> 300      (a 720p30 camera in CTD OBS's scene during the soak)
+#   SIM_OBS=1 SIM_CAMERA=cam1080 ./run-sim.sh <max image> 300     (the same with a 1080p30 camera)
 #
 # Every run gets its own folder under runs/<time>/ : a fresh data folder, a throwaway admin made up
 # here (mode 0600 in runs/<time>/secrets, never printed), the report and the cleaned server log.
@@ -17,11 +18,18 @@ cd "$(dirname "$0")"
 
 IMG="${1:-ghcr.io/itslimitlezz/relay-pro:sha-b58e131}"
 SECS="${2:-60}"
+# The camera's size and bitrate (sim.mjs has the same sizes).
+CAM_SIZE="" CAM_KBPS=""
 case "${SIM_CAMERA:-}" in
   "") ;;
-  cam720) [ -n "${SIM_OBS:-}" ] || { echo "SIM_CAMERA needs SIM_OBS=1: the camera goes into CTD OBS's scene"; exit 2; } ;;
-  *) echo "SIM_CAMERA can only be cam720"; exit 2 ;;
+  cam720) CAM_SIZE=1280x720 CAM_KBPS=4000 ;;
+  cam1080) CAM_SIZE=1920x1080 CAM_KBPS=6000 ;;
+  *) echo "SIM_CAMERA can only be cam720 or cam1080"; exit 2 ;;
 esac
+if [ -n "$CAM_SIZE" ] && [ -z "${SIM_OBS:-}" ]; then
+  echo "SIM_CAMERA needs SIM_OBS=1: the camera goes into CTD OBS's scene"
+  exit 2
+fi
 STAMP="$(date -u +%Y%m%d-%H%M%S)"
 RUN="$PWD/runs/$STAMP"
 mkdir -p "$RUN/data" "$RUN/out" "$RUN/host" "$RUN/secrets" "$RUN/clip"
@@ -63,11 +71,11 @@ echo "image: $IMG"
 echo "run:   runs/$STAMP"
 dc --profile tools down -t 10 >/dev/null 2>&1
 if [ -n "${SIM_CAMERA:-}" ]; then
-  # The camera: 20 s of 1280x720 at 30 fps with noise in it, H.264 at about 4 Mbps, made before the server starts so that
-  # it costs nothing while the server is measured.
+  # The camera: 20 s at its size (1280x720 or 1920x1080) and 30 fps with noise in it, H.264 at about 4 or 6 Mbps, made
+  # before the server starts so that it costs nothing while the server is measured.
   docker run --rm --network none -u 568 -v "$RUN/clip:/clip" --entrypoint /opt/ctd/tools/ffmpeg "$IMG" \
-    -nostdin -v error -f lavfi -i "testsrc2=size=1280x720:rate=30,noise=alls=12:allf=t" -f lavfi -i "sine=frequency=330:sample_rate=48000" \
-    -t 20 -c:v libx264 -preset veryfast -pix_fmt yuv420p -b:v 4000k -maxrate 4000k -bufsize 8000k -g 60 -keyint_min 60 -sc_threshold 0 \
+    -nostdin -v error -f lavfi -i "testsrc2=size=$CAM_SIZE:rate=30,noise=alls=12:allf=t" -f lavfi -i "sine=frequency=330:sample_rate=48000" \
+    -t 20 -c:v libx264 -preset veryfast -pix_fmt yuv420p -b:v "${CAM_KBPS}k" -maxrate "${CAM_KBPS}k" -bufsize "$((CAM_KBPS * 2))k" -g 60 -keyint_min 60 -sc_threshold 0 \
     -c:a aac -b:a 128k -ac 2 -f flv "/clip/$SIM_CAMERA.flv" || { echo "could not make the camera clip"; exit 2; }
 fi
 dc up -d relay >/dev/null 2>&1 || { echo "could not start the relay container"; exit 2; }
@@ -90,7 +98,7 @@ SAMPLER=$!
 CAMERA_JOB=""
 if [ -n "${SIM_CAMERA:-}" ]; then
   ( while ! sudo -n test -s "$RUN/out/camera-slot"; do sleep 1; done
-    docker exec -i -u 568 "$RID" node --input-type=module - "$(sudo -n cat "$RUN/out/camera-slot")" 1280x720 < camera.mjs 2>&1 | tail -1 | mask | sudo -n tee "$RUN/out/camera-ready.part" >/dev/null
+    docker exec -i -u 568 "$RID" node --input-type=module - "$(sudo -n cat "$RUN/out/camera-slot")" "$CAM_SIZE" < camera.mjs 2>&1 | tail -1 | mask | sudo -n tee "$RUN/out/camera-ready.part" >/dev/null
     sudo -n mv "$RUN/out/camera-ready.part" "$RUN/out/camera-ready" ) &
   CAMERA_JOB=$!
 fi
