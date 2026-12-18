@@ -257,9 +257,11 @@ of:
 
 `"ok":true` says only that Relay answers. It stays true whatever CTD OBS does.
 
-Then, signed in, open **`$TEST/obs/`** in the browser. CTD OBS Web loads, with no second sign-in.
-What the page offers, and whether the dashboard shows a CTD OBS card with its state, fps and CPU:
-to be confirmed on the first Max build. Write down what you see.
+Then, signed in, open **`$TEST/obs/`** in the browser (the menu's **Switcher**). CTD OBS Web loads,
+with no second sign-in. What that page offers: to be confirmed on the first Max build; write down
+what you see. In Relay itself the state of CTD OBS is the **Video** chip in the header; its fps,
+CPU and logs are in **Settings › Health and logs**, and its settings in **Settings › Video**. The
+dashboard has no card for it: the Landscape and Vertical feed cards say "From the Switcher.".
 
 ```sh
 # Paste block 4b: signed out, /obs/ must not load.
@@ -427,11 +429,13 @@ Nobody can know these before a Max image exists. Each is a thing to look at and 
 
 - (Answered: there is no switch. Relay Max runs CTD OBS always; its settings are in
   **Settings › Video**. Only `RELAY_PRO_OBS=0` runs a server without it.)
-- Whether the dashboard has a CTD OBS card, and what it shows.
+- (Answered: the dashboard has no card for it. The Video chip in the header says its state, the
+  feed cards say "From the Switcher.", and the numbers are in **Settings › Health and logs**.)
 - What CTD OBS Web at `/obs/` offers.
 - The default scenes: what the first start makes, and whether an Extra feed is in them without
   anyone adding it.
-- Whether an admin must mark the profile's inputs as "fed by CTD OBS".
+- (Answered: nobody marks anything. The Switcher feeds the profile's inputs; the web UI has no
+  link or unlink.)
 - That auto go-live is off by default for a profile CTD OBS feeds.
 - The canvas sizes the build starts with. The starting point is 1280×720 and 720×1280 at 30 fps,
   to be confirmed by the benchmark.
