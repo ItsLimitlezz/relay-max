@@ -1,0 +1,13 @@
+health: healthy after 5 s
+healthz: {"ok":true,"version":"0.2.120","keys":["ok","studio","version"]}
+RELAY_EDITION: not set (Relay Pro)
+page title: <title>Relay Pro</title>; edition tag: 
+/obs/ signed out: HTTP 200, page 2e2b71187435; /obs/whoami: page 2e2b71187435; a made-up path: page 2e2b71187435
+/obs/ is the same page as any unknown path (no address of its own)
+/api/obs/status: HTTP 404
+/obs/ws websocket upgrade: HTTP/1.1 200 OK
+/opt/ctd-obs: not in the image
+entries in /data: 24; about the engine: 0
+stopped in 1 s, exit code 0
+lines with core dumped in the log: 0
+pro-smoke: OK

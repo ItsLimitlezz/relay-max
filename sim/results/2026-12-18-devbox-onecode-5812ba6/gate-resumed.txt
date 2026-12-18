@@ -1,0 +1,90 @@
+Fri Dec 18 17:18:41 UTC 2026
+== Resumed: the machine stopped at about 02:38 UTC during 'max sim cam720' (try 1).
+   Done before the stop and not run again: both builds, the image checks, the smoke without RELAY_EDITION, max sim no camera.
+   Relay Pro smoke was run again with corrected checks: build/pro-smoke-f4280a9.txt
+images: relay-max:local-5812ba6 b4856321ac94, relay-pro:local-f4280a9 bb611c0645f8
+max sim cam720: try 1, start 17:24:02, 12 cores
+sim 5812ba6 cam720: exit 0 after 711 s
+max sim cam720: exit 0 17:35:53; others: 0.1 cores average, 1.3 highest, 1 of 71 samples over 0.8
+max sim cam1080: try 1, start 17:40:54, 12 cores
+sim 5812ba6 cam1080: exit 0 after 701 s
+max sim cam1080: exit 0 17:52:36; others: 0.1 cores average, 1.8 highest, 3 of 70 samples over 0.8
+max e2e: try 1, start 17:57:47, 12 cores
+max e2e: exit 0 18:02:17; others: 0.1 cores average, 1.2 highest, 1 of 27 samples over 0.8
+pro sim: try 1, start 18:07:18, 12 cores
+pro sim: exit 0 18:14:49; others: 0.0 cores average, 0.1 highest, 0 of 45 samples over 0.8
+pro e2e mode 1: try 1, start 18:19:50, 12 cores
+pro e2e mode 1: exit 0 18:21:00; others: 0.0 cores average, 0.1 highest, 0 of 7 samples over 0.8
+== Relay Pro: the data folder after the sim (kept with SIM_KEEP=1, then removed with the throwaway admin)
+entries in the data folder: 18, files: 9
+entries about the engine (obs, obs-config, ctd-obs, obs-websocket): 0
+files whose content mentions the engine: 0
+data folder and throwaway admin removed
+== max sim
+PASS soak           Stays live for 300 s with steady frame rate and no reconnects :: 120 samples: lowest 30.1 fps, lowest speed 1.01x, average 4264 kbps per destination, 0 reconnects; CTD OBS itself: 30 to 30 fps, cpu up to 17.4, 0 skipped frames, 0 restarts
+SKIP srtla-send     Bonded send over several links :: the image has no bonded sender (srtla_send), so this is not simulated; plain SRT covers the same key and passphrase path
+-- main: 40 passed, 0 failed, 1 skipped
+-- after-restart: 5 passed, 0 failed, 0 skipped
+-- server-log: 1 passed, 0 failed, 0 skipped
+relay cpu: avg 221% peak 343% over 111 samples (100% = one core)
+relay memory, last sample: 653.4MiB / 10GiB
+RESULT: PASS
+== max sim-cam720
+PASS camera         A 1280x720 camera is shown in CTD OBS's scene for the soak :: 1 camera source(s) in the scene: 1280x720 drawn 1280x720
+PASS soak           Stays live for 300 s with steady frame rate and no reconnects :: 120 samples: lowest 30.1 fps, lowest speed 1.00x, average 4439 kbps per destination, 0 reconnects; CTD OBS itself: 30 to 30 fps, cpu up to 41, 0 skipped frames, 0 restarts
+PASS camera-end     The camera was there for the whole soak :: still sending and online at the end; its slot is removed again
+SKIP srtla-send     Bonded send over several links :: the image has no bonded sender (srtla_send), so this is not simulated; plain SRT covers the same key and passphrase path
+-- main: 42 passed, 0 failed, 1 skipped
+-- after-restart: 5 passed, 0 failed, 0 skipped
+-- server-log: 1 passed, 0 failed, 0 skipped
+relay cpu: avg 417% peak 639% over 116 samples (100% = one core)
+relay memory, last sample: 650.4MiB / 10GiB
+RESULT: PASS
+== max sim-cam1080
+PASS camera         A 1920x1080 camera is shown in CTD OBS's scene for the soak :: 1 camera source(s) in the scene: 1920x1080 drawn 1280x720
+PASS soak           Stays live for 300 s with steady frame rate and no reconnects :: 120 samples: lowest 30.1 fps, lowest speed 1.01x, average 4362 kbps per destination, 0 reconnects; CTD OBS itself: 30 to 30 fps, cpu up to 39.5, 4 skipped frames, 0 restarts
+PASS camera-end     The camera was there for the whole soak :: still sending and online at the end; its slot is removed again
+SKIP srtla-send     Bonded send over several links :: the image has no bonded sender (srtla_send), so this is not simulated; plain SRT covers the same key and passphrase path
+-- main: 42 passed, 0 failed, 1 skipped
+-- after-restart: 5 passed, 0 failed, 0 skipped
+-- server-log: 1 passed, 0 failed, 0 skipped
+relay cpu: avg 406% peak 649% over 114 samples (100% = one core)
+relay memory, last sample: 631.9MiB / 10GiB
+RESULT: PASS
+== max e2e
+harness at 5812ba6, relay-pro f4280a9, node v24.24.0
+unit: exit 0
+ℹ tests 6
+ℹ pass 6
+ℹ fail 0
+routes out of the sealed network: 0
+mode1: exit 0 in 51 s
+mode2-light: exit 0 in 38 s
+mode2-defaults: exit 0 in 48 s
+mode2-vertical-off-early: exit 0 in 50 s
+mode2-vertical-off-later: exit 0 in 60 s
+- [3s] the vertical canvas switched off live: CTD OBS reports it and Relay makes the vertical ... ok (3.2 s)
+| ✅ 3s | the vertical canvas switched off live: CTD OBS reports it and Relay makes the vertical | 3.2 s | /healthz verticalCanvas false in 0.1 s; Relay makes the vertical (720x1280), online 3.2 s after the switch; the landscape stayed up throughout |
+- [3s] the vertical canvas switched off live: CTD OBS reports it and Relay makes the vertical ... ok (14.1 s)
+| ✅ 3s | the vertical canvas switched off live: CTD OBS reports it and Relay makes the vertical | 14.1 s | switched 10 s after both inputs were online; /healthz verticalCanvas false in 0.1 s; Relay makes the vertical (720x1280), online 3.9 s after the switch; the landscape stayed up throughout |
+== pro sim
+PASS soak           Stays live for 300 s with steady frame rate and no reconnects :: 120 samples: lowest 30.1 fps, lowest speed 1.01x, average 2925 kbps per destination, 0 reconnects
+SKIP obs-restart-count Restart CTD OBS: the restart is counted, it is not a crash, and no show starts :: CTD OBS is not on in this server (SIM_OBS=1 on a Max image)
+SKIP srtla-send     Bonded send over several links :: the image has no bonded sender (srtla_send), so this is not simulated; plain SRT covers the same key and passphrase path
+SKIP obs-in-server  CTD OBS inside the server (Relay Max only) :: not a Max image: the health check has no "obs" field (/obs/ answers HTTP 200)
+-- main: 32 passed, 0 failed, 3 skipped
+-- after-restart: 4 passed, 0 failed, 0 skipped
+relay cpu: avg 10% peak 66% over 72 samples (100% = one core)
+relay memory, last sample: 57.42MiB / 10GiB
+RESULT: PASS
+== pro e2e
+harness at 5812ba6, relay-pro f4280a9, node v24.24.0
+unit: exit 0
+ℹ tests 6
+ℹ pass 6
+ℹ fail 0
+routes out of the sealed network: 0
+mode1: exit 0 in 50 s
+containers left: 0
+/dev/sda1         110025 60402     49608  55% /
+Fri Dec 18 18:21:01 UTC 2026
