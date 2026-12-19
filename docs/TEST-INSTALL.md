@@ -326,9 +326,9 @@ The camera is **960×540** on purpose. No canvas of CTD OBS has that size, so a 
 went around CTD OBS is easy to tell.
 
 5. In `$TEST/obs/`, the Extra feed must be a source in the scene, on both canvases. Whether the
-   first start already puts it there, or you add a **CTD Relay Feed** source yourself, and whether
-   an admin must first mark the profile's inputs as fed by CTD OBS: to be confirmed on the first
-   Max build. Write down what you had to do.
+   first start already puts it there, or you add a **CTD Relay Feed** source yourself: to be
+   confirmed on the first Max build. Write down what you had to do. (Nobody marks the profile's
+   inputs: the Switcher feeds them.)
 
 Then check, with the camera running:
 
@@ -340,7 +340,7 @@ Then check, with the camera running:
 | 5.4 | The badge **Source: extra feed …** on those two cards | Not there | There: the Extra feed is routed straight into the input, around CTD OBS |
 | 5.5 | Stop the camera (Ctrl-C) for 30 seconds | `test camera` goes Offline. Landscape and Vertical **stay Online**: CTD OBS keeps sending its canvases | Landscape or Vertical goes Offline with the camera: their picture was the camera's own |
 | 5.6 | Start the camera again: type `send_camera` and paste the ingest details once more. Then **Watch** on Landscape and on Vertical | CTD OBS's scene with the test pattern in it. Vertical is upright, taller than wide | A picture with no camera in it, or a Vertical that is a wide picture |
-| 5.7 | CTD OBS's own numbers (fps, CPU, skipped frames), where the dashboard or `/obs/` shows them | fps steady, skipped frames not climbing | fps falling or skipped frames climbing: write the numbers down |
+| 5.7 | CTD OBS's own numbers (fps, CPU, skipped frames), in **Settings › Health and logs** (the Video card) | fps steady, skipped frames not climbing | fps falling or skipped frames climbing: write the numbers down |
 
 5.3, 5.4 and 5.5 are the checks that fail when the picture is only the bare test pattern. All
 three must pass.
