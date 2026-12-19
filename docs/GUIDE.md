@@ -130,8 +130,8 @@ What a stop of CTD OBS does not do: it does not stop Relay, Overlay or the serve
 | --- | --- |
 | Signed out, a page load | A redirect to `/login?next=/obs/…` |
 | Signed out, anything else | `401` |
-| CTD OBS is switched off | `503` with the code `obs_disabled` |
-| CTD OBS is on but not answering (starting, restarting, stopped) | The code `obs_unavailable`. On Relay Pro's `max` branch today it comes with `503`. Go by the code |
+| CTD OBS is switched off | `503` with the code `obs_disabled`. In a browser: Relay's own page, "Video is switched off" |
+| CTD OBS is on but not answering (starting, restarting, stopped) | `502` with the code `obs_unavailable`. In a browser: Relay's own page, "Video is starting" or "Video is not running", with **Restart video** for an admin; it opens the Switcher by itself once video runs. A script (`curl`) gets the code as JSON |
 
 ### Stopping the server
 

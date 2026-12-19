@@ -414,8 +414,8 @@ curl -sk -o /dev/null --max-time 5 -w 'test port: %{http_code} (expect 000)\n' "
 | B: Install via YAML says "port is already allocated" | Another app has 31443 or 31890. Change the **host** side of the port in your copy of the YAML (and `SRT_PORT` and `PUBLIC_PORT` to match). Never touch prod's ports |
 | B: the test app stays **Deploying**, with an image pull error | The tag does not exist yet. Ask Lester for the published tag |
 | `obs` is `restarting` or `stopped` again and again | Collect the log (the lines with `"mod":"obs"`). Look for `Illegal instruction` in it. On A, `sudo dmesg \| grep -iE 'out of memory\|oom-kill'` says whether it ran out of memory. Report what you find. On B, raise a limit only if prod has headroom |
-| `/obs/` answers `503` with the code `obs_disabled` | CTD OBS is switched off: `RELAY_PRO_OBS` is not `"1"` in the file you installed |
-| `/obs/` answers with the code `obs_unavailable` | CTD OBS is on but not answering (starting, restarting, stopped). It is `503` on Relay Pro's `max` branch today. Go by the code word. Look at `obs` in `/healthz` |
+| `/obs/` shows "Video is switched off" (with `curl`: `503`, the code `obs_disabled`) | CTD OBS is switched off: `RELAY_PRO_OBS` is not `"1"` in the file you installed |
+| `/obs/` shows "Video is starting" or "Video is not running" (with `curl`: `502`, the code `obs_unavailable`) | CTD OBS is on but not answering (starting, restarting, stopped). The page says why in words and opens the Switcher by itself once video runs. Look at `obs` in `/healthz` |
 | FFmpeg: `Connection setup failure` | The host in the address cannot be reached from this machine, or the port is not published to it. See step 5, point 3 |
 | Paste block 5 says "Nothing sent" | What was pasted holds no SRT address of an Extra feed on port 31890. Press **Copy ingest details** on the Extra feed again (not on the profile's own feeds), and check that `SRT_PORT` is 31890 in the file you installed |
 | Check 5.3 shows `960×540` on Landscape or Vertical | The camera is going around CTD OBS. Remove any routing on the Extra feed (5.4). If there is none, it is a failure of the build: report it |
