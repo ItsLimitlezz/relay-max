@@ -29,10 +29,13 @@ over is an **image change on the same app and the same dataset**, not an import:
   it is: users, profiles, destinations, platform accounts and their keys, `master.key`, `tls/` (so
   CTD OBS's certificate pin still holds), Overlay's `overlay/` and `overlay-config/`, overlay URLs
   and their keys. Nothing to copy, no `relay-pro import`.
-- **Server mode is opt-in.** After the move it runs like Relay Pro: hybrid only, CTD OBS on the
-  production computer connecting through the uplink, as today. CTD OBS inside the server starts
-  only when someone turns it on (`RELAY_PRO_OBS=1`, or the setting). Only then does the server make
-  two new folders in the data directory, both readable by the app's user only (0700):
+- **Server mode is on from the first start, unless you say otherwise.** Relay Max runs CTD OBS
+  inside the server always, and in server mode the default profile's inputs belong to it. **To
+  move over and keep running like Relay Pro first** (hybrid only, CTD OBS on the production
+  computer connecting through the uplink, as today), add `RELAY_PRO_OBS: "0"` to the app's
+  environment **before** the image is changed. CTD OBS inside the server then stays off until
+  that line is taken away. When it runs, the server makes two new folders in the data directory,
+  both readable by the app's user only (0700):
   - `obs/`: CTD OBS's own config, scene collections and profiles;
   - `obs-config/`: Relay's secret files for CTD OBS (the obs-websocket password, the identity key
     and, later, the built-in token).
@@ -94,9 +97,9 @@ Never `:latest`, and never a `:max-stub-sha-<short>` build (those carry a stand-
    - a **test-mode** go-live works, then end it.
 5. **Server mode, when wanted.** A separate decision. It can be days later. Read the
    [user guide](GUIDE.md) first: in server mode the profile's inputs belong to CTD OBS, and CTD OBS
-   is the feed. Turn it on with the setting, or add `RELAY_PRO_OBS: "1"` to the app's environment
-   on the Apps page. `/healthz` shows `"obs":"running"`, and `/obs/` loads signed in. Try it in
-   test mode first. Turning it off again stops CTD OBS and leaves `obs/` and `obs-config/` in
+   is the feed. Take `RELAY_PRO_OBS: "0"` out of the app's environment on the Apps page, only
+   while nothing is live. `/healthz` shows `"obs":"running"`, and `/obs/` loads signed in. Try it in
+   test mode first. Putting `RELAY_PRO_OBS: "0"` back stops CTD OBS and leaves `obs/` and `obs-config/` in
    place for next time.
 6. Keep the snapshot until CTD Live Server Pro has run real shows.
 

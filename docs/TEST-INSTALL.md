@@ -68,7 +68,7 @@ install. See [`sim/README.md`](../sim/README.md), "Not covered".
 | Dataset | `<prod-dataset>`: write down what the Apps page shows | `<pool>/apps/ctd-live-server-pro-test` (new, empty) |
 | Host ports | Its own. The Apps page lists them | 31443/tcp and 31890/udp only |
 | Router | Its own forwards | **Nothing.** LAN only |
-| CTD OBS inside the server | off | on (`RELAY_PRO_OBS=1`) |
+| CTD OBS inside the server | off | on (Relay Max runs it always; the file also says `RELAY_PRO_OBS=1`) |
 
 Keep that note for yourself. It does not go into a ticket or a commit.
 
@@ -253,7 +253,7 @@ of:
 | `running` | Good |
 | `restarting` | It stopped and Relay is starting it again. If it stays like this, it is a failure: collect the log |
 | `stopped` | It cannot run (a missing program, a bad setting). A failure: collect the log |
-| no `obs` at all | CTD OBS is switched off. The file was changed: `RELAY_PRO_OBS` must be `"1"` |
+| no `obs` at all | CTD OBS is switched off. The file was changed: `RELAY_PRO_OBS` must be `"1"` (only `"0"` switches it off) |
 
 `"ok":true` says only that Relay answers. It stays true whatever CTD OBS does.
 
@@ -414,7 +414,7 @@ curl -sk -o /dev/null --max-time 5 -w 'test port: %{http_code} (expect 000)\n' "
 | B: Install via YAML says "port is already allocated" | Another app has 31443 or 31890. Change the **host** side of the port in your copy of the YAML (and `SRT_PORT` and `PUBLIC_PORT` to match). Never touch prod's ports |
 | B: the test app stays **Deploying**, with an image pull error | The tag does not exist yet. Ask Lester for the published tag |
 | `obs` is `restarting` or `stopped` again and again | Collect the log (the lines with `"mod":"obs"`). Look for `Illegal instruction` in it. On A, `sudo dmesg \| grep -iE 'out of memory\|oom-kill'` says whether it ran out of memory. Report what you find. On B, raise a limit only if prod has headroom |
-| `/obs/` shows "Video is switched off" (with `curl`: `503`, the code `obs_disabled`) | CTD OBS is switched off: `RELAY_PRO_OBS` is not `"1"` in the file you installed |
+| `/obs/` shows "Video is switched off" (with `curl`: `503`, the code `obs_disabled`) | CTD OBS is switched off: `RELAY_PRO_OBS` is `"0"` in the file you installed. It must be `"1"` |
 | `/obs/` shows "Video is starting", "Video is not answering" or "Video is not running" (with `curl`: `502`, the code `obs_unavailable`) | CTD OBS is on but not answering (starting or restarting; running but silent; stopped). The page says why in words and opens the Switcher by itself once video runs. Look at `obs` in `/healthz` |
 | FFmpeg: `Connection setup failure` | The host in the address cannot be reached from this machine, or the port is not published to it. See step 5, point 3 |
 | Paste block 5 says "Nothing sent" | What was pasted holds no SRT address of an Extra feed on port 31890. Press **Copy ingest details** on the Extra feed again (not on the profile's own feeds), and check that `SRT_PORT` is 31890 in the file you installed |
@@ -425,8 +425,8 @@ curl -sk -o /dev/null --max-time 5 -w 'test port: %{http_code} (expect 000)\n' "
 
 Nobody can know these before a Max image exists. Each is a thing to look at and write down.
 
-- Where the CTD OBS switch is in **Settings** in the web UI. (The switch itself exists:
-  `RELAY_PRO_OBS=1`, or the setting, which `PUT /api/system/obs` changes.)
+- (Answered: there is no switch. Relay Max runs CTD OBS always; its settings are in
+  **Settings › Video**. Only `RELAY_PRO_OBS=0` runs a server without it.)
 - Whether the dashboard has a CTD OBS card, and what it shows.
 - What CTD OBS Web at `/obs/` offers.
 - The default scenes: what the first start makes, and whether an Extra feed is in them without

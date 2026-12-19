@@ -4,10 +4,10 @@
 #   image/test/smoke.sh relay-max:ci
 #
 # The container runs as it will in production: --shm-size 1g (CEF), --cap-drop ALL, no-new-privileges, uid 568.
-# 1. Relay alone: GET /healthz answers {"ok": true} with no "obs" (CTD OBS off means inert), and the entrypoint
-#    logged the CPU line.
-# 2. RELAY_PRO_OBS=1: Relay Pro's supervisor starts CTD OBS (/opt/ctd-obs/bin/ctd-obs-server, ctd-obs's own launcher)
-#    and Relay's /healthz reads "obs": "running"; CTD OBS's own /healthz answers on 127.0.0.1:4860.
+# 1. Relay alone (RELAY_PRO_OBS=0, the one way to run without CTD OBS): GET /healthz answers {"ok": true} with no
+#    "obs" (CTD OBS off means inert), and the entrypoint logged the CPU line.
+# 2. Nothing set: Relay Max runs CTD OBS by itself. Relay's supervisor starts it (/opt/ctd-obs/bin/ctd-obs-server,
+#    ctd-obs's own launcher) and Relay's /healthz reads "obs": "running"; CTD OBS's own /healthz answers on 127.0.0.1:4860.
 # 3. CTD OBS listens on loopback only (4860 web, 4455 obs-websocket), and its log shows the CTD plugin, the vertical
 #    canvas, the browser source, obs-websocket and x264 loaded.
 # 4. Over obs-websocket, with the password Relay wrote ($DATA_DIR/obs-config/ws-password): a browser source draws, and
@@ -84,10 +84,10 @@ listeners() {
 }
 
 # --- 1. Relay alone -------------------------------------------------------------------------------------------------------
-step "1. Relay starts; /healthz answers; CTD OBS is off"
-start_container
+step "1. RELAY_PRO_OBS=0: Relay starts; /healthz answers; CTD OBS is off"
+start_container -e RELAY_PRO_OBS=0
 wait_relay
-jq -e 'has("obs") | not' <<<"$(relay_health)" >/dev/null || fail "CTD OBS should be off (no \"obs\" on /healthz) without RELAY_PRO_OBS"
+jq -e 'has("obs") | not' <<<"$(relay_health)" >/dev/null || fail "CTD OBS should be off (no \"obs\" on /healthz) with RELAY_PRO_OBS=0"
 # The image says which product it is (ENV RELAY_EDITION=max), and Relay's page carries the name and the tag.
 [ "$(docker exec "$NAME" printenv RELAY_EDITION 2>/dev/null)" = "max" ] || fail "the image doesn't set RELAY_EDITION=max: Relay would run as Relay Pro, with no CTD OBS"
 page="$(curl -fsS --max-time 5 "http://127.0.0.1:${HOST_PORT}/" 2>/dev/null || true)"
@@ -99,11 +99,11 @@ echo "$cpu_line"
 docker exec "$NAME" /opt/ctd-obs/bin/obs --version || fail "CTD OBS --version failed"
 endstep
 
-# --- 2. RELAY_PRO_OBS=1 ---------------------------------------------------------------------------------------------------
-step "2. RELAY_PRO_OBS=1: Relay Pro supervises CTD OBS, which reaches running"
-start_container -e RELAY_PRO_OBS=1
+# --- 2. Nothing set: always on ------------------------------------------------------------------------------------------
+step "2. Nothing set: Relay Max runs CTD OBS by itself, and it reaches running"
+start_container
 wait_relay
-jq -e 'has("obs")' <<<"$(relay_health)" >/dev/null || fail "Relay's /healthz has no \"obs\": no CTD OBS supervisor in this Relay"
+jq -e 'has("obs")' <<<"$(relay_health)" >/dev/null || fail "Relay's /healthz has no \"obs\" with RELAY_PRO_OBS not set: Relay Max must run CTD OBS always"
 state=""
 for _ in $(seq 1 "$OBS_TIMEOUT"); do
 	state="$(relay_health | jq -r '.obs // empty' || true)"

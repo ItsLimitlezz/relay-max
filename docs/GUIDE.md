@@ -52,17 +52,17 @@ Nothing to change on the server for hybrid. It is on in every install.
 The server runs CTD OBS itself, headless, as a child process it supervises. It already runs
 Overlay that way.
 
-### Turning it on
+### It is on
 
-An admin turns it on in one of two ways:
+**Relay Max runs CTD OBS always.** Nothing turns it on: the image starts it, and the web UI has no
+switch for it. `/healthz` has `"obs":"starting"`, and after a moment `"obs":"running"`. Its state is
+the **Video** chip in the header; its settings are in **Settings › Video**, and its numbers and
+logs in **Settings › Health and logs**.
 
-- set `RELAY_PRO_OBS=1` on the app (TrueNAS: Apps → the app → Edit → environment). This forces it
-  on: the setting below cannot turn it off again;
-- or the setting. It is changed with `PUT /api/system/obs`. Where the switch is in **Settings** in
-  the web UI: to be confirmed on the first Max build.
-
-Turn it on only while nothing is live. `/healthz` then has `"obs":"starting"`, and after a moment
-`"obs":"running"`. How the dashboard shows it: to be confirmed on the first Max build.
+A server that must run without it sets `RELAY_PRO_OBS=0` on the app (TrueNAS: Apps → the app →
+Edit → environment), only while nothing is live. `/healthz` then has no `obs`, and the web UI says
+why video is off and the way back. (With `RELAY_PRO_OBS=0`, video follows the saved switch of
+earlier versions, `PUT /api/system/obs`, which is off unless it was turned on.)
 
 ### Where the cameras go
 
@@ -78,8 +78,8 @@ A camera goes into an **Extra feed** (a guest feed):
 
 Two things not to do in server mode:
 
-- Do not use the addresses under **Settings → OBS setup** for a camera. They are the profile's own
-  Landscape and Vertical inputs.
+- Do not send a camera to the profile's own Landscape and Vertical inputs (Relay Pro lists their
+  addresses under **Settings → OBS setup**; Relay Max has no such tab).
 - Do not route an Extra feed straight into the profile's Landscape or Vertical input. That goes
   around CTD OBS.
 
