@@ -1,0 +1,7 @@
+harness at d9a0054, relay-pro 697f2f8, node v24.24.0
+unit: exit 0
+ℹ tests 6
+ℹ pass 6
+ℹ fail 0
+routes out of the sealed network: 0
+mode1: exit 0 in 50 s

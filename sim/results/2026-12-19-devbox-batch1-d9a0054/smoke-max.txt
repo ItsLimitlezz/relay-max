@@ -1,0 +1,44 @@
+::group::1. RELAY_PRO_OBS=0: Relay starts; /healthz answers; CTD OBS is off
+== 1. RELAY_PRO_OBS=0: Relay starts; /healthz answers; CTD OBS is off
+Relay /healthz: {"ok":true,"version":"0.2.120","studio":"starting"}
+[relay-max] CPU: Intel(R) Xeon(R) CPU E5-2690 0 @ 2.90GHz, 12 cores, x86-64-v2; has: sse4_2 popcnt ssse3 avx aes; lacks: avx2 fma bmi2 f16c avx512f (no AVX2: software encoding takes the AVX/SSE paths)
+CTD OBS 0.10.0 (9b2d03c) (based on OBS Studio 33.0.1-g9b2d03c)
+::endgroup::
+::group::2. Nothing set: Relay Max runs CTD OBS by itself, and it reaches running
+== 2. Nothing set: Relay Max runs CTD OBS by itself, and it reaches running
+Relay /healthz: {"ok":true,"version":"0.2.120","studio":"running","obs":"running"}
+Relay /healthz: {"ok":true,"version":"0.2.120","studio":"running","obs":"running"}
+CTD OBS /healthz: {"ok":true,"obs":"running","outputs":{"landscape":"starting","vertical":"off"},"fps":28.06,"cpu":16.7,"skippedFrames":2,"verticalCanvas":false,"fpsTarget":30,"renderer":"software","rendererName":"llvmpipe (LLVM 22.1.2, 256 bits)"}
+::endgroup::
+::group::3. CTD OBS listens on loopback only; its modules loaded
+== 3. CTD OBS listens on loopback only; its modules loaded
+port 4860: 0100007F 
+port 4455: 0100007F 
+700 ctd /data/obs
+700 ctd /data/obs-config
+600 ctd /data/obs-config/ws-password
+22:53:56.792: text-freetype2.so 22:53:56.792: rtmp-services.so 22:53:56.792: obs-x264.so 22:53:56.792: obs-websocket.so 22:53:56.792: obs-vst.so 22:53:56.792: obs-transitions.so 22:53:56.792: obs-qsv11.so 22:53:56.792: obs-outputs.so 22:53:56.792: obs-filters.so 22:53:56.792: obs-ffmpeg.so 22:53:56.792: obs-browser.so 22:53:56.792: linux-v4l2.so 22:53:56.792: linux-pulseaudio.so 22:53:56.792: linux-capture.so 22:53:56.792: linux-alsa.so 22:53:56.792: image-source.so 22:53:56.792: frontend-tools.so 22:53:56.792: decklink-output-ui.so 22:53:56.792: decklink-captions.so 22:53:56.792: vertical-canvas.so 22:53:56.793: ctd-live-source.so 
+22:53:55.937: Loading up OpenGL on adapter Mesa llvmpipe (LLVM 22.1.2, 256 bits)
+22:53:55.937: OpenGL loaded successfully, version 4.6 (Core Profile) Mesa 26.2.4-1ubuntu1~26.04.1, shading language 4.60
+22:53:56.693: [obs-browser]: CEF Version 150.0.7871.252 (runtime), 150.0.19+gcf60f42+chromium-150.0.7871.252 (compiled)
+::endgroup::
+::group::4. A browser source draws; an encoder records
+== 4. A browser source draws; an encoder records
+obs-websocket 5.7.6, OBS 33.0.1, Debian GNU/Linux 12 (bookworm)
+browser source: drew rgb(255,34,136) as asked
+recording: 00:00:01.533, 1105960 bytes in /data/obs/recordings/2026-12-18 22-54-00.mp4
+::endgroup::
+::group::5. docker stop: Relay and CTD OBS stop cleanly
+== 5. docker stop: Relay and CTD OBS stop cleanly
+{"level":30,"time":1797634445460,"pid":7,"hostname":"fba9c2287c0f","mod":"studio","code":0,"signal":null,"msg":"Studio (CTD Overlay) stopped"}
+{"level":30,"time":1797634447472,"pid":7,"hostname":"fba9c2287c0f","mod":"mediamtx","profileId":"default","feed":"vertical","fps":null,"keyframeSec":null,"msg":"feed measured"}
+{"level":30,"time":1797634447480,"pid":7,"hostname":"fba9c2287c0f","mod":"mediamtx","profileId":"default","feed":"landscape","fps":28.83,"keyframeSec":2,"msg":"feed measured"}
+{"level":30,"time":1797634447484,"pid":7,"hostname":"fba9c2287c0f","mod":"obs","component":"ctd-obs-supervised","msg":"shutting down"}
+{"level":30,"time":1797634447492,"pid":7,"hostname":"fba9c2287c0f","mod":"obs","component":"ctd-obs-supervised","msg":"stopping CTD OBS"}
+{"level":30,"time":1797634448520,"pid":7,"hostname":"fba9c2287c0f","mod":"obs","component":"ctd-obs-supervised","msg":"stopped"}
+{"level":30,"time":1797634448521,"pid":7,"hostname":"fba9c2287c0f","mod":"obs","code":0,"signal":null,"msg":"CTD OBS stopped"}
+{"level":30,"time":1797634448536,"pid":7,"hostname":"fba9c2287c0f","msg":"stopped"}
+stopped in 3s, exit code 0
+obs-stop: CTD OBS stopped cleanly (1 end line(s), code 0, no signal, no crash)
+::endgroup::
+smoke: OK
