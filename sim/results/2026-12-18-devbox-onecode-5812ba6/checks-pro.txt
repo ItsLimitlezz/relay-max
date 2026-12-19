@@ -1,0 +1,82 @@
+== main: 32 passed, 0 failed, 3 skipped
+PASS  sealed          Nothing outside is reachable from the test network
+      two outside connections and one outside name lookup all failed, as they must
+PASS  health          Server answers its health check
+      version 0.2.120, studio=running
+PASS  setup           First-run setup creates the admin with the one-time code
+      wrong code refused (403), right code made the admin, second setup refused (409)
+PASS  auth            Sign-out, sign-in and the signed-out wall
+      signed in as an admin; signed-out read 401; change without CSRF token 403
+PASS  ingest          OBS setup lists RTMP, SRT and SRTLA addresses for both feeds
+      RTMP on 1935, SRT on (port 8890), SRTLA on (port 5000)
+PASS  sink            Simulated platform starts (local MediaMTX, any publisher)
+      listening for RTMP on port 1935 inside the test network only
+PASS  destinations    Two Custom RTMP destinations point at the simulated platform
+      2 destinations, both Custom RTMP to the simulated platform
+PASS  defaults        Fresh-instance defaults; auto go-live is off before OBS starts sending
+      session offline; auto go-live default is ON; test mode default is off; switched off for the controlled checks
+PASS  bad-key         A wrong stream key is refused
+      the sender was disconnected and no feed came online
+PASS  feeds-rtmp      Simulated OBS sends landscape and vertical over RTMP
+      landscape h264 1280x720@? + aac 3297 kbps; vertical h264 720x1280@? + aac 2843 kbps
+PASS  no-auto-live    Feeds arriving do not start the session while auto go-live is off
+      both feeds online for 15 s, the session stayed offline and the simulated platform received nothing (auto go-live switched off)
+PASS  test-mode       Test mode sends nothing to Custom RTMP destinations
+      start answered HTTP 200; destination phases disabled/disabled; simulated platform received nothing
+PASS  go-live         Session goes live and both destinations reach "live"
+      live after 5.1 s; session status live
+PASS  platform-gets   Simulated platform receives the right picture and sound
+      landscape: h264 1280x720@30 + aac 48000Hz 2ch; vertical: h264 720x1280@30 + aac 48000Hz 2ch
+PASS  soak            Stays live for 300 s with steady frame rate and no reconnects
+      120 samples: lowest 30.1 fps, lowest speed 1.01x, average 2925 kbps per destination, 0 reconnects
+PASS  obs-drops       OBS feed drops and returns: destination waits, then recovers
+      feed gone -> "retrying"; vertical stayed live; back to live 8 s after the feed returned
+PASS  platform-drops  Platform drops and returns: destination retries, then recovers
+      platform gone -> "retrying"; OBS feeds stayed online; live again 6 s after it returned (most retries seen: 1)
+PASS  stop            Stop ends the session and the platform stops receiving
+      session offline; destination phases idle; simulated platform receives nothing
+PASS  auto-go-live    Auto go-live starts the session when OBS starts sending
+      live 8 s after OBS started sending, with nobody pressing Go live
+PASS  feeds-srt       Simulated OBS sends both feeds over SRT (encrypted)
+      landscape h264 1280x720; vertical h264 720x1280; address carries a passphrase: yes
+SKIP  obs-restart-count  Restart CTD OBS: the restart is counted, it is not a crash, and no show starts
+      CTD OBS is not on in this server (SIM_OBS=1 on a Max image)
+PASS  thumbnail       Dashboard thumbnails for both feeds
+      landscape 15 KB, vertical 41 KB; signed-out request refused (401)
+PASS  live-preview    Live preview (Watch) playlist for the landscape feed
+      playlist served, 6 lines
+PASS  pull-link       Pull link: read a feed back over RTMP and SRT; wrong and revoked keys refused
+      RTMP read h264 1280x720@30 + aac 48000Hz 2ch; SRT read h264 1280x720@30 + aac 48000Hz 2ch; wrong key refused; revoked link refused (limit 2 readers)
+PASS  transcode       A destination re-encoded smaller on the server CPU (no GPU)
+      platform receives h264 540x960@30 + aac 48000Hz 2ch; encoder libx264, speed ?x; working encoders: libx264, libx265, libsvtav1
+PASS  guest-feed      Extra (guest) feed: make a slot and send to it
+      guest online: h264 960x540; limit 4 slots
+PASS  guest-route-out  Guest feed sent on to a custom RTMP target
+      loopback target refused (400); platform receives h264 960x540@30 + aac 48000Hz 2ch
+PASS  guest-route-in  Guest feed used as the profile's landscape input
+      landscape input now shows the guest picture (960x540); route and slot removed again
+PASS  api-token       API token: v1 answers with it, refuses without it and outside its scope
+      version 0.2.120, API 1.23, build f4280a9; 1 profile(s); no token 401; stream keys without the scope 403
+PASS  studio          Studio (CTD Overlay) runs inside and is linked to Relay
+      Studio running, restarts 0; /studio/ signed in 200, signed out 401; connected app "CTD Overlay" 0.25.0 online
+PASS  token-revoke    A revoked API token stops working
+      the revoked token is refused (401)
+PASS  srtla           SRTLA receiver is up and every feed has a bonded address
+      receiver on UDP 5000, up to 4 bonded senders
+SKIP  srtla-send      Bonded send over several links
+      the image has no bonded sender (srtla_send), so this is not simulated; plain SRT covers the same key and passphrase path
+SKIP  obs-in-server   CTD OBS inside the server (Relay Max only)
+      not a Max image: the health check has no "obs" field (/obs/ answers HTTP 200)
+PASS  save-state      Remember settings for the restart check
+      2 destinations and 2 stream keys noted (as fingerprints only)
+
+== after-restart: 4 passed, 0 failed, 0 skipped
+PASS  r-health        Server is healthy after a restart
+      version 0.2.120
+PASS  r-setup         No new first-run setup after a restart
+      the admin account survived
+PASS  r-login         The same admin can sign in
+      signed in
+PASS  r-settings      Stream keys, SRT passphrase and destinations are unchanged
+      2 destinations, both stream keys and the SRT passphrase identical; session offline
+

@@ -33,16 +33,18 @@ instance data and the test admin after the run. `SIM_ONLY=id,id` runs only the n
 name the ones they build on too (such as `setup`), and a pass then says nothing about the rest.
 
 **With a camera.** `SIM_CAMERA=cam720` (needs `SIM_OBS=1`) shows a 1280x720, 30 fps camera in CTD OBS's
-scene for the whole soak. Without it the scene holds no camera, which costs far less than a show does:
+scene for the whole soak. `SIM_CAMERA=cam1080` does the same with a 1920x1080, 30 fps camera. Without either, the
+scene holds no camera, which costs far less than a show does:
 
 ```bash
 SIM_OBS=1 SIM_CAMERA=cam720 ./run-sim.sh <max image> 300
+SIM_OBS=1 SIM_CAMERA=cam1080 ./run-sim.sh <max image> 300
 ```
 
-The camera is a ready-made clip (about 4 Mbps, made by the image's own ffmpeg before the server starts) sent to
-an extra feed. `camera.mjs` puts that feed into CTD OBS's scene from inside the server's container. Two
-checks are added: `camera` (the scene shows it at 1280x720) and `camera-end` (it was still sending and
-online at the end of the soak).
+The camera is a ready-made clip sent to an extra feed. The image's own ffmpeg makes it before the server
+starts, at about 4 Mbps for 720p and 6 Mbps for 1080p. `camera.mjs` puts that feed into CTD OBS's scene from
+inside the server's container. Two checks are added: `camera` (the scene shows it at the camera's size) and
+`camera-end` (it was still sending and online at the end of the soak).
 
 What it costs: on 8 cores without a graphics card the server used **5.2 cores on average and 6.9 at the peak,
 against 2.6 and 4.5 without a camera** (averages over the whole run, 600 s soak, pull request 18, 15a22ff,
@@ -117,7 +119,8 @@ container state.
   | --- | --- |
   | `obs-state` | CTD OBS runs under the supervisor, healthy, both outputs live, and its own web and WebSocket ports cannot be reached from another machine |
   | `obs-proxy` | `/obs/` opens only when signed in: signed out, a page load is sent to sign-in and anything else gets 401; a WebSocket without Relay's own Origin gets 403. On the stand-in image also: it accepts the identity Relay signs, the page's own WebSocket is accepted, and its control API cannot be reached through Relay |
-  | `soak` | Also reads CTD OBS's own health every sample: running, both outputs live, no restart and no crash. Its own frame rate may not fall below 25 fps in any sample (`SIM_OBS_MIN_FPS` sets another limit, e.g. 20 for a 24 fps canvas): the destination always gets 30, because OBS repeats the last picture when it is late |
+  | `soak` | Also reads CTD OBS's own health every sample: running, both outputs live, no restart and no crash. Its own frame rate may not fall below 25 fps in any sample (`SIM_OBS_MIN_FPS` sets another limit, e.g. 20 for a 24 fps canvas): the destination always gets 30, because OBS repeats the last picture when it is late. Each destination must also get at least 75 % of its input's target bitrate on average |
+  | `feed-starts` | CTD OBS is restarted 6 times (`SIM_FEED_STARTS` sets another number), which starts the encoders of both inputs again. Neither input may stay below 75 % of its target bitrate for more than 10 s: 4500 kbps landscape, and 4000 kbps for a vertical made by Relay or 3500 for CTD OBS's own. An encoder that starts wrong gives a blocky picture while the frame rate and everything else look fine |
   | `obs-unlink` | Both inputs unlinked: they go offline and stay free, CTD OBS keeps running, and an outside OBS with the profile's own key is accepted again |
   | `obs-relink` | Linked again: CTD OBS feeds both inputs and no show starts by itself |
   | `r-obs` | After the server restart: CTD OBS runs and feeds again, auto go-live is still off, and the session stays offline |
@@ -132,7 +135,7 @@ container state.
   checked.
 - Real platforms (sign-in, chat, titles, stream keys from a platform).
 - A real show in the real CTD OBS: its scene holds no overlay here, and a camera only with
-  `SIM_CAMERA=cam720`, so it costs less than a show does.
+  `SIM_CAMERA=cam720` or `cam1080`, so it costs less than a show does.
 
 Results with `SIM_OBS=1`:
 
@@ -141,3 +144,7 @@ Results with `SIM_OBS=1`:
   are real problems of that build, not of the simulation: `soak` (CTD OBS draws 12 to 14 fps),
   `obs-relink` (a linked input stays silent) and `obs-clean-stop` (a crash in 5 of 5 stops).
 - Real CTD OBS, pull request 18 (15a22ff), same machine, 600 s soak, 2026-12-17: 45 passed, 0 failed, 1 skipped.
+- Real CTD OBS, pull request 22 (2fd3841), held to 8 cores of a 12-core machine, 300 s soak, 2026-12-17:
+  - With `SIM_CAMERA=cam720`: 48 passed, 0 failed, 1 skipped.
+  - With `SIM_CAMERA=cam1080`: 48 passed, 0 failed, 1 skipped. Lowest 30.1 fps, 5 skipped frames, 4.3 cores on
+    average. The 1080p camera is drawn into CTD OBS's 1280x720 canvas.

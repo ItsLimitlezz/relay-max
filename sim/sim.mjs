@@ -20,8 +20,18 @@ const PHASE = process.env.SIM_PHASE ?? 'main';
 // The lowest frame rate CTD OBS in the server may draw at during the soak. The destination always gets
 // 30 fps, because OBS repeats the last picture when it is late, so only this shows a choppy show.
 const OBS_MIN_FPS = Number(process.env.SIM_OBS_MIN_FPS) || 25;
-// A camera for CTD OBS's scene during the soak (SIM_CAMERA=cam720; run-sim.sh makes the clip and checks the value).
+// A camera for CTD OBS's scene during the soak (SIM_CAMERA=cam720 or cam1080; run-sim.sh makes the clip and checks the value).
 const CAMERA = process.env.SIM_CAMERA ?? '';
+const CAMERA_SIZE = { cam720: '1280x720', cam1080: '1920x1080' }[CAMERA] ?? '';
+// What both inputs are sent at with CTD OBS in the server, still picture or not (constant bitrate): CTD OBS's fresh profile
+// (ctd-live-source, docs/supervised.md), and Relay's own vertical without a graphics card (relay-pro, media/vertical-crop.ts).
+// Less than three quarters of it for more than LOW_MAX_SECONDS means the encoder started wrong: a blocky picture, while all
+// else looks fine. (Not half: an encoder that takes 30 fps for 60 settles just above half. Good starts stay within 4 %.)
+const TARGET_KBPS = { landscape: 4500, vertical: 3500, verticalByRelay: 4000 };
+const LOW_MAX_SECONDS = 10;
+const LOW_SHARE = 0.75;
+const FEED_STARTS = Math.max(1, Number(process.env.SIM_FEED_STARTS) || 6);
+const targetKbps = (feed, byRelay) => TARGET_KBPS[feed === 'vertical' && byRelay ? 'verticalByRelay' : feed];
 const SECONDS = Math.max(10, Number(process.env.SIM_SECONDS ?? 60));
 const OUT = process.env.SIM_OUT ?? '/out';
 const TOOLS = process.env.SIM_TOOLS ?? '/opt/ctd/tools';
@@ -144,6 +154,8 @@ const obsLocal = () => ok('GET', '/api/obs-local/default');
  * the vertical input itself from the landscape one (relay-pro #15). The status of CTD OBS says so
  * (`verticalFromLandscape`). True when that is the case on this server right now.
  */
+// The stand-in image (no real CTD OBS) sends at bitrates of its own: the targets do not apply to it. Only it answers with an identity.
+const isStandIn = async () => !!(await http('GET', '/obs/whoami')).json?.identity;
 const relayMakesVertical = (st) => !!st?.verticalFromLandscape;
 /**
  * Is this input fed by who should feed it? Linked to CTD OBS in the server and published by it; or,
@@ -644,7 +656,7 @@ test('platform-gets', 'Simulated platform receives the right picture and sound',
 });
 
 if (OBS_ON && CAMERA) {
-  test('camera', "A 1280x720 camera is shown in CTD OBS's scene for the soak", async () => {
+  test('camera', `A ${CAMERA_SIZE} camera is shown in CTD OBS's scene for the soak`, async () => {
     need(ctx.live, 'not run: the session is not live');
     if (!serverObs()) skip('not a Max image: there is no CTD OBS in the server');
     const made = await ok('POST', '/api/profiles/default/guest-feeds', { name: 'Sim camera' });
@@ -666,7 +678,7 @@ if (OBS_ON && CAMERA) {
     } catch {
       throw new Error(`the camera could not be put into the scene: ${said.slice(0, 200)}`);
     }
-    need(r.shown?.some((x) => x.source === '1280x720' && x.visible), `the scene shows no 1280x720 camera: ${said.slice(0, 300)}`);
+    need(r.shown?.some((x) => x.source === CAMERA_SIZE && x.visible), `the scene shows no ${CAMERA_SIZE} camera: ${said.slice(0, 300)}`);
     await sleep(15000); // let it settle before the soak measures
     return `${r.shown.length} camera source(s) in the scene: ${r.shown.map((x) => `${x.source} drawn ${x.drawn}`).join(', ')}`;
   });
@@ -675,7 +687,7 @@ if (OBS_ON && CAMERA) {
 test('soak', `Stays live for ${SECONDS} s with steady frame rate and no reconnects`, async () => {
   need(ctx.live, 'not run: the session is not live');
   const ids = [ctx.dest.landscape, ctx.dest.vertical];
-  const seen = { fps: [], speed: [], kbps: [], notLive: 0, retries: 0, recoveries: 0 };
+  const seen = { fps: [], speed: [], kbps: [], byFeed: { landscape: [], vertical: [] }, notLive: 0, retries: 0, recoveries: 0 };
   // With CTD OBS in the server as the source, its own health is read too: it must stay up the whole time.
   const obs = { fps: [], cpu: [], skipped: [], bad: 0, restarts: 0, crashes: 0 };
   const obs0 = serverObs() ? await obsStatus() : null;
@@ -693,6 +705,7 @@ test('soak', `Stays live for ${SECONDS} s with steady frame rate and no reconnec
         seen.fps.push(d.stats.fps);
         seen.speed.push(d.stats.speed);
         seen.kbps.push(d.stats.bitrateKbps);
+        seen.byFeed[id === ctx.dest.vertical ? 'vertical' : 'landscape'].push(d.stats.bitrateKbps);
       }
     }
     if (obs0) {
@@ -724,6 +737,11 @@ test('soak', `Stays live for ${SECONDS} s with steady frame rate and no reconnec
   need(obs.restarts === 0 && obs.crashes === 0, `CTD OBS restarted ${obs.restarts} time(s) and crashed ${obs.crashes} time(s) during the soak`);
   const skipped = obs.skipped.length ? max(obs.skipped) - obs.skipped[0] : NaN;
   const own = `CTD OBS itself: ${min(obs.fps)} to ${max(obs.fps)} fps, cpu up to ${max(obs.cpu)}, ${skipped} skipped frames`;
+  if (!(await isStandIn())) for (const feed of ['landscape', 'vertical']) {
+    const target = targetKbps(feed, relayMakesVertical(obs0));
+    const got = Math.round(avg(seen.byFeed[feed]));
+    need(got >= target * LOW_SHARE, `the ${feed} averaged ${got} kbps at its destination, far below its target of ${target}`);
+  }
   need(obs.fps.length > 0, 'CTD OBS reported no frame rate');
   need(min(obs.fps) >= OBS_MIN_FPS, `${own}; the limit is ${OBS_MIN_FPS} fps. The destinations still got ${min(seen.fps).toFixed(1)} fps or more, as repeated pictures`);
   return `${text}; ${own}, 0 restarts`;
@@ -928,6 +946,48 @@ test('obs-restart-count', 'Restart CTD OBS: the restart is counted, it is not a 
   need(health.obs === 'running', `the health check says obs="${health.obs}" after the restart`);
   return `restarts ${before.restarts} -> ${after.restarts}, crashes ${before.crashes} -> ${after.crashes}; a new process, both inputs fed again ${Math.round(backMs / 1000)} s after the restart was pressed, no show started by itself`;
 });
+
+if (OBS_ON) {
+  test('feed-starts', `Both inputs reach their bitrate in each of ${FEED_STARTS} starts`, async () => {
+    if (!serverObs()) skip('not a Max image: there is no CTD OBS in the server');
+    if (await isStandIn()) skip('the stand-in image sends at bitrates of its own');
+    // A wrong start shows only now and then, so look at several. A restart of CTD OBS starts the encoders of both inputs again.
+    const settled = { landscape: [], vertical: [] };
+    const bad = [];
+    for (let n = 1; n <= FEED_STARTS; n++) {
+      const pid0 = (await obsStatus()).pid;
+      await ok('POST', '/api/system/obs/restart');
+      const st = await until(async () => {
+        const x = await obsStatus();
+        if (x.pid === pid0 || x.state !== 'running' || (relayMakesVertical(x) && x.verticalFromLandscape.state !== 'running')) return null;
+        return (await feedsOnline()) >= 2 ? x : null;
+      }, 120000, 1000, `both inputs to be fed again after restart ${n}`);
+      const low = { landscape: 0, vertical: 0 }; // seconds far below the target, without a break
+      const worst = { landscape: 0, vertical: 0 };
+      const last = {};
+      let t = Date.now();
+      const end = t + (LOW_MAX_SECONDS + 8) * 1000;
+      while (Date.now() < end) {
+        await sleep(1000);
+        const feeds = (await session()).feeds ?? [];
+        const now = Date.now();
+        for (const feed of ['landscape', 'vertical']) {
+          last[feed] = feeds.find((f) => f.feed === feed)?.bitrateKbps ?? 0;
+          low[feed] = last[feed] < targetKbps(feed, relayMakesVertical(st)) * LOW_SHARE ? low[feed] + (now - t) / 1000 : 0;
+          worst[feed] = Math.max(worst[feed], low[feed]);
+        }
+        t = now;
+      }
+      for (const feed of ['landscape', 'vertical']) {
+        settled[feed].push(last[feed]);
+        if (worst[feed] > LOW_MAX_SECONDS) bad.push(`${feed} in start ${n} (${last[feed]} of ${targetKbps(feed, relayMakesVertical(st))} kbps)`);
+      }
+    }
+    const all = `landscape ${settled.landscape.join(', ')}; vertical ${settled.vertical.join(', ')} kbps`;
+    need(!bad.length, `less than ${LOW_SHARE * 100} % of the bitrate for more than ${LOW_MAX_SECONDS} s: ${bad.join(', ')}. All: ${all}`);
+    return all;
+  });
+}
 
 test('thumbnail', 'Dashboard thumbnails for both feeds', async () => {
   const parts = [];
