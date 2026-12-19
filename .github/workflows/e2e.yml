@@ -9,8 +9,8 @@
 # no 1935 published (Relay's RTMP port is a random loopback-reachable port on the runner).
 # Timings, ffprobe results and logs (secrets scrubbed) are uploaded as artifacts.
 #
-# Runs on pull requests into main, pushes to main, nightly against relay-pro `max` (where the server-mode
-# pieces land), and by hand. relay-pro is fetched with SUBMODULES_TOKEN when the repository has one
+# Runs on pull requests into main, pushes to main, nightly against relay-pro `main` (the one codebase),
+# and by hand. relay-pro is fetched with SUBMODULES_TOKEN when the repository has one
 # (needed while relay-pro is private), else with this workflow's own token.
 name: E2E
 
@@ -24,7 +24,7 @@ on:
   workflow_dispatch:
     inputs:
       relay_ref:
-        description: "relay-pro ref to test (empty = the pinned submodule; e.g. max)"
+        description: "relay-pro ref to test (empty = the pinned submodule; e.g. main)"
         required: false
         default: ""
       image:
@@ -44,7 +44,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
-  RELAY_REF: ${{ github.event_name == 'schedule' && 'max' || inputs.relay_ref }}
+  RELAY_REF: ${{ github.event_name == 'schedule' && 'main' || inputs.relay_ref }}
   E2E_STRICT: ${{ inputs.strict && '1' || '0' }}
 
 jobs:

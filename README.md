@@ -8,7 +8,7 @@ This repo pulls in everything it needs and holds the glue: the one image, the su
 
 | Path | What | Source |
 | --- | --- | --- |
-| `relay-pro/` | Relay + Overlay (streaming, platforms, chat, overlays, shows, the Live console) | submodule → ItsLimitlezz/relay-pro (`main`; `max` while the server-mode pieces land) |
+| `relay-pro/` | Relay + Overlay (streaming, platforms, chat, overlays, shows, the Live console) | submodule → ItsLimitlezz/relay-pro (`main`, the one codebase; `max` merged into it 2026-12-20) |
 | `ctd-obs/` | CTD OBS (OBS 33 fork), which itself pulls in the CTD plugin and the vertical canvas | submodule → ItsLimitlezz/ctd-obs (`ctd/main`) |
 | `Dockerfile` | The one image: Relay Pro + headless CTD OBS (supervised mode) | here |
 | `docker-bake.hcl`, `image/` | How the image is built (`docker buildx bake`: the root `Dockerfile` + ctd-obs's own CTD OBS stage), its entrypoint (logs the CPU's features) and its tests: smoke, no-AVX2; CI: `.github/workflows/image.yml` | here |
