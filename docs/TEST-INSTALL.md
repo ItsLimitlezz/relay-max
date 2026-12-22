@@ -84,7 +84,7 @@ test.
 
 ```sh
 # Paste block 0a: on the Docker host, once.
-git clone https://github.com/ItsLimitlezz/ctd-live-server-pro && cd ctd-live-server-pro
+git clone https://github.com/ItsLimitlezz/relay-max && cd relay-max
 ```
 
 Paste block 0 goes into every terminal you use for the test: on the Docker host (A), and on your

@@ -2,7 +2,7 @@
 
 **Relay, Overlay and OBS as one app on the server, run from the browser.** For shows with no OBS computer. It runs remote and just works. Relay Pro (Relay and Overlay, with OBS on your own computer) ships next to it.
 
-It was called Relay Pro Max while phase 1 was built; old reports and the phase 1 plan (`docs/PLAN.md`) keep that name. This repository is still named ctd-live-server-pro.
+It was called Relay Pro Max while phase 1 was built; old reports and the phase 1 plan (`docs/PLAN.md`) keep that name. This repository was named ctd-live-server-pro until December 2026.
 
 ![The Switcher in Relay Max: a camera on Program, with scenes, sources, the audio mixer and transitions, in the browser](docs/images/switcher.png)
 
@@ -48,7 +48,7 @@ This repo pulls in everything it needs and holds the glue: the one image, the su
 | `LICENSES/`, `docs/LICENSES.md` | Each component's licence, where its source is, and the source offer | here |
 
 ```sh
-git clone --recurse-submodules https://github.com/ItsLimitlezz/ctd-live-server-pro
+git clone --recurse-submodules https://github.com/ItsLimitlezz/relay-max
 git submodule update --remote   # move both to their branch heads
 ```
 

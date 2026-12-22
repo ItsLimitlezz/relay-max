@@ -70,8 +70,8 @@ image's Dockerfile pins the tool versions. Once that Dockerfile is in this repos
 built from source with:
 
 ```sh
-git clone --recurse-submodules https://github.com/ItsLimitlezz/ctd-live-server-pro
-cd ctd-live-server-pro && git checkout <the image's commit> && git submodule update --init --recursive
+git clone --recurse-submodules https://github.com/ItsLimitlezz/relay-max
+cd relay-max && git checkout <the image's commit> && git submodule update --init --recursive
 docker build -t ctd-live-server-pro .
 ```
 
@@ -87,7 +87,7 @@ image, to give any third party, for a charge no more than our cost of physically
 distribution, a complete machine-readable copy of the corresponding source code of the GPL-licensed
 programs in that image, on a medium customarily used for software interchange. We extend the same
 offer to the GPL-3.0 and AGPL-3.0 programs in the image (FFmpeg as built, Relay, Overlay, srtla).
-To ask, open an issue in the repository the image came from (ItsLimitlezz/ctd-live-server-pro) and
+To ask, open an issue in the repository the image came from (ItsLimitlezz/relay-max) and
 name the image tag. The links above stay the first place to get the source, at no charge.
 
 **Our own changes** are published with the source. CTD OBS's are in `ctd-obs/CTD-CHANGES.md`.
