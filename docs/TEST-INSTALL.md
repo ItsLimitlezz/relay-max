@@ -15,15 +15,18 @@ runbook never opens it, never reads it and never changes it.
 
 ## Where things stand
 
-- **No Max image is built yet.** The product image is
-  `ghcr.io/itslimitlezz/relay-max:sha-<short>`: built from this repository, x86-64 (amd64)
-  only, with the real CTD OBS inside. `<short>` is the 7-character commit it was built from.
+- **Max images are built.** The product image is
+  `ghcr.io/itslimitlezz/relay-max:sha-<short>`: built from this repository on every push to
+  `main`, x86-64 (amd64) only, with the real CTD OBS inside. `<short>` is the 7-character commit
+  it was built from. It can be pulled without signing in to the registry.
+- The first run of this runbook was on `sha-51515a5`, on a plain Docker host (A), on 22 December
+  2026. The sealed simulation passed on it with `SIM_OBS=1`. What that run found is written in
+  the steps below and [at the end](#what-the-first-max-build-showed).
 - Relay Pro's own test builds are `:max-stub-sha-<short>`. They carry a **stand-in** for CTD OBS,
   not CTD OBS. This runbook is not for them: a stand-in build can never be called ready with it.
 - Never `:latest`, for either.
-- Some things cannot be known before the first Max build exists. They are marked **to be confirmed
-  on the first Max build** and listed [at the end](#to-be-confirmed-on-the-first-max-build). When
-  you meet one, write down what you saw.
+- A few things are still open after that first run. They are listed
+  [at the end](#still-open). When you meet one, write down what you saw.
 
 ## The gate: the sealed simulation
 
@@ -118,7 +121,8 @@ filled "$SHORT" && (cd sim && SIM_OBS=1 ./run-sim.sh "$IMAGE" 120)
 Expected, at the end:
 
 - `RESULT: PASS`, and the command ends with 0;
-- `relay container: oom=false restarts=0 exit=0 | kernel bad events: 0`.
+- `relay container: oom=false restarts=0 exit=0 | kernel bad events: 0`. The last number counts the
+  whole machine: above 0, look in `dmesg` for an event from the time of the run. Only that fails.
 
 The report is in `sim/runs/<time>/out/report.txt`. Keys, codes and addresses are masked in it.
 
@@ -222,9 +226,9 @@ notes.
 Straight after the first sign-in, on the dashboard:
 
 1. **Auto go-live** must be **off**. CTD OBS sends its pictures into the profile as soon as it
-   runs, and a show must not start by itself. That it is off by default for a profile CTD OBS feeds
-   is being built: to be confirmed on the first Max build. If it is on, turn it off, end the
-   session if one started, and write it down as a failure of the default.
+   runs, and a show must not start by itself. It is off by default (seen on `sha-51515a5`). If it
+   is on, turn it off, end the session if one started, and write it down as a failure of the
+   default.
 2. Turn **Test mode** on (it can only change while offline) and check the **TEST** badge. Leave it
    on for as long as the test install exists.
 3. Add no account and no destination. Never press **Go live**.
@@ -258,8 +262,9 @@ of:
 `"ok":true` says only that Relay answers. It stays true whatever CTD OBS does.
 
 Then, signed in, open **`$TEST/obs/`** in the browser (the menu's **Switcher**). CTD OBS Web loads,
-with no second sign-in. What that page offers: to be confirmed on the first Max build; write down
-what you see. In Relay itself the state of CTD OBS is the **Video** chip in the header; its fps,
+with no second sign-in. It shows Preview and Program, scenes, sources, the audio mixer and
+transitions. The first start makes one scene, **Camera 1**, with one camera source in it that has
+no feed chosen yet: the picture says "Waiting for a camera". In Relay itself the state of CTD OBS is the **Video** chip in the header; its fps,
 CPU and logs are in **Settings › Health and logs**, and its settings in **Settings › Video**. The
 dashboard has no card for it: the Landscape and Vertical feed cards say "From the Switcher.".
 
@@ -336,11 +341,12 @@ Then check, with the camera running:
 | --- | --- | --- | --- |
 | 5.1 | **Extra feeds** card, `test camera` | Online, `960×540` | Offline: the camera did not arrive |
 | 5.2 | The **Landscape** and **Vertical** feed cards | Both **Online** | One is Offline: CTD OBS is not sending it |
-| 5.3 | **Resolution** on those two cards | The size of CTD OBS's canvases. Starting point, to be confirmed by the benchmark: `1280×720` for Landscape and `720×1280` for Vertical | `960×540` on either card. **That is the bare test camera, and CTD OBS did nothing** |
+| 5.3 | **Resolution** on those two cards | The size of CTD OBS's canvases. `1280×720` for Landscape and `720×1280` for Vertical, at 30 fps (seen on `sha-51515a5`; without a GPU the vertical canvas is off and Relay makes Vertical from Landscape) | `960×540` on either card. **That is the bare test camera, and CTD OBS did nothing** |
 | 5.4 | The badge **Source: extra feed …** on those two cards | Not there | There: the Extra feed is routed straight into the input, around CTD OBS |
 | 5.5 | Stop the camera (Ctrl-C) for 30 seconds | `test camera` goes Offline. Landscape and Vertical **stay Online**: CTD OBS keeps sending its canvases | Landscape or Vertical goes Offline with the camera: their picture was the camera's own |
 | 5.6 | Start the camera again: type `send_camera` and paste the ingest details once more. Then **Watch** on Landscape and on Vertical | CTD OBS's scene with the test pattern in it. Vertical is upright, taller than wide | A picture with no camera in it, or a Vertical that is a wide picture |
 | 5.7 | CTD OBS's own numbers (fps, CPU, skipped frames), in **Settings › Health and logs** (the Video card) | fps steady, skipped frames not climbing | fps falling or skipped frames climbing: write the numbers down |
+| 5.8 | **Record** on the dashboard. Wait 20 seconds, then stop it: press the button, and press it again when it says to tap again. Then open **Recordings** in the account menu (top right) | The session stays **Offline**. The recording is in the list with its length and size, and **plays or downloads** | No recording in the list; one of 0 bytes or with no length; one that still says it is recording a minute after Stop; a session that started |
 
 5.3, 5.4 and 5.5 are the checks that fail when the picture is only the bare test pattern. All
 three must pass.
@@ -367,7 +373,7 @@ is sealed. On the test install Test mode stays **on**, and **Go live** is never 
 - Pass or fail for each check in steps 4 and 5.
 - CTD OBS's fps, CPU and skipped frames, and the container's CPU and memory (A:
   `docker stats --no-stream`).
-- Everything marked "to be confirmed on the first Max build" that you saw.
+- Everything listed under "Still open" that you saw.
 
 No address, key, code or SRT address in the notes.
 
@@ -423,23 +429,39 @@ curl -sk -o /dev/null --max-time 5 -w 'test port: %{http_code} (expect 000)\n' "
 | Check 5.3 shows `960×540` on Landscape or Vertical | The camera is going around CTD OBS. Remove any routing on the Extra feed (5.4). If there is none, it is a failure of the build: report it |
 | B: prod looks different in any way on the Apps page | Stop the test app (step 7) and tell Lester. The test must never change prod |
 
-## To be confirmed on the first Max build
+## What the first Max build showed
 
-Nobody can know these before a Max image exists. Each is a thing to look at and write down.
+Seen on `sha-51515a5` on 22 December 2026, on a plain Docker host with no GPU.
 
-- (Answered: there is no switch. Relay Max runs CTD OBS always; its settings are in
-  **Settings › Video**. Only `RELAY_PRO_OBS=0` runs a server without it.)
-- (Answered: the dashboard has no card for it. The Video chip in the header says its state, the
-  feed cards say "From the Switcher.", and the numbers are in **Settings › Health and logs**.)
-- What CTD OBS Web at `/obs/` offers.
-- The default scenes: what the first start makes, and whether an Extra feed is in them without
-  anyone adding it.
-- (Answered: nobody marks anything. The Switcher feeds the profile's inputs; the web UI has no
-  link or unlink.)
-- That auto go-live is off by default for a profile CTD OBS feeds.
-- The canvas sizes the build starts with. The starting point is 1280×720 and 720×1280 at 30 fps,
-  to be confirmed by the benchmark.
-- That the sealed simulation's `SIM_OBS=1` path passes on a real Max image, and that the picture
-  the fake platform receives is CTD OBS's own.
-- That nothing in the image needs AVX2 (the run on the first test machine is the final check).
-- Whether the image can be pulled without signing in to the registry.
+- There is no switch for CTD OBS. Relay Max runs it always; its settings are in
+  **Settings › Video**. Only `RELAY_PRO_OBS=0` runs a server without it.
+- The dashboard has no card for it. The Video chip in the header says its state, the feed cards
+  say "From the Switcher.", and the numbers are in **Settings › Health and logs**.
+- Nobody marks anything. The Switcher feeds the profile's inputs; the web UI has no link or unlink.
+- `/obs/` is the Switcher: Preview and Program, scenes, sources, the audio mixer and transitions.
+- The first start makes one scene, **Camera 1**, with one camera source and no feed chosen. An
+  Extra feed is not in it until someone chooses it.
+- Auto go-live is off by default.
+- The canvas is 1280×720 at 30 fps. Without a GPU the vertical canvas is off, and Relay makes the
+  720×1280 Vertical picture from Landscape.
+- The sealed simulation passes with `SIM_OBS=1`, and the picture its fake platform receives is
+  CTD OBS's own. Since then the simulation also checks Record (`record`).
+- Nothing in the image needed AVX2 on that machine: no `Illegal instruction` in the log.
+- The image can be pulled without signing in to the registry.
+
+## Still open
+
+- **How a person chooses the Extra feed for the camera source in the Switcher page.** The first
+  run set it from a script, not by hand. Write down where you found it, or that you could not.
+- **An overlay cannot be shown in the Switcher yet.** The overlay address the web UI gives does not
+  draw as a browser source inside the server. Do not count it as a failure of the install; it is
+  being fixed in Relay Pro.
+- **A recording that stayed at 0 bytes and never stopped** was seen once on the first run, with the
+  data folder on a network share (NFS). Two later recordings on the same share were fine, so the
+  cause is not known. If you see it, write down where the data folder is and what
+  `/api/system/recordings` shows, then restart the app.
+- **`kernel bad events` at the end of the simulation counts the whole machine**, not only the run.
+  A number above 0 is a failure only if `dmesg` shows an event from the time of the run.
+- The CPU and memory limits and the canvas sizes are starting values, to be confirmed by the
+  benchmark.
+- B (TrueNAS, next to prod) has not been run yet.

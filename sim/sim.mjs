@@ -948,6 +948,64 @@ test('obs-restart-count', 'Restart CTD OBS: the restart is counted, it is not a 
 });
 
 if (OBS_ON) {
+  // Record on the dashboard: CTD OBS records what it sends into its own folder under /data. A recording that
+  // stayed at 0 bytes and never stopped, with nothing said on the page, was seen once: so the file must grow.
+  test('record', 'Record makes a file that grows, stops when told, downloads and can be deleted', async () => {
+    if (!serverObs()) skip('CTD OBS is not on in this server (SIM_OBS=1 on a Max image)');
+    if (await isStandIn()) skip('a stand-in image: only the real CTD OBS records');
+    need((await session()).status === 'offline', 'the session is not offline');
+    const list = async () => (await ok('GET', '/api/system/recordings')).recordings ?? [];
+    const before = new Set((await list()).map((r) => r.name));
+    const mine = async () => (await list()).find((r) => !before.has(r.name));
+    const file = (name) => `/api/system/recordings/${encodeURIComponent(name)}`;
+    const obs0 = await obsStatus();
+    let stopped = false;
+    try {
+      await ok('POST', '/api/system/record', { action: 'start' });
+      const first = await until(async () => {
+        const r = await mine();
+        return r?.recording && r.size > 0 ? r : null;
+      }, 30000, 1000, "the recording's file to start growing");
+      await sleep(6000);
+      const later = await mine();
+      need(later?.recording && later.size > first.size, `the recording's file stopped growing: ${first.size} bytes, then ${later?.size} bytes 6 s later`);
+      need((await raw('GET', file(first.name))).status !== 200, 'a recording can be downloaded while it is still being written');
+      need((await session()).status === 'offline', 'recording started a show');
+      const t0 = Date.now();
+      await ok('POST', '/api/system/record', { action: 'stop' });
+      const done = await until(async () => {
+        const r = await mine();
+        return r && !r.recording ? r : null;
+      }, 30000, 1000, 'the recording to stop');
+      stopped = true;
+      const stopMs = Date.now() - t0;
+      need(done.size >= later.size, `the stopped recording is smaller than it was while recording: ${done.size} bytes`);
+      need(typeof done.duration === 'number' && done.duration >= 5, `the list says the recording lasts ${done.duration} s; it ran for more than 6 s`);
+      const got = await raw('GET', file(done.name));
+      need(got.status === 200 && got.buf.length === done.size, `the download answered HTTP ${got.status} with ${got.buf.length} bytes; the list says ${done.size}`);
+      fs.writeFileSync('/tmp/sim-recording.mp4', got.buf);
+      const streams = await probe('/tmp/sim-recording.mp4');
+      fs.rmSync('/tmp/sim-recording.mp4', { force: true });
+      const v = streams.find((x) => x.codec_type === 'video');
+      const a = streams.find((x) => x.codec_type === 'audio');
+      need(v && a && v.width > v.height, `the recording holds ${describe(streams)}; expected a landscape picture with sound`);
+      need((await http('GET', '/api/system/recordings', undefined, { auth: false })).status === 401, 'the list of recordings can be read without signing in');
+      need((await raw('GET', file(done.name), { auth: false })).status !== 200, 'a recording can be downloaded without signing in');
+      await ok('DELETE', file(done.name));
+      need(!(await mine()), 'the recording is still listed after it was deleted');
+      const obs1 = await obsStatus();
+      need(obs1.state === 'running' && obs1.restarts === obs0.restarts && obs1.crashes === obs0.crashes, `CTD OBS did not stay up through the recording: ${obs1.state}, restarts ${obs0.restarts} -> ${obs1.restarts}, crashes ${obs0.crashes} -> ${obs1.crashes}`);
+      need((await feedsOnline()) === 2, 'an input went offline during the recording');
+      need((await session()).status === 'offline', 'a show started by itself during the recording');
+      return `${done.duration.toFixed(1)} s, ${Math.round(done.size / 1024)} KiB, ${describe(streams)}; stopped ${Math.round(stopMs / 100) / 10} s after Stop; refused while recording and signed out; downloaded whole, then deleted; no show started`;
+    } finally {
+      // Never leave it recording for the checks that follow.
+      if (!stopped) await http('POST', '/api/system/record', { action: 'stop' }).catch(() => {});
+    }
+  });
+}
+
+if (OBS_ON) {
   test('feed-starts', `Both inputs reach their bitrate in each of ${FEED_STARTS} starts`, async () => {
     if (!serverObs()) skip('not a Max image: there is no CTD OBS in the server');
     if (await isStandIn()) skip('the stand-in image sends at bitrates of its own');

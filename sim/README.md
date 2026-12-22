@@ -78,6 +78,7 @@ container state.
   sound; a soak with steady frame rate and no reconnects.
 - Recovery: the OBS feed drops and returns; the platform drops and returns; stop.
 - Auto go-live, thumbnails, live preview, pull links (RTMP and SRT; wrong and revoked keys refused).
+- With `SIM_OBS=1` on a Relay Max image: Record on the dashboard (a file that grows, stops, downloads and deletes).
 - Transcoding on the CPU, guest feeds, guest routes out to RTMP and into a profile input.
 - API tokens and the v1 API (no token, wrong scope and revoked token all refused).
 - Studio (CTD Overlay) running inside and listed as a connected app.
@@ -121,6 +122,7 @@ container state.
   | `obs-proxy` | `/obs/` opens only when signed in: signed out, a page load is sent to sign-in and anything else gets 401; a WebSocket without Relay's own Origin gets 403. On the stand-in image also: it accepts the identity Relay signs, the page's own WebSocket is accepted, and its control API cannot be reached through Relay |
   | `soak` | Also reads CTD OBS's own health every sample: running, both outputs live, no restart and no crash. Its own frame rate may not fall below 25 fps in any sample (`SIM_OBS_MIN_FPS` sets another limit, e.g. 20 for a 24 fps canvas): the destination always gets 30, because OBS repeats the last picture when it is late. Each destination must also get at least 75 % of its input's target bitrate on average |
   | `feed-starts` | CTD OBS is restarted 6 times (`SIM_FEED_STARTS` sets another number), which starts the encoders of both inputs again. Neither input may stay below 75 % of its target bitrate for more than 10 s: 4500 kbps landscape, and 4000 kbps for a vertical made by Relay or 3500 for CTD OBS's own. An encoder that starts wrong gives a blocky picture while the frame rate and everything else look fine |
+  | `record` | Record on the dashboard, real CTD OBS only (skipped on a stand-in): the recording's file must start growing within 30 s and still grow 6 s later, it cannot be downloaded while it is written, Stop ends it within 30 s, the list gives its length, the download is the whole file with a landscape picture and sound, signed out neither the list nor the file can be read, and Delete removes it. CTD OBS stays up, both inputs stay fed and no show starts. A data folder the engine cannot write to (seen on a network share) gives a 0-byte file that never stops: this check fails there |
   | `obs-unlink` | Both inputs unlinked: they go offline and stay free, CTD OBS keeps running, and an outside OBS with the profile's own key is accepted again |
   | `obs-relink` | Linked again: CTD OBS feeds both inputs and no show starts by itself |
   | `r-obs` | After the server restart: CTD OBS runs and feeds again, auto go-live is still off, and the session stays offline |
