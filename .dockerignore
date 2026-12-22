@@ -20,6 +20,8 @@ e2e
 deploy
 sim
 scripts
+# The project icon for code editors; nothing in the image reads it
+assets
 # docs: only the licences page goes into the image (with LICENSES/), at /usr/share/doc/ctd-live-server-pro/
 docs/*
 !docs/LICENSES.md
