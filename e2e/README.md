@@ -34,7 +34,7 @@ Whether what the page says is true is then asked of CTD OBS itself.
 | 6 | **`/obs/`** (CTD OBS Web) loads signed in. It is refused without sign-in (302 to `/login` or 401), also when the request carries a forged `x-relaypro-identity` header. |
 | 7 | **Killing the CTD OBS child** (SIGKILL) doesn't stop the restream: the session stays live with the same session id, and no destination ends or errors. Once OBS is back, both feeds and both destinations are live again, the sinks get new bytes, and ffprobe passes again. The recovery time is recorded. |
 | 7b | Relay Pro restarted the child itself (its status shows a restart). |
-| 7c | *Mode 2.* After that kill **the overlays draw again**, never over the camera (Program is filmed from the kill on), and the Studio that was open all the time is back without a press. |
+| 7c | *Mode 2.* After that kill **what was changed last is still so** (8 s before it an overlay was hidden and the camera turned down, and nothing else happened), **the overlays draw again**, never over the camera (Program is filmed from the kill on), and the Studio that was open all the time is back without a press. |
 | 8 | *Mode 2.* On the whole way **no page threw an error, and none showed a secret** of the run in the clear (the passphrase, a stream key, a token, a password). |
 | (end) | **No secrets in the artifacts.** Every log is scrubbed of every secret the run learnt (passphrase, stream keys, setup code, session, token, OBS password), then checked. A leak fails the run. |
 

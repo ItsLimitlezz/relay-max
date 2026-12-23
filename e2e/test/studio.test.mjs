@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { test } from 'node:test';
 import { WebSocketServer } from 'ws';
-import { covered, draws, Engine } from '../lib/studio.mjs';
+import { afterCrash, covered, draws, Engine, lastChanges } from '../lib/studio.mjs';
 import { freeTcpPort, sleep } from '../lib/util.mjs';
 
 const quick = { says: 50, own: 50, seen: 50 };
@@ -90,6 +90,32 @@ test('the film goes on when CTD OBS was killed and is back', async () => {
   await end();
   assert.deepEqual([...new Set(film.map((f) => f.picture))], ['first live', null, 'second live']);
   assert.equal(film.filter((f) => !f.picture).length, 1);
+});
+
+test('what was changed last before the crash has to be so after it', async () => {
+  /** An engine with a camera and two overlays; `crash` sets what it has loaded again. */
+  const studio = () => {
+    const { pages, engine } = show({ own: 0.05, seen: 0.05 });
+    const now = { shown: { clock: true, diagnostic: true }, db: 0 };
+    return {
+      now,
+      sources: ['camera', 'clock', 'diagnostic'],
+      pages: { ...pages, fullObs: async () => {}, at: async () => {} },
+      engine: {
+        ...engine,
+        item: async (name) => ({ sceneItemEnabled: now.shown[name] }),
+        setShown: async (name, on) => void (now.shown[name] = on),
+        ask: async (request, { inputVolumeDb }) => (request === 'SetInputVolume' ? void (now.db = inputVolumeDb) : { inputVolumeDb: now.db }),
+      },
+    };
+  };
+  const kept = studio();
+  await lastChanges(kept);
+  assert.deepEqual(kept.now, { shown: { clock: true, diagnostic: false }, db: -6 });
+  assert.match((await afterCrash(kept)).summary, /^an overlay hidden and the camera turned down just before are still so; "clock" and "diagnostic" draw again/);
+  assert.deepEqual(kept.now, { shown: { clock: true, diagnostic: true }, db: 0 }, 'the run goes on as before');
+  const lost = studio(); // never changed: as after a crash that undid it
+  await assert.rejects(afterCrash(lost), /^Error: "diagnostic" was hidden before the crash and is visible after it; "camera" was turned down to -6 dB before the crash and is at 0\.0 dB after it$/);
 });
 
 test('a look that fails says why, not that there is nothing', async () => {

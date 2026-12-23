@@ -45,6 +45,12 @@ export class Engine {
     return (await this.items()).find((i) => i.sourceName === sourceName) ?? null;
   }
 
+  /** A source of the scene on Program, hidden or shown: the request the Studio sends. */
+  async setShown(sourceName, sceneItemEnabled) {
+    const { ref } = await this.program();
+    await this.ask('SetSceneItemEnabled', { ...ref, sceneItemId: (await this.item(sourceName)).sceneItemId, sceneItemEnabled });
+  }
+
   /** A source's own picture, with what is transparent in it. */
   async picture(sourceName) {
     return (await this.ask('GetSourceScreenshot', { sourceName, imageFormat: 'png', imageWidth: 640 })).imageData;
@@ -245,16 +251,43 @@ export async function live({ pages }) {
   await pages.at('studio-live');
 }
 
-/** 7c. CTD OBS was killed and started again: its overlays draw, never over the camera (`show.film`: since the kill), and the Studio that was open is back by itself. */
+const TURNED_DOWN = -6;
+
+/**
+ * 7, before the kill: what somebody changes last in the Studio. No scene and no source comes or goes with it, which
+ * would make CTD OBS save everything: these it has to write down by themselves.
+ */
+export async function lastChanges({ engine, sources }) {
+  await engine.setShown(sources.at(-1), false);
+  await engine.ask('SetInputVolume', { inputName: sources[0], inputVolumeDb: TURNED_DOWN });
+}
+
+/** What of it a crash undid, in words. The run goes on with the overlay shown and the camera as loud as before. */
+async function forgotten({ engine, sources }) {
+  const [camera, overlay] = [sources[0], sources.at(-1)];
+  const wrong = [];
+  if ((await engine.item(overlay)).sceneItemEnabled) wrong.push(`"${overlay}" was hidden before the crash and is visible after it`);
+  const { inputVolumeDb } = await engine.ask('GetInputVolume', { inputName: camera });
+  if (Math.abs(inputVolumeDb - TURNED_DOWN) > 0.5) wrong.push(`"${camera}" was turned down to ${TURNED_DOWN} dB before the crash and is at ${inputVolumeDb.toFixed(1)} dB after it`);
+  await engine.setShown(overlay, true);
+  await engine.ask('SetInputVolume', { inputName: camera, inputVolumeDb: 0 });
+  return wrong;
+}
+
+/**
+ * 7c. CTD OBS was killed and started again: what was changed last is still so, its overlays draw, never over the camera
+ * (`show.film`: since the kill), and the Studio that was open is back by itself.
+ */
 export async function afterCrash(show) {
   const [, ...made] = show.sources;
+  const wrong = await forgotten(show).catch((err) => [err.message]);
   const drawing = await Promise.allSettled(made.map((source) => draws(show, source, { says: 90_000 })));
-  const film = show.film ? await covered(show.pages, await show.film()).catch((err) => drawing.push({ status: 'rejected', reason: err })) : 'nobody watched the camera';
+  wrong.push(...drawing.filter((d) => d.status === 'rejected').map((d) => d.reason.message));
+  const film = show.film ? await covered(show.pages, await show.film()).catch((err) => wrong.push(err.message)) : 'nobody watched the camera';
   await show.pages.fullObs(show.sources);
   await show.pages.at('studio-after-crash');
-  const wrong = drawing.filter((d) => d.status === 'rejected').map((d) => d.reason.message);
   if (wrong.length) throw new Error(wrong.join('; '));
-  return { summary: `${made.map((s) => `"${s}"`).join(' and ')} draw again; the open Studio lists ${show.sources.length} sources and its Program moves; ${film}` };
+  return { summary: `an overlay hidden and the camera turned down just before are still so; ${made.map((s) => `"${s}"`).join(' and ')} draw again; the open Studio lists ${show.sources.length} sources and its Program moves; ${film}` };
 }
 
 /** 8. On the whole way no page threw an error or showed a secret. */
