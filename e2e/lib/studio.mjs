@@ -60,6 +60,9 @@ export class Engine {
     const { ref } = await this.program();
     const { sceneItemId } = await this.item(sourceName);
     const sceneName = `e2e: only ${sourceName}`;
+    // The one of an earlier look can be back: CTD OBS may load it again after a crash, although it was removed.
+    const left = (await this.ask('GetSceneList')).scenes?.find((s) => s.sceneName === sceneName);
+    if (left) await this.ask('RemoveScene', { sceneUuid: left.sceneUuid });
     const { sceneUuid } = await this.ask('CreateScene', { sceneName });
     try {
       // By its name: with the UUID alone obs-websocket puts the copy into the scene it came from.
@@ -104,14 +107,24 @@ export async function draws({ pages, engine }, sourceName, { says = 60_000, own:
   }, says, `"${sourceName}" to draw`).catch((err) => {
     throw new Error(`${err.message}; CTD OBS says of it: ${JSON.stringify(said && { ok: said.ok, state: said.state, text: said.text })}`);
   });
+  // Null at the end: the last look failed, and `until` says why.
   let own = null;
-  await until(async () => ((own = await pages.look(await engine.picture(sourceName))), own.drawn > 0 && own.drawn < 0.9), ownMs, 'it').catch(() => {
-    throw new Error(`CTD OBS says "${sourceName}" draws, but its picture ${own?.drawn ? `covers everything (mostly ${own.colour})` : 'is empty'}`);
+  const good = async () => {
+    own = null;
+    own = await pages.look(await engine.picture(sourceName));
+    return own.drawn > 0 && own.drawn < 0.9;
+  };
+  await until(good, ownMs, `a picture of "${sourceName}"`).catch((err) => {
+    throw own ? new Error(`CTD OBS says "${sourceName}" draws, but its picture ${own.drawn ? `covers everything (mostly ${own.colour})` : 'is empty'}`) : err;
   });
-  let seen = 0;
-  const same = async () => ((seen = (await pages.look(await engine.alone(sourceName))).drawn), Math.abs(seen - own.drawn) < own.drawn * 0.35);
-  await until(same, seenMs, 'it', 1000).catch(() => {
-    throw new Error(`"${sourceName}" fills ${percent(own.drawn)} of its own picture and ${percent(seen)} of Program: ${seen < own.drawn ? 'it is cut off, or outside the picture' : 'it is larger than the picture'}`);
+  let seen = null;
+  const same = async () => {
+    seen = null;
+    seen = (await pages.look(await engine.alone(sourceName))).drawn;
+    return Math.abs(seen - own.drawn) < own.drawn * 0.35;
+  };
+  await until(same, seenMs, `a picture of "${sourceName}" on Program`, 1000).catch((err) => {
+    throw seen === null ? err : new Error(`"${sourceName}" fills ${percent(own.drawn)} of its own picture and ${percent(seen)} of Program: ${seen < own.drawn ? 'it is cut off, or outside the picture' : 'it is larger than the picture'}`);
   });
   return seen;
 }

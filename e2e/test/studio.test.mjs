@@ -49,19 +49,32 @@ test('a film says when something covered the camera', async () => {
   assert.deepEqual(kept, ['covered', 'covered', 'covered']);
 });
 
+test('a look that fails says why, not that there is nothing', async () => {
+  const { pages, engine } = show({ own: 0.05, seen: 0.05 });
+  const refused = async () => {
+    throw new Error('CTD OBS refused CreateScene: 601');
+  };
+  await assert.rejects(draws({ pages, engine: { ...engine, alone: refused } }, 'clock', quick), /"clock" on Program \(last error: CTD OBS refused CreateScene: 601\)/);
+  await assert.rejects(draws({ pages, engine: { ...engine, picture: refused } }, 'clock', quick), /a picture of "clock" \(last error: CTD OBS refused/);
+});
+
 test('a source alone: its copy goes into the scene made for it, and nothing stays behind', async () => {
-  const scenes = { live: [{ sceneItemId: 7, sourceName: 'camera' }, { sceneItemId: 8, sourceName: 'clock' }] };
-  const names = { live: 'Camera 1' };
+  // CTD OBS was killed and loaded the scene of an earlier look again.
+  const scenes = { live: [{ sceneItemId: 7, sourceName: 'camera' }, { sceneItemId: 8, sourceName: 'clock' }], left: [] };
+  const names = { live: 'Camera 1', left: 'e2e: only clock' };
   const engine = new Engine({ port: 1, password: () => '' });
   engine.ask = async (request, data) => {
-    if (request === 'GetSceneList') return { currentProgramSceneName: 'Camera 1', currentProgramSceneUuid: 'live' };
+    if (request === 'GetSceneList') return { currentProgramSceneName: 'Camera 1', currentProgramSceneUuid: 'live', scenes: Object.keys(scenes).map((sceneUuid) => ({ sceneUuid, sceneName: names[sceneUuid] })) };
     if (request === 'GetSceneItemList') return { sceneItems: scenes[data.sceneUuid] };
-    if (request === 'CreateScene') return (names.made = data.sceneName), (scenes.made = []), { sceneUuid: 'made' };
+    if (request === 'CreateScene') {
+      if (Object.keys(scenes).some((k) => names[k] === data.sceneName)) throw new Error('CTD OBS refused CreateScene: 601');
+      return (names.made = data.sceneName), (scenes.made = []), { sceneUuid: 'made' };
+    }
     if (request === 'RemoveScene') return delete scenes[data.sceneUuid], {};
     if (request === 'GetSourceScreenshot') return { imageData: scenes[data.sourceUuid].map((i) => i.sourceName).join() };
     // obs-websocket's rule: without the name of a scene the copy goes where the original is, whatever UUID is given.
     assert.equal(request, 'DuplicateSceneItem');
-    const to = 'destinationSceneName' in data ? Object.keys(names).find((k) => names[k] === data.destinationSceneName) : data.sceneUuid;
+    const to = 'destinationSceneName' in data ? Object.keys(scenes).find((k) => names[k] === data.destinationSceneName) : data.sceneUuid;
     scenes[to].push(scenes[data.sceneUuid].find((i) => i.sceneItemId === data.sceneItemId));
     return { sceneItemId: 9 };
   };
