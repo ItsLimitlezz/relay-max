@@ -24,8 +24,10 @@ runbook never opens it, never reads it and never changes it.
   the steps below and [at the end](#what-the-first-max-build-showed).
 - **The pages have changed since that run.** Relay Max opens with the **Studio** now: OBS, your
   overlays, the chat, the destinations and the cameras on one screen. It has no dashboard any more.
-  Steps 3 to 6 are written from the source of the two pinned commits. **Nobody has gone through
-  them on a running image yet.** Where a page and a step differ, write down both.
+  Steps 3 to 6 are written from the source of the two pinned commits. The end-to-end test presses
+  the main buttons of these pages for every change (the set-up guide, OBS in the Studio, an overlay
+  on air), but on GitHub's machine. **Nobody has gone through the steps on a test install yet.**
+  Where a page and a step differ, write down both.
 - Relay Pro's own test builds are `:max-stub-sha-<short>`. They carry a **stand-in** for CTD OBS,
   not CTD OBS. This runbook is not for them: a stand-in build can never be called ready with it.
 - Never `:latest`, for either.
@@ -48,7 +50,9 @@ first test machine (A) is right for it. It is never run on the NAS.
 How to run it: step 1 below. It passes only when it prints `RESULT: PASS`.
 
 What it does not prove: the pages. It works the server through its API, so nobody presses a button,
-and there is no overlay in its scene. Steps 3 to 5 of this runbook check those on the test install.
+and there is no overlay in its scene. The end-to-end test does that in a browser, with the real CTD
+OBS ([`e2e/README.md`](../e2e/README.md), steps 3g to 4p and 7c), and keeps a picture of every page.
+Steps 3 to 5 of this runbook check them on the test install.
 See [`sim/README.md`](../sim/README.md), "Not covered".
 
 ## Rules for the run
@@ -491,12 +495,12 @@ that build's: its "Switcher" is called OBS now, and its dashboard is the Status 
 
 ## Still open
 
-- **The new pages have not been used on a running image.** The Studio, the set-up guide and OBS
-  inside the Studio were tested against stand-ins only. Steps 3 to 6 are the first real use.
+- **Nobody has used the new pages on a test install.** The Studio, the set-up guide and OBS inside
+  the Studio are gone through by the end-to-end test only, in a browser on GitHub's machine: one
+  camera, plain http, no graphics card. Steps 3 to 6 are the first real use.
 - **Overlays in the picture.** The overlay address on an overlay's own page did not draw inside the
   server on the first run. The Studio puts an overlay into the scene another way since then: as CTD
-  OBS's own **Overlay** source when the build has one, as a browser source on the server's internal
-  address when it has not. Neither has been seen on a running image: check 5.9.
+  OBS's own **Overlay** source. The end-to-end test sees it draw. On a test install: check 5.9.
 - **A recording that stayed at 0 bytes and never stopped** was seen once on the first run. The cause
   is found and fixed in CTD OBS: on a server without a graphics card and with too much to do, drawing
   took all the time and the sound never came, so nothing was written and Stop waited for ever. Stop

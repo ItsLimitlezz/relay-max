@@ -40,7 +40,7 @@ This repo pulls in everything it needs and holds the glue: the one image, the su
 | `Dockerfile` | The one image: Relay Pro + headless CTD OBS (supervised mode) | here |
 | `docker-bake.hcl`, `image/` | How the image is built (`docker buildx bake`: the root `Dockerfile` + ctd-obs's own CTD OBS stage), its entrypoint (logs the CPU's features) and its tests: smoke, no-AVX2; CI: `.github/workflows/image.yml` | here |
 | `deploy/` | The **test** install files: `deploy/docker/compose.yaml` for a plain Docker host, `deploy/truenas/ctd-live-server-pro-test.yaml` for TrueNAS next to the production install | here |
-| `e2e/` | SRT camera → MediaMTX → headless CTD OBS → back into Relay → test-mode restream | here |
+| `e2e/` | SRT camera → MediaMTX → headless CTD OBS → back into Relay → test-mode restream; and the pages in a browser, with an overlay in the picture | here |
 | `docs/PLAN.md` | The plan and the build contract | here |
 | `docs/images/` | The README's screenshots: a test install in test mode, no account and no destination | here |
 | `docs/GUIDE.md` | User guide: server mode vs hybrid | here |

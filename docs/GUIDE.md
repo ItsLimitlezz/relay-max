@@ -161,7 +161,10 @@ In the server's data directory (`DATA_DIR`, `/data` in the container):
 | `obs-config/` | Relay's secret files for CTD OBS: the obs-websocket password (`ws-password`), the identity key (`relay-identity.key`) and, later, the built-in token (`relay-internal.token`) | The app's user only (0700) |
 
 Both are backed up with the rest of the dataset. Treat `obs-config/` like `master.key`: never copy
-it into a ticket or a chat. Turning server mode off stops CTD OBS and keeps both folders for next
+it into a ticket or a chat. The same goes for the folder `plugin_config/obs-browser` inside `obs/`:
+CTD OBS draws your overlays with a browser, and that browser remembers the addresses it opened, with
+the overlays' keys in them. Leave it out of anything you send to somebody. A new key for an overlay
+makes the old address useless. Turning server mode off stops CTD OBS and keeps both folders for next
 time.
 
 ### What it needs

@@ -10,6 +10,10 @@ FFmpeg camera ──SRT + passphrase──▶ Relay (MediaMTX): an extra feed
      ──Relay's restream──▶ two local RTMP sinks (test targets, never a platform) ──▶ ffprobe
 ```
 
+With the built image (mode 2) it also opens the product's own pages in a browser and works them by
+their buttons, the way a person does: the set-up guide, the Studio with OBS in it, an overlay on air.
+Whether what the page says is true is then asked of CTD OBS itself.
+
 ## The steps
 
 | Step | What it checks |
@@ -19,14 +23,23 @@ FFmpeg camera ──SRT + passphrase──▶ Relay (MediaMTX): an extra feed
 | 2 | **CTD OBS** reads the camera over loopback (the feed's SRT pull link) and composites a landscape and a vertical canvas. Its `/healthz` reports `obs: running` with both outputs. |
 | 2b | Relay Pro supervises CTD OBS itself and shows its health (`RELAY_PRO_OBS=1`). |
 | 3 | **The outputs go back into the profile's inputs.** Both feeds are online at the canvas sizes (`/api/session`). |
+| 3g | *Mode 2.* **The set-up guide** opens by itself on a new server. Gone through in a browser (the "Text & Clock" look, the camera of step 1, no destination), it ends in the Studio, and CTD OBS has the camera and one overlay in its first scene, each once. |
+| 3o | *Mode 2.* **An overlay in the picture.** The overlay is CTD OBS's own Overlay source (`ctd_overlay_source`), with no address or key in its settings. CTD OBS says it is drawing, and its picture is not empty. OBS inside the Studio lists it and its Program moves. The Studio hides it, shows it, and makes a second one from a template. |
+| 3p | *Mode 2.* **Every page** of the menu, the Library and Settings opens, and some of them at a phone's width. Nothing is judged here except step 8's rules; the pictures are for a person. |
 | 4a | **Test mode.** With test mode on, Relay sends nothing to a target that has no private mode. The custom sink destinations are skipped and the sinks get 0 bytes. |
 | 4 | **Restream.** Test mode is off and both destinations point at local sinks only. Relay pushes landscape and vertical to them, and **ffprobe on each sink** checks h264 + aac, the canvas size and the recorded duration. |
+| 4p | *Mode 2.* The Studio that was left open says the show is live. |
 | 5 | **Live-app path** `/api/v1/apps/{appId}/obs/socket` (bearer token) reaches the local CTD OBS: `GetVersion` and `GetSceneList` answer. |
 | 5-today | Today's Live-app socket, `/api/v1/obs/socket`, pointed at the local OBS on loopback: `GetSceneList` comes through Relay, and the app never sees OBS's auth challenge. |
 | 6 | **`/obs/`** (CTD OBS Web) loads signed in. It is refused without sign-in (302 to `/login` or 401), also when the request carries a forged `x-relaypro-identity` header. |
 | 7 | **Killing the CTD OBS child** (SIGKILL) doesn't stop the restream: the session stays live with the same session id, and no destination ends or errors. Once OBS is back, both feeds and both destinations are live again, the sinks get new bytes, and ffprobe passes again. The recovery time is recorded. |
 | 7b | Relay Pro restarted the child itself (its status shows a restart). |
+| 7c | *Mode 2.* After that kill **the overlays draw again**, and the Studio that was open all the time is back without a press. |
+| 8 | *Mode 2.* On the whole way **no page threw an error, and none showed a secret** of the run in the clear (the passphrase, a stream key, a token, a password). |
 | (end) | **No secrets in the artifacts.** Every log is scrubbed of every secret the run learnt (passphrase, stream keys, setup code, session, token, OBS password), then checked. A leak fails the run. |
+
+A step in the browser that fails doesn't end the run: the rest is still tested, and the run fails at
+its end.
 
 ### Pending steps
 A step that needs a piece the product doesn't have yet is reported **PENDING**, with the reason, instead
@@ -99,6 +112,7 @@ E2E_IMAGE=relay-max:local node run.mjs   # mode 2: a built image (docker run --n
 | `E2E_TIMEOUT_SEC` | `600` | the whole run |
 | `E2E_ARTIFACTS` | `artifacts/<mode>` | where the report goes |
 | `E2E_KEEP_MEDIA` | `0` | `1`: keep the sink recordings (`sinks/*.ts`) |
+| `E2E_BROWSER` | Google Chrome | mode 2: another Chromium to open the pages with (the path of its program) |
 | `E2E_VERTICAL_SWITCH_MS` | `5000` | step 3s: how long CTD OBS's `/healthz` may take to report the vertical canvas off |
 | `E2E_VERTICAL_SWITCH_AFTER_MS` | `0` | step 3s: switch the vertical canvas off only once both inputs have been online this long (`0`: in CTD OBS's first seconds; `10000`: later in a show, another path in Relay) |
 
@@ -114,7 +128,12 @@ mounts it at `/data` and runs the container as the current user. Nothing listens
   feeds online, restream live, OBS recovery), 2-second samples of OBS health, the ffprobe results, and
   Relay's health.
 - `ffprobe-sinks.json`: what the sinks received.
-- `logs/*.log`: Relay, the camera, CTD OBS, each sink. Secrets are scrubbed and checked.
+- `pages/*.png` (mode 2): every page the browser stopped at, numbered in order, and `…-program.png`,
+  the picture CTD OBS makes. A step that failed leaves `failed-<step>.png` and what the page said in
+  `failed-<step>.txt`. What a person has to judge is in `report.json` under `pages.notes`: console
+  errors, answers of 500 and up, words Relay Max doesn't use, pages wider than their window.
+- `logs/*.log`: Relay, the camera, CTD OBS (in mode 2 its own log files), each sink. Secrets are
+  scrubbed and checked. A picture can't be scrubbed: step 8 reads what each page shows instead.
 
 The fps and CPU numbers are the stub's (FFmpeg), measured on the CI runner. They are a smoke signal,
 not CTD OBS's cost: L4 owns the benchmark.
@@ -130,7 +149,8 @@ not CTD OBS's cost: L4 owns the benchmark.
   3. until then, relay-pro's own `Dockerfile` (Relay Pro without CTD OBS, so the harness runs the stub
      next to it).
 
-  The camera, stub, sinks and ffprobe run on the runner, with `--network host`.
+  The camera, stub, sinks and ffprobe run on the runner, with `--network host`, and so does the
+  browser: the Google Chrome GitHub's runners come with.
 - **Triggers:** pull requests and pushes to `main` use the pinned submodule. The nightly run uses
   relay-pro `max`. A manual run takes `relay_ref`, `image` and `strict`.
 - **Private repositories:** if relay-pro is private, add a read-only token as the `SUBMODULES_TOKEN`

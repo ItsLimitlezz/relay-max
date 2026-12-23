@@ -178,7 +178,8 @@ export class Steps {
     this.t0 = Date.now();
   }
 
-  async run(id, name, fn) {
+  /** `goOn`: the step failing doesn't end the run (null comes back); whoever runs the steps fails the run at its end. */
+  async run(id, name, fn, { goOn = false } = {}) {
     const t = Date.now();
     const rec = { id, name, status: 'passed', ms: 0, detail: null };
     this.results.push(rec);
@@ -203,6 +204,7 @@ export class Steps {
       rec.status = 'failed';
       rec.detail = { error: redact(err?.message ?? String(err)) };
       console.log(`FAILED\n    ${rec.detail.error}`);
+      if (goOn) return null;
       throw err;
     }
   }

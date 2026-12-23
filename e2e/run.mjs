@@ -8,6 +8,7 @@
 //   + the Live-app OBS socket reaches the local OBS (GetSceneList)
 //   + /obs/ loads signed in and is refused without
 //   + killing the OBS child doesn't stop the restream, and the child comes back
+//   + the built image's own pages in a browser: the set-up guide, an overlay in the picture, the Studio
 //
 // Steps the product doesn't have yet are PENDING (with the reason), not failed, unless E2E_STRICT=1.
 // See e2e/README.md for the settings. Exit code: 0 pass, 1 fail.
@@ -21,6 +22,8 @@ import { fileURLToPath } from 'node:url';
 import { obsSession } from './lib/obsws.mjs';
 import { RelayClient, setupCodeFrom, startRelay, writeSecret } from './lib/relay.mjs';
 import { RtmpSink } from './lib/sink.mjs';
+import { Pages } from './lib/pages.mjs';
+import * as studio from './lib/studio.mjs';
 import { avSummary, exited, ffprobe, freeTcpPort, freeUdpPort, Procs, redact, scrubArtifacts, sleep, Steps, until } from './lib/util.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -65,6 +68,7 @@ const report = { mode: MODE, strict: STRICT, size: SIZE, startedAt: new Date().t
 const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ctd-e2e-'));
 let relay = null;
 let harnessObs = null; // the stub when the harness supervises it (Relay doesn't yet)
+let pages = null; // the browser, once step 3g opened it
 
 const mark = (k, t0) => (report.timings[k] = Date.now() - t0);
 
@@ -395,6 +399,41 @@ async function main() {
     return { summary: `${after > 0 ? `switched ${(after / 1000).toFixed(0)} s after both inputs were online; ` : ''}/healthz verticalCanvas false in ${(healthMs / 1000).toFixed(1)} s; Relay makes the vertical (${v.video.width}x${v.video.height}), online ${((Date.now() - t) / 1000).toFixed(1)} s after the switch; the landscape stayed up throughout` };
   });
 
+  // ---- 3g, 3o, 3p. the pages, and an overlay in the picture -------------------------------------------------------
+  // As a person does it, in a browser, with the real CTD OBS (lib/pages.mjs, lib/studio.mjs). The Studio is then left
+  // open: it is looked at again while the show is live (4p) and after CTD OBS was killed (7c).
+  const show = {
+    admin, base, slot, camera: 'E2E camera',
+    pages: null,
+    sources: null, // the camera's and the overlays' names in CTD OBS, once 3g put them there
+    engine: new studio.Engine({
+      port: obsWsPort,
+      password: () => {
+        const p = fs.readFileSync(path.join(dataDir, 'obs-config', 'ws-password'), 'utf8').trim();
+        if (!secrets.includes(p)) secrets.push(p);
+        return p;
+      },
+    }),
+  };
+  /** A step in the browser. When it fails the show is tested all the same, and the run fails at its end. `alone`: it can do without 3g. */
+  const inBrowser = async (id, name, fn, { alone = false } = {}) => {
+    if (MODE !== 'image' && id !== '3g') return null; // said once
+    return steps.run(id, name, async (pending) => {
+      if (MODE !== 'image') pending('only the built image has the pages and the real CTD OBS (mode 2); 3o, 3p, 4p, 7c and 8 neither');
+      if (!alone && !show.sources) pending('step 3g did not get as far as the Studio');
+      try {
+        show.pages ??= pages = await Pages.open({ base, cookie: admin.cookie, dir: path.join(ARTIFACTS, 'pages'), secrets });
+        return await fn(show);
+      } catch (err) {
+        await pages?.failed(id);
+        throw err;
+      }
+    }, { goOn: true });
+  };
+  await inBrowser('3g', 'the set-up guide opens by itself on a new server; at its end the camera and an overlay are in the first scene', studio.guide, { alone: true });
+  await inBrowser('3o', "the overlay is in the picture: CTD OBS's own Overlay source draws it, and the Studio hides it, shows it and makes another", studio.overlays);
+  await inBrowser('3p', 'every page of the menu, the Library and Settings opens (a picture of each is in the artifacts)', studio.tour, { alone: true });
+
   // ---- 4. the restream ---------------------------------------------------------------------------------
   const dests = {};
   for (const feed of ['landscape', 'vertical']) {
@@ -457,6 +496,8 @@ async function main() {
     fs.writeFileSync(path.join(ARTIFACTS, 'ffprobe-sinks.json'), JSON.stringify(out, null, 2));
     return { summary: `landscape ${out.landscape.video.width}x${out.landscape.video.height} ${out.landscape.durationSec?.toFixed(1)} s, vertical ${out.vertical.video.width}x${out.vertical.video.height} ${out.vertical.durationSec?.toFixed(1)} s (h264 + aac)` };
   });
+
+  await inBrowser('4p', 'the Studio that is open says the show is live', studio.live);
 
   // ---- 5. the Live-app OBS socket ------------------------------------------------------------------------
   const tok = await admin.post('/api/tokens', { name: 'E2E Live app', scopes: ['obs:control', 'obs:write', 'apps:read', 'apps:write', 'status:read'], profileId: null });
@@ -587,10 +628,14 @@ async function main() {
     if (!(st?.restarts >= 1)) throw new Error(`Relay's OBS status shows no restart: ${JSON.stringify(st)}`);
     return { summary: `restarts ${st.restarts}` };
   });
+  await inBrowser('7c', 'after the kill the overlays draw again, and the Studio that was open is back by itself', studio.afterCrash);
+  await inBrowser('8', 'on the whole way no page threw an error or showed a secret of this run', studio.noFaults, { alone: true });
 
   clearInterval(sampler);
   await admin.post(`/api/session/stop?profile=${PROFILE}`).catch(() => {});
   report.timings.totalMs = Date.now() - t0;
+  const failed = steps.results.filter((s) => s.status === 'failed');
+  if (failed.length) throw new Error(failed.map((s) => `[${s.id}] ${s.detail.error}`).join('; '));
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -602,6 +647,7 @@ function writeReport(error) {
   const cpu = report.samples.filter((s) => s.obs === 'running').map((s) => s.cpu);
   const avg = (a) => (a.length ? Math.round((a.reduce((x, y) => x + y, 0) / a.length) * 10) / 10 : null);
   report.obsPerf = { samples: fps.length, avgFps: avg(fps), minFps: fps.length ? Math.min(...fps) : null, avgCpuPctOneCore: avg(cpu), maxSkippedFrames: Math.max(0, ...report.samples.map((s) => s.skippedFrames)) };
+  if (pages) report.pages = pages.report();
   const json = redact(JSON.stringify(report, null, 2), secrets);
   fs.writeFileSync(path.join(ARTIFACTS, 'report.json'), json);
   const icon = { passed: '✅', failed: '❌', pending: '⏳' };
@@ -622,8 +668,19 @@ function writeReport(error) {
   console.log(`\n${lines.join('\n')}\n\nArtifacts: ${ARTIFACTS}`);
 }
 
+/** CTD OBS's own log files: they are in the data dir, which goes. (scrubArtifacts() reads .txt files too.) */
+function keepObsLogs() {
+  const dir = path.join(dataDir, 'obs', 'ctd-obs', 'logs');
+  try {
+    for (const name of fs.readdirSync(dir)) fs.copyFileSync(path.join(dir, name), path.join(ARTIFACTS, 'logs', `ctd-obs-${name.replace(/[^\w.-]+/g, '_')}`));
+  } catch {
+    // none: the stand-in writes none there
+  }
+}
+
 async function cleanup() {
   if (harnessObs) harnessObs.stopped = true;
+  await pages?.close().catch(() => {});
   if (relay?.containerName) {
     try {
       execFileSync('docker', ['stop', '-t', '15', relay.containerName], { stdio: 'ignore' });
@@ -632,6 +689,7 @@ async function cleanup() {
     }
   }
   await procs.stopAll();
+  keepObsLogs();
   // Remove the sink recordings unless asked to keep them (they are large); ffprobe results stay.
   if (env.E2E_KEEP_MEDIA !== '1') fs.rmSync(path.join(ARTIFACTS, 'sinks'), { recursive: true, force: true });
   fs.rmSync(dataDir, { recursive: true, force: true });
