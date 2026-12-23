@@ -131,8 +131,12 @@ export async function draws({ pages, engine }, sourceName, { says = 60_000, own:
 
 const percent = (share) => `${(share * 100).toFixed(1)} %`;
 
-/** What an overlay going on air did to the camera, in a film of it: were there pictures of one colour from edge to edge? */
+/**
+ * An overlay going on air never covers the camera: in a film of it no picture has one colour from edge to edge (CTD OBS
+ * once drew a page's first picture, which is white: ctd-obs #157).
+ */
 export async function covered(pages, film) {
+  if (!film.length) throw new Error('no picture of Program was taken while the overlay went on air');
   const flat = [];
   let camera = false;
   for (const { at, picture } of film) {
@@ -142,7 +146,7 @@ export async function covered(pages, film) {
   }
   if (!flat.length) return `the camera was never covered (${film.length} pictures)`;
   pages.keep('covered', flat[0].picture);
-  return `the camera was COVERED in ${flat.length} of ${film.length} pictures (${flat[0].colour}, ${flat.at(-1).at - flat[0].at} ms from the first to the last)`;
+  throw new Error(`the camera was COVERED in ${flat.length} of ${film.length} pictures (${flat[0].colour}, ${flat.at(-1).at - flat[0].at} ms from the first to the last)`);
 }
 
 /** 3g. A new server opens with the guide; at its end the camera and one overlay are in the first scene. */
@@ -196,7 +200,7 @@ export async function overlays(show) {
   await pages.newOverlay('Diagnostic');
   const second = await until(async () => (await engine.items()).find((i) => i.inputKind === OVERLAY_KIND && i.sourceName !== source), 15_000, 'the second overlay in the scene');
   const secondShare = await drawn(second.sourceName);
-  const film = await covered(pages, await stop());
+  const film = await covered(pages, await stop()).catch((err) => wrong.push(err.message) && 'covered');
   show.sources.push(second.sourceName);
   await pages.fullObs(show.sources);
   await pages.at('studio-dock');
