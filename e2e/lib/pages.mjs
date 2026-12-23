@@ -121,12 +121,14 @@ export class Pages {
 
   /** One stop: its picture, and what no page may show. */
   async at(name, page = this.page) {
-    await page.screenshot({ path: this.file(name) });
+    const file = this.file(name);
+    await page.screenshot({ path: file });
     const told = async (seen) => (await Promise.all(page.frames().map((f) => f.evaluate(read, seen).catch(() => '')))).join('\n');
     const text = await told(false);
     if (this.secrets.some((s) => typeof s === 'string' && s.length >= 8 && text.includes(s))) this.shown.push(name);
     for (const line of (await told(true)).split('\n')) if (WORDS.test(line)) this.note(this.notes.words, `${name}: ${line}`);
     if (await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)) this.note(this.notes.wide, name);
+    return file;
   }
 
   /** A step went wrong here: what the page looked like, and what it said. */

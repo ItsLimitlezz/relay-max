@@ -141,8 +141,8 @@ mounts it at `/data` and runs the container as the current user. Nothing listens
 `docs/images/` comes from this run, so what is on the pictures is the real thing. Start it by hand with `readme`
 on (`gh workflow run e2e.yml --ref <branch> -f readme=true`; with `-f image=…` nothing has to be built). The
 camera then shows a drawn stage (`assets/readme-camera.jpg`) instead of the test pattern, CTD OBS's picture is
-1280x720, and step 4r takes the pictures while the show is live, twice as sharp: `pages/*-readme-*.png`. Look at
-them, then copy them to `docs/images/` without the number and `readme-`.
+1280x720, and step 4r takes the pictures while the show is live, twice as sharp: `pages/*-readme-*` (WebP where the
+camera is on it, PNG otherwise). Look at them, then copy them to `docs/images/` without the number and `readme-`.
 
 The fps and CPU numbers are the stub's (FFmpeg), measured on the CI runner. They are a smoke signal,
 not CTD OBS's cost: L4 owns the benchmark.
