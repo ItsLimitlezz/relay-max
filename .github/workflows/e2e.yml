@@ -64,7 +64,7 @@ jobs:
       matrix:
         before: [max, pro]
     env:
-      FROM_RUN: '51400400464' # try/saving-check: ctd-obs with #156, #157 and #158
+      FROM_RUN: '51408474629' # try/final: relay-pro with #68, ctd-obs with #156, #157 and #158
     steps:
       - uses: actions/checkout@v4
       - run: git submodule update --init --depth 1 relay-pro

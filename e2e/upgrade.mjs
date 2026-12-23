@@ -259,19 +259,33 @@ try {
   await until(async () => (await engine.ctd('GetOverlayState', { sourceName: added.sourceName })).state === 'drawing', 30_000, 'the new overlay to draw');
   await sleep(1500);
   await pages.at('studio-new-overlay-added');
-  // The overlay from before, taken off air and put on air again in the Studio
+  // The overlay from before: put in by hand in the older version (max), or nowhere yet (pro). Show, in the Studio.
   const show = pages.button('Show my-clock');
   const hide = pages.button('Hide my-clock');
-  if (await hide.count()) {
-    await hide.click();
-    await show.waitFor();
-  }
+  const byHand = (await engine.items()).find((i) => i.sourceName === 'My clock');
+  await show.scrollIntoViewIfNeeded();
+  await pages.at('studio-old-overlay-before-show');
   await show.click();
   await hide.waitFor();
   await sleep(2500);
+  if (byHand) {
+    const now = await engine.items();
+    const was = now.find((i) => i.sourceName === 'My clock');
+    const own = now.find((i) => i.sourceName === 'my-clock');
+    const place = (i) => Object.fromEntries(['positionX', 'positionY', 'alignment', 'rotation', 'scaleX', 'scaleY', 'cropLeft', 'cropTop', 'cropRight', 'cropBottom', 'boundsType', 'width', 'height'].map((k) => [k, round(i.sceneItemTransform[k])]));
+    const wrong = [
+      ...(own ? compare(place(byHand), place(own)) : ['it is not in the scene']),
+      ...(own?.sceneItemEnabled ? [] : ['it is not visible']),
+      ...(own?.sceneItemLocked === byHand.sceneItemLocked ? [] : [`locked: ${byHand.sceneItemLocked} -> ${own?.sceneItemLocked}`]),
+      ...(own?.sceneItemIndex === was.sceneItemIndex + 1 ? [] : [`it is ${own?.sceneItemIndex} from the bottom, the one by hand ${was.sceneItemIndex}`]),
+      ...(was.sceneItemEnabled ? ['the one by hand is still visible'] : []),
+    ];
+    say(`"Show" of the overlay put in by hand: ${wrong.length ? `NOT IN ITS PLACE: ${wrong.join('; ')}` : `in its place: ${JSON.stringify(place(own))}, locked ${own.sceneItemLocked}, right above it`}`);
+    if (wrong.length) failed = new Error('"Show" did not keep the place');
+  }
   await pages.at('studio-old-overlay-shown-again');
   pages.keep('program-old-overlay-shown-again', await engine.programPicture());
-  say(`after "Hide" and "Show" of my-clock in the Studio: ${(await engine.items()).map((i) => `${i.sourceName} (${i.inputKind}) ${i.sceneItemEnabled ? 'visible' : 'hidden'} at ${Math.round(i.sceneItemTransform.positionX)},${Math.round(i.sceneItemTransform.positionY)} size ${i.sceneItemTransform.scaleX.toFixed(2)}`).join('; ')}`);
+  say(`the scene after "Show" of my-clock in the Studio: ${(await engine.items()).map((i) => `${i.sourceName} (${i.inputKind}) ${i.sceneItemEnabled ? 'visible' : 'hidden'} at ${Math.round(i.sceneItemTransform.positionX)},${Math.round(i.sceneItemTransform.positionY)} size ${i.sceneItemTransform.scaleX.toFixed(2)}`).join('; ')}`);
   for (const [name, href] of [['status', '/status'], ['library', '/library'], ['settings', '/settings'], ['settings-video', '/settings?tab=video'], ['shows', '/shows']]) {
     await pages.visit(href);
     await pages.at(name);
