@@ -4,7 +4,7 @@
 > steps below, on TrueNAS and with prod's data, have not been. Nobody stops, edits or changes the
 > production install from this page as it stands.
 
-# Moving over: from Relay Pro to CTD Live Server Pro (draft)
+# Moving over: from Relay Pro to Relay Max (draft)
 
 "The production install" ("prod" for short) is the Relay Pro app that runs the real shows. This
 page is about changing that app, so it is the one page where prod is opened. The
@@ -23,10 +23,10 @@ Keep that note for yourself. It does not go into a ticket or a commit.
 
 ## What moving over is
 
-CTD Live Server Pro is Relay Pro (Relay + Overlay) with CTD OBS added in the same image. Moving
+Relay Max is Relay Pro (Relay + Overlay) with CTD OBS added in the same image. Moving
 over is an **image change on the same app and the same dataset**, not an import:
 
-- **The same data directory works.** CTD Live Server Pro reads Relay Pro's `DATA_DIR` (`/data`) as
+- **The same data directory works.** Relay Max reads Relay Pro's `DATA_DIR` (`/data`) as
   it is: users, profiles, destinations, platform accounts and their keys, `master.key`, `tls/` (so
   CTD OBS's certificate pin still holds), Overlay's `overlay/` and `overlay-config/`, overlay URLs
   and their keys. Nothing to copy, no `relay-pro import`.
@@ -119,7 +119,7 @@ Never `:latest`, and never a `:max-stub-sha-<short>` build (those carry a stand-
    while nothing is live. `/healthz` shows `"obs":"running"`, and `/obs/` loads signed in. Try it in
    test mode first. Putting `RELAY_PRO_OBS: "0"` back stops CTD OBS and leaves `obs/` and `obs-config/` in
    place for next time.
-6. Keep the snapshot until CTD Live Server Pro has run real shows.
+6. Keep the snapshot until Relay Max has run real shows.
 
 ## Going back
 

@@ -1,6 +1,6 @@
 # Test install: runbook
 
-A **test** install of CTD Live Server Pro: CTD OBS and Relay Pro (Relay + Overlay) in one image,
+A **test** install of Relay Max: CTD OBS and Relay Pro (Relay + Overlay) in one image,
 with CTD OBS running inside the server (server mode). This page is for the person running the test.
 
 There are two places to run it. From step 3 on the steps are the same.
