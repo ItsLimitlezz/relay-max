@@ -139,6 +139,9 @@ before it turns it on.
 **In server mode CTD OBS is the feed.** If it stops, the picture stops.
 
 - The server starts it again by itself: after 1 second, then 2, 4, 8 and 16, and 30 at most.
+- **After one crash the show goes on by itself.** Until then viewers get no new picture: for 7 to 8
+  seconds on landscape and 10 to 11 on vertical. (Measured in the end-to-end test, without a graphics
+  card. Relay makes the vertical picture from the landscape one there, so it comes later.)
 - It comes back as you left it: the scene on Program, what is hidden or moved, volumes, filters.
   CTD OBS writes a change down 3 seconds after the last one, and every 10 seconds while you keep
   changing things, so only the last seconds before a crash can be missing.
