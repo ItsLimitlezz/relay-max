@@ -59,9 +59,11 @@ export class Engine {
   async alone(sourceName) {
     const { ref } = await this.program();
     const { sceneItemId } = await this.item(sourceName);
-    const { sceneUuid } = await this.ask('CreateScene', { sceneName: `e2e: only ${sourceName}` });
+    const sceneName = `e2e: only ${sourceName}`;
+    const { sceneUuid } = await this.ask('CreateScene', { sceneName });
     try {
-      await this.ask('DuplicateSceneItem', { ...ref, sceneItemId, destinationSceneUuid: sceneUuid });
+      // By its name: with the UUID alone obs-websocket puts the copy into the scene it came from.
+      await this.ask('DuplicateSceneItem', { ...ref, sceneItemId, destinationSceneName: sceneName });
       return (await this.ask('GetSourceScreenshot', { sourceUuid: sceneUuid, imageFormat: 'png', imageWidth: 640 })).imageData;
     } finally {
       await this.ask('RemoveScene', { sceneUuid });

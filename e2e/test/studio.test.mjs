@@ -1,7 +1,7 @@
 // What says that an overlay is in the picture (lib/studio.mjs), without an engine: the pictures are what is in them.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { covered, draws } from '../lib/studio.mjs';
+import { covered, draws, Engine } from '../lib/studio.mjs';
 
 const quick = { says: 50, own: 50, seen: 50 };
 /** An engine with one overlay: how much its own picture has (one after another), and how much of it is seen on Program. */
@@ -47,4 +47,25 @@ test('a film says when something covered the camera', async () => {
   assert.match(await covered(pages, film(camera, black, camera)), /COVERED in 1 of 3 pictures \(#000, 0 ms/);
   assert.match(await covered(pages, film(white, camera)), /COVERED in 1 of 2/, 'white before the camera was seen is an overlay too');
   assert.deepEqual(kept, ['covered', 'covered', 'covered']);
+});
+
+test('a source alone: its copy goes into the scene made for it, and nothing stays behind', async () => {
+  const scenes = { live: [{ sceneItemId: 7, sourceName: 'camera' }, { sceneItemId: 8, sourceName: 'clock' }] };
+  const names = { live: 'Camera 1' };
+  const engine = new Engine({ port: 1, password: () => '' });
+  engine.ask = async (request, data) => {
+    if (request === 'GetSceneList') return { currentProgramSceneName: 'Camera 1', currentProgramSceneUuid: 'live' };
+    if (request === 'GetSceneItemList') return { sceneItems: scenes[data.sceneUuid] };
+    if (request === 'CreateScene') return (names.made = data.sceneName), (scenes.made = []), { sceneUuid: 'made' };
+    if (request === 'RemoveScene') return delete scenes[data.sceneUuid], {};
+    if (request === 'GetSourceScreenshot') return { imageData: scenes[data.sourceUuid].map((i) => i.sourceName).join() };
+    // obs-websocket's rule: without the name of a scene the copy goes where the original is, whatever UUID is given.
+    assert.equal(request, 'DuplicateSceneItem');
+    const to = 'destinationSceneName' in data ? Object.keys(names).find((k) => names[k] === data.destinationSceneName) : data.sceneUuid;
+    scenes[to].push(scenes[data.sceneUuid].find((i) => i.sceneItemId === data.sceneItemId));
+    return { sceneItemId: 9 };
+  };
+  assert.equal(await engine.alone('clock'), 'clock');
+  assert.deepEqual(Object.keys(scenes), ['live']);
+  assert.equal(scenes.live.length, 2);
 });
