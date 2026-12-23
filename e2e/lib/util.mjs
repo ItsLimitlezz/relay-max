@@ -16,7 +16,7 @@ export function redact(text, secrets = []) {
   return out
     .replace(/"setupCode":"[^"]+"/g, '"setupCode":"<redacted>"')
     .replace(/(Setup code:\s+)[A-Z0-9-]+/g, '$1<redacted>')
-    .replace(/(passphrase|key|token|password|secret|streamid)=([^&\s"']+)/gi, '$1=<redacted>')
+    .replace(/(passphrase|key|token|password|secret|streamid)=([^&\s"'\\]+)/gi, '$1=<redacted>')
     .replace(/(Bearer\s+)[A-Za-z0-9._~+/=-]+/g, '$1<redacted>');
 }
 

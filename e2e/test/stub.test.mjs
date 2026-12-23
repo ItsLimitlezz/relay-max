@@ -85,3 +85,8 @@ test('redact masks secrets and secret-shaped query values', () => {
   const out = redact('srt://h:1?streamid=publish:live/x:key=abc&passphrase=Very%2BSecret "setupCode":"ABCD-EFGH-JKLM" Bearer ctd_pat_xyz s3cr3t-value', ['s3cr3t-value']);
   for (const s of ['abc', 'Very%2BSecret', 'ABCD-EFGH-JKLM', 'ctd_pat_xyz', 's3cr3t-value']) assert.ok(!out.includes(s), `${s} in ${out}`);
 });
+
+test('redact leaves a report readable: an error text with key="…" in it', () => {
+  const text = 'found <li data-key="Camera 1 #22"> at rtmp://h/live?key=abc';
+  assert.equal(JSON.parse(redact(JSON.stringify({ text }))).text, 'found <li data-key="Camera 1 #22"> at rtmp://h/live?key=<redacted>');
+});
