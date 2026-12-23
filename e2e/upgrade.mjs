@@ -179,7 +179,7 @@ try {
 
   const templates = (await overlayApi('GET', '/templates?limit=200')).items;
   const clock = templates.find((t) => /clock/i.test(t.id)) ?? templates[0];
-  const overlay = await overlayApi('POST', '/overlays', { slug: 'my-clock', template: { id: clock.id, version: clock.latest }, settings: {} });
+  const overlay = await overlayApi('POST', '/overlays', { slug: 'my-clock', template: { id: clock.id, version: clock.latest }, settings: { mode: 'time', line1: 'The overlay from before' } });
   const urls = await overlayApi('GET', `/overlays/${overlay.id}/url`);
   const address = JSON.stringify(urls).match(/https?:\/\/[^"\\]+/)?.[0];
   know(...[...JSON.stringify(urls).matchAll(/[?&](?:k|key|token)=([^"&\\]+)/g)].map((m) => m[1]));
@@ -202,6 +202,7 @@ try {
     const cameraSource = (await engine.items()).find((i) => i.inputKind === 'ctd_relay_feed_source')?.sourceName;
     await engine.ask('SetInputVolume', { inputName: cameraSource, inputVolumeDb: -9 });
     await bothFeeds();
+    await sleep(4000); // the overlay's page draws
     oldPicture = await engine.programPicture();
   }
   const before = await everything(key.secret, !PRO);
@@ -270,7 +271,7 @@ try {
   await sleep(2500);
   await pages.at('studio-old-overlay-shown-again');
   pages.keep('program-old-overlay-shown-again', await engine.programPicture());
-  say(`after "Hide" and "Show" of my-clock in the Studio: ${(await engine.items()).map((i) => `${i.sourceName} (${i.inputKind}) ${i.sceneItemEnabled ? 'visible' : 'hidden'}`).join('; ')}`);
+  say(`after "Hide" and "Show" of my-clock in the Studio: ${(await engine.items()).map((i) => `${i.sourceName} (${i.inputKind}) ${i.sceneItemEnabled ? 'visible' : 'hidden'} at ${Math.round(i.sceneItemTransform.positionX)},${Math.round(i.sceneItemTransform.positionY)} size ${i.sceneItemTransform.scaleX.toFixed(2)}`).join('; ')}`);
   for (const [name, href] of [['status', '/status'], ['library', '/library'], ['settings', '/settings'], ['settings-video', '/settings?tab=video'], ['shows', '/shows']]) {
     await pages.visit(href);
     await pages.at(name);
