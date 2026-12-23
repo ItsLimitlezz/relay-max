@@ -212,9 +212,10 @@ jobs:
         env:
           E2E_MODE: image
           E2E_IMAGE: ${{ steps.which.outputs.ref }}
-          # A light CTD OBS profile for the 2-core runner (a fresh data dir only; the image's defaults are unchanged)
-          CTD_OBS_FRESH_LANDSCAPE: ${{ inputs.readme && '1280x720' || '960x540' }}
-          CTD_OBS_FRESH_VERTICAL: 540x960
+          # The size a server without a graphics card starts with, at a frame rate and a preset that are light enough for
+          # the runner's 4 cores (a fresh data dir only; the image's defaults are unchanged)
+          CTD_OBS_FRESH_LANDSCAPE: 1280x720
+          CTD_OBS_FRESH_VERTICAL: 720x1280
           CTD_OBS_FRESH_FPS: '25'
           CTD_OBS_FRESH_X264_PRESET: superfast
           E2E_README: ${{ inputs.readme && '1' || '0' }}

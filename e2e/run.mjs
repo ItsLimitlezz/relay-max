@@ -408,6 +408,7 @@ async function main() {
     admin, base, slot, camera: CAMERA_NAME,
     pages: null,
     sources: null, // the camera's and the overlays' names in CTD OBS, once 3g put them there
+    film: null, // of Program, from the kill in 7 on
     engine: new studio.Engine({
       port: obsWsPort,
       password: () => {
@@ -573,6 +574,10 @@ async function main() {
     if (!pid) throw new Error('no pid for the CTD OBS child');
     const bytesBefore = { landscape: sinks.landscape.bytes(), vertical: sinks.vertical.bytes() };
     const filesBefore = { landscape: sinks.landscape.n, vertical: sinks.vertical.n };
+    if (show.sources) {
+      show.film = show.engine.film();
+      await sleep(1000); // it runs before the kill
+    }
     const t = Date.now();
     if (MODE === 'image' && supervisedByRelay) execFileSync('docker', ['exec', relay.containerName, 'sh', '-c', `kill -9 ${Number(pid)}`]); // the shell's kill: the slim image has no /bin/kill
     else process.kill(pid, 'SIGKILL');

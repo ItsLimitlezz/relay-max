@@ -5,7 +5,7 @@
 // the camera and the overlays in CTD OBS: set by the guide, added to by overlays()) }.
 
 import { obsSession } from './obsws.mjs';
-import { until } from './util.mjs';
+import { sleep, until } from './util.mjs';
 
 const OVERLAY_KIND = 'ctd_overlay_source';
 const CAMERA_KIND = 'ctd_relay_feed_source';
@@ -73,20 +73,30 @@ export class Engine {
     }
   }
 
-  /** What the viewers get from now on, as fast as CTD OBS draws, small. Call what it returns to stop: it resolves with [{ at, picture }]. */
+  /**
+   * What the viewers get from now on, as fast as CTD OBS draws, small, for two minutes at most. It goes on when CTD OBS
+   * was killed and is back: `picture` is null once in between. Call what it returns to stop: it resolves with [{ at, picture }].
+   */
   film() {
     const taken = [];
+    const end = Date.now() + 120_000;
     let going = true;
     const done = (async () => {
-      const one = { requestType: 'GetSourceScreenshot', requestData: { sourceUuid: (await this.program()).ref.sceneUuid, imageFormat: 'png', imageWidth: 160 } };
-      while (going && taken.length < 2000) {
-        const { responses } = await obsSession(this.url, { password: this.password(), requests: Array(10).fill(one) });
-        for (const r of responses) if (r.responseData?.imageData) taken.push({ at: r.at, picture: r.responseData.imageData });
+      let one = null;
+      while (going && Date.now() < end) {
+        try {
+          one ??= { requestType: 'GetSourceScreenshot', requestData: { sourceUuid: (await this.program()).ref.sceneUuid, imageFormat: 'png', imageWidth: 160 } };
+          const { responses } = await obsSession(this.url, { password: this.password(), requests: Array(10).fill(one) });
+          for (const r of responses) if (r.responseData?.imageData) taken.push({ at: r.at, picture: r.responseData.imageData });
+        } catch {
+          if (taken.at(-1)?.picture) taken.push({ at: Date.now(), picture: null });
+          await sleep(50);
+        }
       }
     })();
     return async () => {
       going = false;
-      await done.catch(() => {}); // it only looks on: the steps themselves say what is wrong
+      await done;
       return taken;
     };
   }
@@ -136,17 +146,22 @@ const percent = (share) => `${(share * 100).toFixed(1)} %`;
  * once drew a page's first picture, which is white: ctd-obs #157).
  */
 export async function covered(pages, film) {
-  if (!film.length) throw new Error('no picture of Program was taken while the overlay went on air');
+  if (!film.at(-1)?.picture) throw new Error('no picture of Program was taken while the overlay went on air');
   const flat = [];
   let camera = false;
   for (const { at, picture } of film) {
+    if (!picture) {
+      camera = false; // CTD OBS was away: the camera has to come again
+      continue;
+    }
     const { drawn, flat: one, colour } = await pages.look(picture);
     if (drawn > 0.9 && one <= 0.9) camera = true;
     else if (drawn > 0.9 && (camera || /^#[ef]{3}$/.test(colour))) flat.push({ at, colour, picture }); // black before the camera came is nothing
   }
-  if (!flat.length) return `the camera was never covered (${film.length} pictures)`;
+  const pictures = film.filter((f) => f.picture).length;
+  if (!flat.length) return `the camera was never covered (${pictures} pictures)`;
   pages.keep('covered', flat[0].picture);
-  throw new Error(`the camera was COVERED in ${flat.length} of ${film.length} pictures (${flat[0].colour}, ${flat.at(-1).at - flat[0].at} ms from the first to the last)`);
+  throw new Error(`the camera was COVERED in ${flat.length} of ${pictures} pictures (${flat[0].colour}, ${flat.at(-1).at - flat[0].at} ms from the first to the last)`);
 }
 
 /** 3g. A new server opens with the guide; at its end the camera and one overlay are in the first scene. */
@@ -230,15 +245,16 @@ export async function live({ pages }) {
   await pages.at('studio-live');
 }
 
-/** 7c. CTD OBS was killed and started again: its overlays draw, and the Studio that was open is back by itself. */
+/** 7c. CTD OBS was killed and started again: its overlays draw, never over the camera (`show.film`: since the kill), and the Studio that was open is back by itself. */
 export async function afterCrash(show) {
   const [, ...made] = show.sources;
   const drawing = await Promise.allSettled(made.map((source) => draws(show, source, { says: 90_000 })));
+  const film = show.film ? await covered(show.pages, await show.film()).catch((err) => drawing.push({ status: 'rejected', reason: err })) : 'nobody watched the camera';
   await show.pages.fullObs(show.sources);
   await show.pages.at('studio-after-crash');
   const wrong = drawing.filter((d) => d.status === 'rejected').map((d) => d.reason.message);
   if (wrong.length) throw new Error(wrong.join('; '));
-  return { summary: `${made.map((s) => `"${s}"`).join(' and ')} draw again; the open Studio lists ${show.sources.length} sources and its Program moves` };
+  return { summary: `${made.map((s) => `"${s}"`).join(' and ')} draw again; the open Studio lists ${show.sources.length} sources and its Program moves; ${film}` };
 }
 
 /** 8. On the whole way no page threw an error or showed a secret. */
