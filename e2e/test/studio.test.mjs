@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { test } from 'node:test';
 import { WebSocketServer } from 'ws';
-import { afterCrash, covered, draws, Engine, lastChanges, vertical } from '../lib/studio.mjs';
+import { afterCrash, covered, draws, Engine, h265, lastChanges, vertical } from '../lib/studio.mjs';
 import { freeTcpPort, sleep } from '../lib/util.mjs';
 
 const quick = { says: 50, own: 50, seen: 50 };
@@ -55,6 +55,45 @@ test('a film in which something covers the camera is a failure', async () => {
   await assert.rejects(covered(pages, film(camera, null, camera, white, camera)), /COVERED in 1 of 4/);
   await assert.rejects(covered(pages, film(camera, null)), /no picture/, 'it never came back');
   assert.deepEqual(kept, ['covered', 'covered', 'covered', 'covered']);
+});
+
+/** A server with one more camera: what Relay says of it, and what CTD OBS shows of it at the n-th look. `did`: what was done, in order. */
+const another = ({ codec = 'hevc', message = '"H.265 camera" sends H.265 (HEVC) video. It shows in OBS, but not in the browser.', picture }) => {
+  const did = [];
+  let looks = 0;
+  return {
+    did,
+    profile: 'default',
+    pages: { keep: (name, one) => did.push(`kept ${name}: ${one}`) },
+    sendH265: ({ srtUrl }) => (did.push(`sends to ${srtUrl}`), { kill: () => did.push('camera stopped') }),
+    admin: {
+      post: async () => ({ guestFeed: { slot: 'a1' }, ingest: { srtUrl: 'srt://x' } }),
+      get: async () => ({ guestFeeds: [{ slot: 'other' }, { slot: 'a1', online: true, video: { codec }, problem: { message } }] }),
+      raw: async (method, url) => did.push(`${method} ${url}`),
+    },
+    engine: {
+      program: async () => ({ ref: { sceneUuid: 'live' } }),
+      ask: async (what) => (did.push(what), { sceneItemId: 7 }),
+      picture: async () => picture(looks++),
+    },
+  };
+};
+const brief = { online: 50, moving: 100, every: 5 };
+
+test('a camera that sends H.265 is shown when its picture keeps changing; it is taken away again', async () => {
+  const it = another({ picture: (n) => `frame ${n}` });
+  assert.match((await h265(it, brief)).summary, /moves in CTD OBS .* It shows in OBS/);
+  assert.deepEqual(it.did, ['sends to srt://x', 'CreateInput', 'SetInputMute', 'SetSceneItemTransform', 'SetSceneItemEnabled', 'RemoveInput', 'camera stopped', 'DELETE /api/profiles/default/guest-feeds/a1']);
+});
+
+for (const [what, about, says] of [
+  ['CTD OBS shows its card, one after another', { picture: (n) => (n < 3 ? 'connecting' : 'send H.264') }, /picture of a camera that sends H\.265 to move in CTD OBS/],
+  ['Relay still says that it needs H.264', { message: 'it needs H.264', picture: (n) => `frame ${n}` }, /\(hevc\) Relay says: it needs H\.264/],
+  ['it sends something else', { codec: 'h264', picture: (n) => `frame ${n}` }, /\(h264\)/],
+]) test(`a camera that sends H.265 is not shown: ${what}`, async () => {
+  const it = another(about);
+  await assert.rejects(h265(it, brief), says);
+  assert.deepEqual(it.did.slice(-3), ['RemoveInput', 'camera stopped', 'DELETE /api/profiles/default/guest-feeds/a1']);
 });
 
 test('the film goes on when CTD OBS was killed and is back', async () => {

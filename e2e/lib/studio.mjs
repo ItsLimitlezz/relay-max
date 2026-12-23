@@ -1,8 +1,9 @@
 // The steps that need the built image: the set-up guide, an overlay in the picture, the pages. A person's side of them
 // is in the browser (pages.mjs); whether it is so is asked of CTD OBS itself (Engine), not of the page.
 //
-// `show` is what they share: { pages, engine, admin (RelayClient), base, camera (its name), slot, sources (the names of
-// the camera and the overlays in CTD OBS: set by the guide, added to by overlays()) }.
+// `show` is what they share: { pages, engine, admin (RelayClient), base, profile, camera (its name), slot, address (what
+// it connected with), sendH265 (starts another camera), sources (the names of the camera and the overlays in CTD OBS: set
+// by the guide, added to by overlays()) }.
 
 import { obsSession } from './obsws.mjs';
 import { sleep, until } from './util.mjs';
@@ -170,14 +171,14 @@ export async function covered(pages, film) {
   throw new Error(`the camera was COVERED in ${flat.length} of ${pictures} pictures (${flat[0].colour}, ${flat.at(-1).at - flat[0].at} ms from the first to the last)`);
 }
 
-/** 3g. A new server opens with the guide; at its end the camera and one overlay are in the first scene. */
+/** 3g. A new server opens with the guide; at its end the camera and one overlay are in the first scene. The address it gives is the one the camera connected with. */
 export async function guide(show) {
-  const { pages, engine, admin, base, camera, slot } = show;
+  const { pages, engine, admin, base, camera, slot, address } = show;
   const first = await admin.get('/api/system/first-start');
   if (first.show !== true) throw new Error(`a new server doesn't show its guide: ${JSON.stringify(first)}`);
   await until(async () => (await (await fetch(`${base}/healthz`)).json()).studio === 'running', 60_000, 'the overlays to run');
   const stop = engine.film();
-  await pages.guide({ look: 'Text & Clock', camera });
+  await pages.guide({ look: 'Text & Clock', camera, address });
 
   const items = await engine.items();
   const cameras = [];
@@ -234,6 +235,49 @@ export async function overlays(show) {
   await pages.view('Full OBS');
   if (wrong.length) throw new Error(wrong.join('; '));
   return { summary: `"${source}" fills ${share} of Program, was hidden and shown from the Studio; "${second.sourceName}", made there, fills ${secondShare}; ${film}` };
+}
+
+/**
+ * 3h. A camera that sends H.265, as a phone's app may until somebody changes it. Relay says that OBS shows it and only a
+ * browser can't play it, so CTD OBS has to. The camera is on Program, or it wouldn't play, but outside the picture.
+ */
+export async function h265({ pages, engine, admin, profile, sendH265 }, { online = 30_000, moving = 40_000, every = 500 } = {}) {
+  const feeds = `/api/profiles/${profile}/guest-feeds`;
+  const sourceName = 'e2e: H.265 camera';
+  const { guestFeed, ingest } = await admin.post(feeds, { name: 'H.265 camera' });
+  const camera = sendH265(ingest);
+  try {
+    const feed = await until(async () => {
+      const it = (await admin.get(feeds)).guestFeeds.find((f) => f.slot === guestFeed.slot);
+      return it?.online && it.video ? it : null;
+    }, online, 'a camera that sends H.265 to arrive');
+    const says = feed.problem?.message ?? 'nothing';
+    if (feed.video.codec !== 'hevc' || !says.includes('shows in OBS')) throw new Error(`of a camera that sends H.265 (${feed.video.codec}) Relay says: ${says}`);
+
+    const { ref } = await engine.program();
+    const t = Date.now();
+    const { sceneItemId } = await engine.ask('CreateInput', { ...ref, inputName: sourceName, inputKind: CAMERA_KIND, inputSettings: { profile, feed: `guest/${guestFeed.slot}` }, sceneItemEnabled: false });
+    await engine.ask('SetInputMute', { inputName: sourceName, inputMuted: true });
+    await engine.ask('SetSceneItemTransform', { ...ref, sceneItemId, sceneItemTransform: { positionX: 20_000, positionY: 20_000 } });
+    await engine.ask('SetSceneItemEnabled', { ...ref, sceneItemId, sceneItemEnabled: true });
+    // The card CTD OBS shows in place of a camera is a still picture. A camera's is another one each time.
+    let last = null;
+    let changes = 0;
+    await until(async () => {
+      const now = await engine.picture(sourceName);
+      changes = last !== null && now !== last ? changes + 1 : 0;
+      last = now;
+      return changes >= 4;
+    }, moving, 'the picture of a camera that sends H.265 to move in CTD OBS', every).catch((err) => {
+      if (last) pages.keep('h265', last);
+      throw err;
+    });
+    return { summary: `its picture moves in CTD OBS ${((Date.now() - t) / 1000).toFixed(1)} s after it was added; Relay says: ${says}` };
+  } finally {
+    await engine.ask('RemoveInput', { inputName: sourceName }).catch(() => {});
+    camera.kill('SIGTERM');
+    await admin.raw('DELETE', `${feeds}/${guestFeed.slot}`).catch(() => {});
+  }
 }
 
 /**
