@@ -20,16 +20,21 @@ const PHONE = { width: 390, height: 844 };
 const TOURISTS = 3;
 
 /** Words nobody should meet in Relay Max. The whole rule is relay-pro's: relay/scripts/max-words-scan.ts. */
-const WORDS = /\bCTD (?:Relay|Overlay|OBS)\b|\bRelay Pro\b|\bAitum\b|\bobs-websocket\b|(?<!Scene )\bSwitcher\b|\b[Pp]lug-?ins?\b|(?<!\b(?:Kick|Cloudflare|Meta's) |\.com\/)\b[Dd]ashboard\b/;
+const WORDS = /\bctd-(?:relay|overlay|obs)\b|\brelay-pro\b|\bCTD (?:Relay|Overlay|OBS)\b|\bRelay Pro\b|\bAitum\b|\bobs-websocket\b|(?<!Scene )\bSwitcher\b|\b[Pp]lug-?ins?\b|(?<!\b(?:Kick|Cloudflare|Meta's) |\.com\/)\b[Dd]ashboard\b/;
 
-/** In the page: its text, what is in its fields (not in a password's), and what a pointer or a screen reader is told. */
-const read = () =>
-  [
+/**
+ * In the page: its text, what is in its fields (not in a password's), and what a pointer or a screen reader is told.
+ * `seen`: only of what is on the screen now.
+ */
+const read = (seen) => {
+  const all = (selector) => [...document.querySelectorAll(selector)].filter((e) => !seen || e.checkVisibility());
+  return [
     document.title,
     document.body?.innerText ?? '',
-    ...[...document.querySelectorAll('input:not([type="password"]), textarea')].map((e) => e.value),
-    ...[...document.querySelectorAll('[title], [aria-label], [placeholder]')].flatMap((e) => ['title', 'aria-label', 'placeholder'].map((a) => e.getAttribute(a) ?? '')),
+    ...all('input:not([type="password"]), textarea').map((e) => e.value),
+    ...all('[title], [aria-label], [placeholder]').flatMap((e) => ['title', 'aria-label', 'placeholder'].map((a) => e.getAttribute(a) ?? '')),
   ].join('\n');
+};
 
 /**
  * In the page: what is in a picture. `drawn`: how much of it, 0 (all transparent) to 1. `flat`: how much of it has the
@@ -116,10 +121,10 @@ export class Pages {
   /** One stop: its picture, and what no page may show. */
   async at(name, page = this.page) {
     await page.screenshot({ path: this.file(name) });
-    const texts = await Promise.all(page.frames().map((f) => f.evaluate(read).catch(() => '')));
-    const text = texts.join('\n');
+    const told = async (seen) => (await Promise.all(page.frames().map((f) => f.evaluate(read, seen).catch(() => '')))).join('\n');
+    const text = await told(false);
     if (this.secrets.some((s) => typeof s === 'string' && s.length >= 8 && text.includes(s))) this.shown.push(name);
-    for (const line of text.split('\n')) if (WORDS.test(line)) this.note(this.notes.words, `${name}: ${line}`);
+    for (const line of (await told(true)).split('\n')) if (WORDS.test(line)) this.note(this.notes.words, `${name}: ${line}`);
     if (await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)) this.note(this.notes.wide, name);
   }
 
