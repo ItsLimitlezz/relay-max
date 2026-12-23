@@ -88,7 +88,9 @@ container state.
 - Recovery: the OBS feed drops and returns; the platform drops and returns; stop.
 - Auto go-live, thumbnails, live preview, pull links (RTMP and SRT; wrong and revoked keys refused).
 - With `SIM_OBS=1` on a Relay Max image: Record, as the Studio's button does it (a file that grows, stops, downloads and deletes).
-- Transcoding on the CPU, guest feeds, guest routes out to RTMP and into a profile input.
+- Transcoding on the CPU, guest feeds, guest routes out to RTMP and into a profile input. Relay measures
+  its encoders once, as it starts. When the machine was too busy just then, "Auto" is refused; the check
+  then presses "Check again" once, and its line says REFUSED at first.
 - API tokens and the v1 API (no token, wrong scope and revoked token all refused).
 - Studio (CTD Overlay) running inside and listed as a connected app.
 - After a container restart: no new setup, same admin, same stream keys, same destinations.

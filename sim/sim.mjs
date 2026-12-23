@@ -1101,13 +1101,24 @@ test('transcode', 'A destination re-encoded smaller on the server CPU (no GPU)',
   need((await session()).status === 'offline', 'the session is not offline');
   const dest = `/api/destinations/${ctx.dest.vertical}`;
   await ok('PUT', '/api/system/transcode', { enabled: true, maxWorkers: 2 });
-  const caps = await until(async () => {
+  const measured = () => until(async () => {
     const c = await ok('GET', '/api/system/transcode-capabilities');
     return c.state === 'ready' ? c : null;
   }, 90000, 2000, 'the encoder self-test');
-  const working = (caps.encoders ?? []).filter((e) => e.ok).map((e) => e.encoder);
+  let caps = await measured();
+  const speed = () => `libx264 ${caps.encoders?.find((e) => e.encoder === 'libx264')?.speed ?? '?'}x`;
+  const encode = { transcode: { mode: 'transcode', video: { codec: 'h264', width: 540, height: 960, fps: null, bitrateKbps: 1500, keyframeSec: 2, encoder: 'auto' }, audio: 'copy', fallback: 'stop' } };
+  let first = '';
   try {
-    await ok('PATCH', dest, { transcode: { mode: 'transcode', video: { codec: 'h264', width: 540, height: 960, fps: null, bitrateKbps: 1500, keyframeSec: 2, encoder: 'auto' }, audio: 'copy', fallback: 'stop' } });
+    // Relay measures its encoders once, as it starts. On a machine that is busy just then they look too slow and
+    // "Auto" is refused, until somebody presses Settings › Transcoding › Check again. So does this, once, and says so.
+    const refused = await http('PATCH', dest, encode);
+    if (refused.status === 400 && refused.json?.code === 'transcode_invalid') {
+      first = `; REFUSED at first, as too slow (${speed()} at the start), accepted after "Check again"`;
+      await ok('POST', '/api/system/transcode-capabilities/refresh', undefined, { timeout: 90000 });
+      caps = await measured();
+    }
+    if (refused.status !== 200) await ok('PATCH', dest, encode);
     await ok('POST', '/api/session/start');
     const d = await until(async () => {
       const x = destOf(await session(), ctx.dest.vertical);
@@ -1120,7 +1131,8 @@ test('transcode', 'A destination re-encoded smaller on the server CPU (no GPU)',
     need(v && v.width === 540 && v.height === 960, `the platform sees ${describe(streams)}, expected 540x960`);
     const now = destOf(await session(), ctx.dest.vertical)?.transcode ?? d.transcode;
     need(now.state === 'running', `transcoding state became "${now.state}": ${now.message ?? ''}`);
-    return `platform receives ${describe(streams)}; encoder ${now.encoder}, speed ${now.speed ?? '?'}x; working encoders: ${working.join(', ') || 'none'}`;
+    const working = (caps.encoders ?? []).filter((e) => e.ok).map((e) => e.encoder);
+    return `platform receives ${describe(streams)}; encoder ${now.encoder}, speed ${now.speed ?? '?'}x; working encoders: ${working.join(', ') || 'none'} (${speed()})${first}`;
   } finally {
     await http('POST', '/api/session/stop');
     await until(async () => (await session()).status === 'offline', 45000, 1000, 'the session to stop').catch(() => {});
