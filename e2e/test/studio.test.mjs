@@ -33,7 +33,7 @@ for (const [what, about, says] of [
   ['it went in one to one into a smaller picture', { own: 0.095, seen: 0.375 }, /larger than the picture/],
 ]) test(`not in the picture: ${what}`, () => assert.rejects(draws(show(about), 'clock', quick), says));
 
-test('a film says when something covered the camera', async () => {
+test('a film in which something covers the camera is a failure', async () => {
   const kept = [];
   const pages = { look: async (p) => p, keep: (name) => kept.push(name) };
   const film = (...pictures) => pictures.map((picture, i) => ({ at: 1000 + i * 40, picture }));
@@ -43,9 +43,10 @@ test('a film says when something covered the camera', async () => {
   const white = { drawn: 1, flat: 1, colour: '#fff' };
   assert.equal(await covered(pages, film(nothing, black, camera, camera)), 'the camera was never covered (4 pictures)');
   assert.deepEqual(kept, []);
-  assert.match(await covered(pages, film(camera, white, white, camera)), /COVERED in 2 of 4 pictures \(#fff, 40 ms/);
-  assert.match(await covered(pages, film(camera, black, camera)), /COVERED in 1 of 3 pictures \(#000, 0 ms/);
-  assert.match(await covered(pages, film(white, camera)), /COVERED in 1 of 2/, 'white before the camera was seen is an overlay too');
+  await assert.rejects(covered(pages, []), /no picture/);
+  await assert.rejects(covered(pages, film(camera, white, white, camera)), /COVERED in 2 of 4 pictures \(#fff, 40 ms/);
+  await assert.rejects(covered(pages, film(camera, black, camera)), /COVERED in 1 of 3 pictures \(#000, 0 ms/);
+  await assert.rejects(covered(pages, film(white, camera)), /COVERED in 1 of 2/, 'white before the camera was seen is an overlay too');
   assert.deepEqual(kept, ['covered', 'covered', 'covered']);
 });
 
