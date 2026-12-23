@@ -4,30 +4,32 @@
 
 It was called Relay Pro Max while phase 1 was built; old reports and the phase 1 plan (`docs/PLAN.md`) keep that name. This repository was named ctd-live-server-pro until December 2026.
 
-![OBS in Relay Max: a camera on Program, with scenes, sources, the audio mixer and transitions, in the browser](docs/images/switcher.png)
+![The Studio of Relay Max during a show: OBS's picture with a clock over it, the scenes, sources, sound and transitions under it, the overlays and cameras beside it](docs/images/studio.webp)
 
-*CTD OBS on the server, run from the browser. The camera here is a test pattern.*
-
-**These screenshots are from the first build that worked (22 December 2026) and are out of date.** Relay Max opens with the **Studio** now: OBS, your overlays, the chat, the destinations and the cameras on one screen. New screenshots follow once the new version has had its first test.
+*The Studio during a show: OBS on the server, run from the browser. All of it is real but what the camera sees, which is drawn.*
 
 <details>
 <summary><b>More screenshots</b></summary>
 
-**The Status page** (called the dashboard in this build). Both feeds come from OBS. This server has no graphics card, so Relay makes the vertical one from the landscape picture.
+**The set-up guide.** A new server opens with it: a look, a camera, where the show goes.
 
-![The Status page of Relay Max: test mode on, the landscape and vertical feeds online](docs/images/dashboard.png)
+![The first step of the set-up guide, where the template for the first overlay is chosen](docs/images/guide.png)
 
 **Templates.** Overlay designs, ready to preview and use.
 
-![The Templates page with the built-in overlay templates](docs/images/templates.png)
+![The Templates page of the Library with the built-in overlay templates](docs/images/templates.png)
 
-**Settings › Video.** The picture, encoder, sound and recording settings of the video on the server.
+**The Status page.** What comes in, what goes out and how it is doing.
 
-![Settings, Video tab: video running, canvas size, frame rate and encoder](docs/images/settings-video.png)
+![The Status page during a show: live, with the landscape and the vertical feed online](docs/images/status.webp)
+
+**Settings › Video.** OBS's picture, encoder, sound and recording.
+
+![Settings, Video: OBS running, the size of the picture, the frame rate and the encoder](docs/images/settings-video.png)
 
 **On a phone.**
 
-<img src="docs/images/phone-switcher.png" alt="OBS on a phone" width="300"> <img src="docs/images/phone-dashboard.png" alt="The Status page on a phone" width="300">
+<img src="docs/images/phone-studio.png" alt="The Studio on a phone" width="300"> <img src="docs/images/phone-status.png" alt="The Status page on a phone" width="300">
 
 </details>
 
@@ -42,7 +44,7 @@ This repo pulls in everything it needs and holds the glue: the one image, the su
 | `deploy/` | The **test** install files: `deploy/docker/compose.yaml` for a plain Docker host, `deploy/truenas/ctd-live-server-pro-test.yaml` for TrueNAS next to the production install | here |
 | `e2e/` | SRT camera → MediaMTX → headless CTD OBS → back into Relay → test-mode restream; and the pages in a browser, with an overlay in the picture | here |
 | `docs/PLAN.md` | The plan and the build contract | here |
-| `docs/images/` | The README's screenshots: a test install in test mode, no account and no destination | here |
+| `docs/images/` | The README's screenshots, taken by the end-to-end test (`e2e/README.md`): no account, no real destination | here |
 | `docs/GUIDE.md` | User guide: server mode vs hybrid | here |
 | `docs/TEST-INSTALL.md` | Runbook: the test install, on a plain Docker host or on TrueNAS next to the production install | here |
 | `sim/` | The sealed simulation: one image tested end to end on a network with no route outside. **The gate before any image is called ready.** CI runs it with a small picture on every change | here |
