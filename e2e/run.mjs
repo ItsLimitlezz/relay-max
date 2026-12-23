@@ -174,26 +174,33 @@ async function main() {
   for (const f of ingest.feeds) secrets.push(f.streamKey, f.streamKey?.split('key=')[1]);
 
   // ---- 1. the camera --------------------------------------------------------------------------------
+  const H264 = ['-c:v', 'libx264', '-preset', 'veryfast', '-tune', 'zerolatency', '-bf', '0', '-g', '60', '-pix_fmt', 'yuv420p', '-b:v', '2500k'];
+  const H265 = ['-c:v', 'libx265', '-preset', 'ultrafast', '-x265-params', 'log-level=error:keyint=30:bframes=0', '-pix_fmt', 'yuv420p', '-b:v', '800k'];
+  /** FFmpeg as a camera that sends to `url`: a test pattern with a tone, or what else there is to see. */
+  const cameraArgs = (url, { picture = ['-f', 'lavfi', '-i', 'testsrc2=size=1280x720:rate=30'], filter = [], video = H264 } = {}) => [
+    '-hide_banner', '-nostdin', '-loglevel', 'error', '-re', ...picture, '-f', 'lavfi', '-i', 'sine=frequency=700:sample_rate=48000', ...filter,
+    ...video, '-c:a', 'aac', '-b:a', '128k', '-pkt_size', '1316', '-f', 'mpegts', url,
+  ];
+  /** The address of a feed as the set-up guide gives it to a camera's app: without latency=, which an app counts in milliseconds. */
+  const forApp = (ingest) => {
+    secrets.push(ingest.streamKey, ingest.streamKey?.split('key=')[1]);
+    if (!ingest.srtUrl?.includes('passphrase=')) throw new Error('the camera SRT address has no passphrase');
+    return ingest.srtUrl.replace(/&latency=\d+/, '');
+  };
   let slot = null;
+  let address = null;
   await steps.run('1', 'camera: an FFmpeg stand-in publishes SRT with the passphrase to a feed (and is refused without it)', async () => {
     const t = Date.now();
     const made = await admin.post(`/api/profiles/${PROFILE}/guest-feeds`, { name: CAMERA_NAME });
     slot = made.guestFeed?.slot ?? made.slot;
-    const gi = made.ingest ?? (await admin.get(`/api/profiles/${PROFILE}/guest-feeds/${slot}/ingest`));
-    secrets.push(gi.streamKey, gi.streamKey?.split('key=')[1]);
-    if (!gi.srtUrl?.includes('passphrase=')) throw new Error('the camera SRT address has no passphrase');
-    const camArgs = (url) => [
-      '-hide_banner', '-nostdin', '-loglevel', 'error', '-re',
-      ...(README ? CAMERA.input : ['-f', 'lavfi', '-i', 'testsrc2=size=1280x720:rate=30']), '-f', 'lavfi', '-i', 'sine=frequency=700:sample_rate=48000', ...(README ? CAMERA.filter : []),
-      '-c:v', 'libx264', '-preset', 'veryfast', '-tune', 'zerolatency', '-bf', '0', '-g', '60', '-pix_fmt', 'yuv420p', '-b:v', '2500k',
-      '-c:a', 'aac', '-b:a', '128k', '-pkt_size', '1316', '-f', 'mpegts', url,
-    ];
+    address = forApp(made.ingest ?? (await admin.get(`/api/profiles/${PROFILE}/guest-feeds/${slot}/ingest`)));
+    const args = (url) => cameraArgs(url, README ? { picture: CAMERA.input, filter: CAMERA.filter } : {});
     // Without the passphrase: MediaMTX refuses it (FFmpeg gives up).
-    const bare = gi.srtUrl.replace(/&passphrase=[^&]*/, '');
-    const refused = procs.start('camera-no-passphrase', FFMPEG, ['-t', '6', ...camArgs(bare)]);
+    const bare = address.replace(/&passphrase=[^&]*/, '');
+    const refused = procs.start('camera-no-passphrase', FFMPEG, ['-t', '6', ...args(bare)]);
     const code = await exited(refused, 20_000);
     if (code === 0) throw new Error('a camera without the passphrase was accepted');
-    const camera = procs.start('camera', FFMPEG, camArgs(gi.srtUrl));
+    const camera = procs.start('camera', FFMPEG, args(address));
     report.camera = { pid: camera.pid };
     const g = await until(async () => {
       if (camera.exitCode !== null) throw new Error(`camera exited: ${camera.tail.slice(-3).join(' | ')}`);
@@ -401,11 +408,12 @@ async function main() {
     return { summary: `${after > 0 ? `switched ${(after / 1000).toFixed(0)} s after both inputs were online; ` : ''}/healthz verticalCanvas false in ${(healthMs / 1000).toFixed(1)} s; Relay makes the vertical (${v.video.width}x${v.video.height}), online ${((Date.now() - t) / 1000).toFixed(1)} s after the switch; the landscape stayed up throughout` };
   });
 
-  // ---- 3g, 3o, 3v, 3p. the pages, and an overlay in the picture -------------------------------------------------------
+  // ---- 3g, 3o, 3h, 3v, 3p. the pages, an overlay in the picture, and a camera with H.265 -----------------------------
   // As a person does it, in a browser, with the real CTD OBS (lib/pages.mjs, lib/studio.mjs). The Studio is then left
   // open: it is looked at again while the show is live (4p) and after CTD OBS was killed (7c).
   const show = {
-    admin, base, slot, camera: CAMERA_NAME,
+    admin, base, profile: PROFILE, slot, address, camera: CAMERA_NAME,
+    sendH265: (ingest) => procs.start('camera-h265', FFMPEG, cameraArgs(forApp(ingest), { picture: ['-f', 'lavfi', '-i', 'testsrc2=size=640x360:rate=15'], video: H265 })),
     pages: null,
     sources: null, // the camera's and the overlays' names in CTD OBS, once 3g put them there
     film: null, // of Program, from the kill in 7 on
@@ -422,7 +430,7 @@ async function main() {
   const inBrowser = async (id, name, fn, { alone = false } = {}) => {
     if (MODE !== 'image' && id !== '3g') return null; // said once
     return steps.run(id, name, async (pending) => {
-      if (MODE !== 'image') pending('only the built image has the pages and the real CTD OBS (mode 2); 3o, 3v, 3p, 4p, 7c and 8 neither');
+      if (MODE !== 'image') pending('only the built image has the pages and the real CTD OBS (mode 2); 3o, 3h, 3v, 3p, 4p, 7c and 8 neither');
       if (!alone && !show.sources) pending('step 3g did not get as far as the Studio');
       try {
         show.pages ??= pages = await Pages.open({ base, cookie: admin.cookie, dir: path.join(ARTIFACTS, 'pages'), secrets });
@@ -435,6 +443,7 @@ async function main() {
   };
   await inBrowser('3g', 'the set-up guide opens by itself on a new server; at its end the camera and an overlay are in the first scene', studio.guide, { alone: true });
   await inBrowser('3o', "the overlay is in the picture: CTD OBS's own Overlay source draws it, and the Studio hides it, shows it and makes another", studio.overlays);
+  await inBrowser('3h', 'a camera that sends H.265: its picture moves in CTD OBS, and Relay says that only a browser cannot play it', studio.h265, { alone: true });
   if (report.obs.vertical?.from === 'relay') await inBrowser('3v', "the vertical canvas turned on in Settings: the camera is in CTD OBS's own vertical picture; turned off, Relay makes it again", studio.vertical, { alone: true });
   await inBrowser('3p', 'every page of the menu, the Library and Settings opens (a picture of each is in the artifacts)', studio.tour, { alone: true });
 

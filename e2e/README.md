@@ -19,12 +19,13 @@ Whether what the page says is true is then asked of CTD OBS itself.
 | Step | What it checks |
 | --- | --- |
 | 0 | Relay Pro starts. The setup code is read from its log and the first admin is created (signed in). Auto go-live is turned off. |
-| 1 | **Camera.** An FFmpeg test pattern publishes SRT to an extra feed using the address Relay gives out, passphrase included. The same publish without the passphrase is refused. |
+| 1 | **Camera.** An FFmpeg test pattern publishes SRT to an extra feed with the address the set-up guide gives a camera's app, passphrase included. The same publish without the passphrase is refused. |
 | 2 | **CTD OBS** reads the camera over loopback (the feed's SRT pull link) and composites a landscape and a vertical canvas. Its `/healthz` reports `obs: running` with both outputs. |
 | 2b | Relay Pro supervises CTD OBS itself and shows its health (`RELAY_PRO_OBS=1`). |
 | 3 | **The outputs go back into the profile's inputs.** Both feeds are online at the canvas sizes (`/api/session`). |
-| 3g | *Mode 2.* **The set-up guide** opens by itself on a new server. Gone through in a browser (the "Text & Clock" look, the camera of step 1, no destination), it ends in the Studio, and CTD OBS has the camera and one overlay in its first scene, each once. |
+| 3g | *Mode 2.* **The set-up guide** opens by itself on a new server. Gone through in a browser (the "Text & Clock" look, the camera of step 1, no destination), it ends in the Studio, and CTD OBS has the camera and one overlay in its first scene, each once. The address on its camera page is the one that camera connected with, and nothing there speaks of RTMP, a port this product never opens. |
 | 3o | *Mode 2.* **An overlay in the picture.** The overlay is CTD OBS's own Overlay source (`ctd_overlay_source`), with no address or key in its settings. CTD OBS says it is drawing, and its picture is not empty. OBS inside the Studio lists it and its Program moves. The Studio hides it, shows it, and makes a second one from a template. Going on air it never covers the camera, not for one picture. In the simple view the stream itself plays. |
+| 3h | *Mode 2.* **A camera that sends H.265**, as a phone's app may until somebody changes it. CTD OBS shows its picture moving, and Relay says that only a browser can't play it. The camera is taken away again. |
 | 3v | *Mode 2, without a graphics card.* **The vertical canvas** is off there, and Relay makes the vertical picture from the landscape one. Turned on in Settings › Video, CTD OBS's own arrives at Relay, and the camera is in it. Turned off again, Relay makes it as before. |
 | 3p | *Mode 2.* **Every page** of the menu, the Library and Settings opens, and some of them at a phone's width. Nothing is judged here except step 8's rules; the pictures are for a person. |
 | 4a | **Test mode.** With test mode on, Relay sends nothing to a target that has no private mode. The custom sink destinations are skipped and the sinks get 0 bytes. |

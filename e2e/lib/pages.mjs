@@ -153,8 +153,8 @@ export class Pages {
 
   // ---- the set-up guide ----------------------------------------------------------------------------------------------
 
-  /** Through the guide as it opens by itself on a new server, to the Studio. */
-  async guide({ look, camera }) {
+  /** Through the guide as it opens by itself on a new server, to the Studio. `address`: what the camera connected with. */
+  async guide({ look, camera, address }) {
     const { page } = this;
     const step = (name) => page.getByRole('heading', { name, exact: true }).waitFor();
     await page.goto(`${this.base}/`);
@@ -166,8 +166,15 @@ export class Pages {
     await step('Add a camera');
     await this.button(`Use ${camera}`).click();
     await page.getByText('Camera connected').waitFor();
-    await page.getByLabel('Stream key').waitFor();
+    await page.getByLabel('Stream ID', { exact: true }).waitFor();
     await this.at('guide-camera');
+    // What a person copies into the camera's app is the address that works. RTMP is a port this product opens to nobody.
+    const line = page.locator('.field', { has: page.getByText('Address in one line', { exact: true }) });
+    await this.button('Show', line).click();
+    const given = await line.getByRole('textbox').inputValue();
+    await this.button('Hide', line).click();
+    if (given !== address) throw new Error('the guide gives another address than the one the camera connected with');
+    if (/rtmp/i.test(await page.getByRole('main').innerText())) throw new Error('the guide speaks of RTMP, which nothing outside the server can reach');
     await this.button('Next').click();
     await step('Where does the show go?');
     await this.at('guide-destination');
