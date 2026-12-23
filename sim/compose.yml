@@ -27,6 +27,10 @@ services:
       # graphics card (software rendering, vertical canvas off, landscape only), so Relay makes the
       # vertical input. The real CTD OBS decides this by itself and ignores the variable. Empty = off.
       CTD_OBS_STUB_NO_GPU: ${SIM_NO_GPU:-}
+      # What a new CTD OBS draws at (SIM_LIGHT=1, run-sim.sh). Empty = its own default, 1280x720.
+      CTD_OBS_FRESH_LANDSCAPE: ${CTD_OBS_FRESH_LANDSCAPE:-}
+      CTD_OBS_FRESH_VERTICAL: ${CTD_OBS_FRESH_VERTICAL:-}
+      CTD_OBS_FRESH_X264_PRESET: ${CTD_OBS_FRESH_X264_PRESET:-}
     volumes:
       - ${SIM_RUN:?}/data:/data
     networks: [sealed]

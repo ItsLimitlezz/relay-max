@@ -49,6 +49,10 @@ first test machine (A) is right for it. It is never run on the NAS.
 
 How to run it: step 1 below. It passes only when it prints `RESULT: PASS`.
 
+GitHub runs it for every change too, right after the end-to-end test and on the same image, with a
+smaller picture (`SIM_LIGHT=1`). That finds what is broken before a person starts. It does not
+replace step 1, which has the picture size of a show.
+
 What it does not prove: the pages. It works the server through its API, so nobody presses a button,
 and there is no overlay in its scene. The end-to-end test does that in a browser, with the real CTD
 OBS ([`e2e/README.md`](../e2e/README.md), steps 3g to 4p and 7c), and keeps a picture of every page.

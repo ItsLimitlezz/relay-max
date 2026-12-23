@@ -151,7 +151,9 @@ not CTD OBS's cost: L4 owns the benchmark.
 
   The camera, stub, sinks and ffprobe run on the runner, with `--network host`, and so does the
   browser: the Google Chrome GitHub's runners come with.
+- **The sealed simulation** ([`sim/`](../sim/README.md)) follows in the same job, on the same image, with a small
+  picture and 60 s of soak (`SIM_LIGHT=1`). Its report is in the job summary and in the artifact `sim-mode2-image`.
 - **Triggers:** pull requests and pushes to `main` use the pinned submodule. The nightly run uses
-  relay-pro `max`. A manual run takes `relay_ref`, `image` and `strict`.
+  relay-pro `main`. A manual run takes `relay_ref`, `image` and `strict`.
 - **Private repositories:** if relay-pro is private, add a read-only token as the `SUBMODULES_TOKEN`
   secret (the workflow falls back to its own token).

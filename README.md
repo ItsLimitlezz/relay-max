@@ -45,7 +45,7 @@ This repo pulls in everything it needs and holds the glue: the one image, the su
 | `docs/images/` | The README's screenshots: a test install in test mode, no account and no destination | here |
 | `docs/GUIDE.md` | User guide: server mode vs hybrid | here |
 | `docs/TEST-INSTALL.md` | Runbook: the test install, on a plain Docker host or on TrueNAS next to the production install | here |
-| `sim/` | The sealed simulation: one image tested end to end on a network with no route outside. **The gate before any image is called ready** | here |
+| `sim/` | The sealed simulation: one image tested end to end on a network with no route outside. **The gate before any image is called ready.** CI runs it with a small picture on every change | here |
 | `scripts/` | Repository checks: `check-test-install.sh` guards the test install files and the docs, `check-test-install.test.sh` tests it | here |
 | `LICENSES/`, `docs/LICENSES.md` | Each component's licence, where its source is, and the source offer | here |
 | `assets/icon.png` | The Relay Max icon, shown for this repository in code editors that pick up a project icon (T3 Code) | here |

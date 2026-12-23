@@ -51,6 +51,15 @@ against 2.6 and 4.5 without a camera** (averages over the whole run, 600 s soak,
 2026-12-17). Run it on a machine with at least 8 free cores and with nothing else running, or the frame rate says
 more about the machine than about the image.
 
+**On a small machine.** `SIM_LIGHT=1` (with `SIM_OBS=1`) makes CTD OBS draw 1024x576 with a quicker encoder setting and
+asks for 20 fps of it in place of 25, so that a run fits a machine with 4 cores and no graphics card. Every check runs as
+in a full run; how fast the image is at the size of a show, it doesn't say. CI does this after the end-to-end test, on the
+image it just built (`e2e.yml`):
+
+```bash
+SIM_OBS=1 SIM_LIGHT=1 ./run-sim.sh <max image> 60
+```
+
 **Without a graphics card.** There CTD OBS sends landscape only (software rendering, vertical
 canvas off) and Relay makes the vertical input from the landscape one (relay-pro #15). The checks
 follow what CTD OBS itself reports: when it says so, the vertical input must be made by Relay
