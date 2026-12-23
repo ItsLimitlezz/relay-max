@@ -572,12 +572,15 @@ async function main() {
     const st = supervisedByRelay ? await admin.raw('GET', '/api/system/obs').then((r) => (r.ok ? r.json() : null)).catch(() => null) : null;
     const pid = supervisedByRelay ? st?.pid ?? h0?.pid : harnessObs.child.pid;
     if (!pid) throw new Error('no pid for the CTD OBS child');
-    const bytesBefore = { landscape: sinks.landscape.bytes(), vertical: sinks.vertical.bytes() };
-    const filesBefore = { landscape: sinks.landscape.n, vertical: sinks.vertical.n };
     if (show.sources) {
+      await studio.lastChanges(show);
+      await sleep(8000); // CTD OBS writes a change down a few seconds after it: that long it may take, not longer
       show.film = show.engine.film();
       await sleep(1000); // it runs before the kill
     }
+    // Counted last: what comes on top of it after the kill is from the CTD OBS that came back.
+    const bytesBefore = { landscape: sinks.landscape.bytes(), vertical: sinks.vertical.bytes() };
+    const filesBefore = { landscape: sinks.landscape.n, vertical: sinks.vertical.n };
     const t = Date.now();
     if (MODE === 'image' && supervisedByRelay) execFileSync('docker', ['exec', relay.containerName, 'sh', '-c', `kill -9 ${Number(pid)}`]); // the shell's kill: the slim image has no /bin/kill
     else process.kill(pid, 'SIGKILL');
@@ -636,7 +639,7 @@ async function main() {
     if (!(st?.restarts >= 1)) throw new Error(`Relay's OBS status shows no restart: ${JSON.stringify(st)}`);
     return { summary: `restarts ${st.restarts}` };
   });
-  await inBrowser('7c', 'after the kill the overlays draw again, and the Studio that was open is back by itself', studio.afterCrash);
+  await inBrowser('7c', 'after the kill the last changes are still there, the overlays draw again, and the Studio that was open is back by itself', studio.afterCrash);
   await inBrowser('8', 'on the whole way no page threw an error or showed a secret of this run', studio.noFaults, { alone: true });
 
   clearInterval(sampler);
