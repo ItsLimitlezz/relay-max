@@ -236,6 +236,41 @@ export async function overlays(show) {
   return { summary: `"${source}" fills ${share} of Program, was hidden and shown from the Studio; "${second.sourceName}", made there, fills ${secondShare}; ${film}` };
 }
 
+/**
+ * 3v. A server without a graphics card starts with CTD OBS's vertical canvas off, and Relay makes the vertical picture.
+ * Turned on in Settings, CTD OBS sends its own, and the camera is in it (it was black for good: ctd-obs #159). Turned
+ * off again, Relay makes it as before. `every`: Relay's small picture of an input can be 2.5 s old.
+ */
+export async function vertical({ pages, admin }, { every = 3000, seen: seenMs = 15_000 } = {}) {
+  /** Pressed, and the input has the picture of whoever makes it from then on. Resolves with how long that took. */
+  const turn = async (on) => {
+    const at = Date.now();
+    await pages.verticalCanvas(on);
+    await until(async () => {
+      const input = (await admin.get('/api/session?profile=default')).feeds.find((f) => f.feed === 'vertical');
+      const byRelay = (await admin.get('/api/system/obs')).verticalFromLandscape?.state === 'running';
+      return input?.online && input.video && Date.parse(input.since) >= at && byRelay === !on;
+    }, 45_000, `the vertical picture ${on ? 'CTD OBS' : 'Relay'} makes`);
+    return `${((Date.now() - at) / 1000).toFixed(1)} s`;
+  };
+  const on = await turn(true);
+  const wrong = [];
+  let picture = null;
+  let seen = null;
+  await sleep(every);
+  await until(async () => {
+    const res = await admin.raw('GET', '/api/profiles/default/feeds/vertical/preview.jpg');
+    if (!res.ok) throw new Error(`Relay has no picture of it: ${res.status}`);
+    picture = `data:image/jpeg;base64,${Buffer.from(await res.arrayBuffer()).toString('base64')}`;
+    seen = await pages.look(picture);
+    return seen.flat <= 0.9;
+  }, seenMs, "a look at CTD OBS's own vertical picture", every).catch((err) => wrong.push(seen ? `the camera is not in CTD OBS's own vertical picture: it is ${seen.colour} from edge to edge` : err.message));
+  if (picture) pages.keep('vertical', picture);
+  const off = await turn(false).catch((err) => wrong.push(err.message));
+  if (wrong.length) throw new Error(wrong.join('; '));
+  return { summary: `the camera is in CTD OBS's own vertical picture, which came ${on} after the switch; turned off, Relay's was back after ${off}` };
+}
+
 /** 3p. Every page of the menu, the Library and Settings opens; then the Studio stays open for the rest of the run. */
 export async function tour({ pages, admin, sources }) {
   await pages.tour(await admin.get('/api/pro/shell'));

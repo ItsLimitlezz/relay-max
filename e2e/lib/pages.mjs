@@ -109,14 +109,14 @@ export class Pages {
   }
 
   /** Where the next picture goes: they are numbered in the order they were taken. */
-  file(name) {
+  file(name, type = 'png') {
     this.stops.push(name);
-    return path.join(this.dir, `${String(this.stops.length).padStart(2, '0')}-${name}.png`);
+    return path.join(this.dir, `${String(this.stops.length).padStart(2, '0')}-${name}.${type}`);
   }
 
   /** A picture from somewhere else (a data: address), kept with the others. */
   keep(name, dataUrl) {
-    fs.writeFileSync(this.file(name), Buffer.from(dataUrl.slice(dataUrl.indexOf(',') + 1), 'base64'));
+    fs.writeFileSync(this.file(name, dataUrl.startsWith('data:image/jpeg') ? 'jpg' : 'png'), Buffer.from(dataUrl.slice(dataUrl.indexOf(',') + 1), 'base64'));
   }
 
   /** One stop: its picture, and what no page may show. */
@@ -231,6 +231,14 @@ export class Pages {
     await page.goto(this.base + href);
     await page.waitForFunction(() => (document.querySelector('main') ?? document.body).innerText.trim().length > 20);
     await page.waitForTimeout(1000); // what it asks for arrives
+  }
+
+  /** Settings › Video: CTD OBS's vertical canvas on, or off, which is asked first while its picture is sent. */
+  async verticalCanvas(on) {
+    await this.visit('/settings?tab=video');
+    await this.page.getByRole('switch', { name: 'Vertical canvas', checked: !on }).click();
+    if (!on) await this.button('Turn off').click();
+    await this.page.getByRole('switch', { name: 'Vertical canvas', checked: on }).waitFor();
   }
 
   /** Every page of the menu, of the Library and of Settings, as Relay itself lists them (GET /api/pro/shell), and some of them on a phone. */

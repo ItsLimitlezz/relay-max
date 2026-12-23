@@ -401,7 +401,7 @@ async function main() {
     return { summary: `${after > 0 ? `switched ${(after / 1000).toFixed(0)} s after both inputs were online; ` : ''}/healthz verticalCanvas false in ${(healthMs / 1000).toFixed(1)} s; Relay makes the vertical (${v.video.width}x${v.video.height}), online ${((Date.now() - t) / 1000).toFixed(1)} s after the switch; the landscape stayed up throughout` };
   });
 
-  // ---- 3g, 3o, 3p. the pages, and an overlay in the picture -------------------------------------------------------
+  // ---- 3g, 3o, 3v, 3p. the pages, and an overlay in the picture -------------------------------------------------------
   // As a person does it, in a browser, with the real CTD OBS (lib/pages.mjs, lib/studio.mjs). The Studio is then left
   // open: it is looked at again while the show is live (4p) and after CTD OBS was killed (7c).
   const show = {
@@ -422,7 +422,7 @@ async function main() {
   const inBrowser = async (id, name, fn, { alone = false } = {}) => {
     if (MODE !== 'image' && id !== '3g') return null; // said once
     return steps.run(id, name, async (pending) => {
-      if (MODE !== 'image') pending('only the built image has the pages and the real CTD OBS (mode 2); 3o, 3p, 4p, 7c and 8 neither');
+      if (MODE !== 'image') pending('only the built image has the pages and the real CTD OBS (mode 2); 3o, 3v, 3p, 4p, 7c and 8 neither');
       if (!alone && !show.sources) pending('step 3g did not get as far as the Studio');
       try {
         show.pages ??= pages = await Pages.open({ base, cookie: admin.cookie, dir: path.join(ARTIFACTS, 'pages'), secrets });
@@ -435,6 +435,7 @@ async function main() {
   };
   await inBrowser('3g', 'the set-up guide opens by itself on a new server; at its end the camera and an overlay are in the first scene', studio.guide, { alone: true });
   await inBrowser('3o', "the overlay is in the picture: CTD OBS's own Overlay source draws it, and the Studio hides it, shows it and makes another", studio.overlays);
+  if (report.obs.vertical?.from === 'relay') await inBrowser('3v', "the vertical canvas turned on in Settings: the camera is in CTD OBS's own vertical picture; turned off, Relay makes it again", studio.vertical, { alone: true });
   await inBrowser('3p', 'every page of the menu, the Library and Settings opens (a picture of each is in the artifacts)', studio.tour, { alone: true });
 
   // ---- 4. the restream ---------------------------------------------------------------------------------

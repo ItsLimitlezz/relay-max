@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { test } from 'node:test';
 import { WebSocketServer } from 'ws';
-import { afterCrash, covered, draws, Engine, lastChanges } from '../lib/studio.mjs';
+import { afterCrash, covered, draws, Engine, lastChanges, vertical } from '../lib/studio.mjs';
 import { freeTcpPort, sleep } from '../lib/util.mjs';
 
 const quick = { says: 50, own: 50, seen: 50 };
@@ -90,6 +90,41 @@ test('the film goes on when CTD OBS was killed and is back', async () => {
   await end();
   assert.deepEqual([...new Set(film.map((f) => f.picture))], ['first live', null, 'second live']);
   assert.equal(film.filter((f) => !f.picture).length, 1);
+});
+
+test("the vertical canvas turned on: the camera is in CTD OBS's own picture, and it is turned off again either way", async () => {
+  /** `flat`: how much of the picture has one colour, one look after another. */
+  const server = (flat) => {
+    const did = [];
+    let on = false;
+    let since = 0;
+    return {
+      did,
+      pages: {
+        verticalCanvas: async (want) => {
+          did.push(want ? 'on' : 'off');
+          on = want;
+          since = Date.now();
+        },
+        look: async () => {
+          const one = flat.length > 1 ? flat.shift() : flat[0];
+          return { drawn: 1, flat: one, colour: one > 0.9 ? '#000' : '#ff0' };
+        },
+        keep: (name, picture) => did.push(`${name} ${picture}`),
+      },
+      admin: {
+        get: async (url) => (url.startsWith('/api/session') ? { feeds: [{ feed: 'landscape' }, { feed: 'vertical', online: true, video: {}, since: new Date(since).toISOString() }] } : { verticalFromLandscape: { state: on ? 'off' : 'running' } }),
+        raw: async () => new Response('seen'),
+      },
+    };
+  };
+  const kept = `vertical data:image/jpeg;base64,${Buffer.from('seen').toString('base64')}`;
+  const good = server([1, 0.4]);
+  assert.match((await vertical(good, { every: 1, seen: 500 })).summary, /^the camera is in CTD OBS's own vertical picture/);
+  assert.deepEqual(good.did, ['on', kept, 'off']);
+  const black = server([1]);
+  await assert.rejects(vertical(black, { every: 1, seen: 50 }), /the camera is not in CTD OBS's own vertical picture: it is #000 from edge to edge$/);
+  assert.deepEqual(black.did, ['on', kept, 'off'], 'the rest of the run has the picture it started with');
 });
 
 test('what was changed last before the crash has to be so after it', async () => {
