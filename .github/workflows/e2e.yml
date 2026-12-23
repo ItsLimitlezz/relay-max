@@ -43,6 +43,7 @@ on:
 
 permissions:
   contents: read
+  actions: read # the image of another run
 
 concurrency:
   group: e2e-${{ github.ref }}
@@ -53,205 +54,55 @@ env:
   E2E_STRICT: ${{ inputs.strict && '1' || '0' }}
 
 jobs:
-  unit:
-    name: E2E harness (unit)
+  # A trial, not for merging: an install of the published version gets the new image (e2e/upgrade.mjs)
+  upgrade:
+    name: An earlier install gets the new image
     runs-on: ubuntu-latest
-    timeout-minutes: 10
-    defaults:
-      run:
-        working-directory: e2e
+    timeout-minutes: 40
+    env:
+      FROM_RUN: '51400400464' # try/saving-check: ctd-obs with #156, #157 and #158
     steps:
       - uses: actions/checkout@v4
+      - run: git submodule update --init --depth 1 relay-pro
       - uses: actions/setup-node@v4
         with:
           node-version: 24
           cache: npm
           cache-dependency-path: e2e/package-lock.json
-      - run: npm ci
-      - run: npm test
-
-  mode1:
-    name: E2E mode 1 (Relay Pro from source + CTD OBS stub)
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          token: ${{ secrets.SUBMODULES_TOKEN || github.token }}
-      - name: relay-pro (submodule; not ctd-obs, which mode 1 doesn't need)
-        run: |
-          git submodule update --init --depth 1 relay-pro
-          if [ -n "$RELAY_REF" ]; then
-            git -C relay-pro fetch --depth 1 origin "$RELAY_REF"
-            git -C relay-pro checkout --detach FETCH_HEAD
-          fi
-          echo "relay-pro at $(git -C relay-pro rev-parse --short HEAD) (${RELAY_REF:-pinned})" | tee -a "$GITHUB_STEP_SUMMARY"
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          cache: npm
-          cache-dependency-path: |
-            relay-pro/relay/package-lock.json
-            e2e/package-lock.json
-      - name: Relay dependencies
-        working-directory: relay-pro/relay
-        run: npm ci --no-audit --no-fund
-      - name: Media tools cache (MediaMTX, FFmpeg + ffprobe; pinned and checksum-verified by setup-tools)
-        uses: actions/cache@v4
+      - uses: actions/cache@v4
         with:
           path: relay-pro/relay/tools
           key: tools-${{ runner.os }}-${{ hashFiles('relay-pro/relay/scripts/setup-tools.mjs') }}
-      - name: Media tools
-        working-directory: relay-pro/relay
-        run: test -x tools/ffmpeg -a -x tools/mediamtx || npm run setup-tools -- --skip-srtla --skip-cloudflared
-      - name: E2E dependencies
-        working-directory: e2e
-        run: npm ci
-      - name: Run
-        working-directory: e2e
-        env:
-          E2E_MODE: source
-        run: node run.mjs
-      - name: Summary
-        if: always()
-        run: cat e2e/artifacts/source/summary.md >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: e2e-mode1-source
-          path: e2e/artifacts/source
-          retention-days: 14
-          if-no-files-found: warn
-
-  mode2:
-    name: E2E mode 2 (the built image)
-    runs-on: ubuntu-latest
-    timeout-minutes: 90
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          token: ${{ secrets.SUBMODULES_TOKEN || github.token }}
-      - name: relay-pro (submodule)
-        run: |
-          git submodule update --init --depth 1 relay-pro
-          if [ -n "$RELAY_REF" ]; then
-            git -C relay-pro fetch --depth 1 origin "$RELAY_REF"
-            git -C relay-pro checkout --detach FETCH_HEAD
-          fi
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          cache: npm
-          cache-dependency-path: e2e/package-lock.json
-      - name: Media tools cache (the camera, the stub's compositor, the sinks and ffprobe run on the runner)
-        uses: actions/cache@v4
-        with:
-          path: relay-pro/relay/tools
-          key: tools-${{ runner.os }}-${{ hashFiles('relay-pro/relay/scripts/setup-tools.mjs') }}
-      - name: Media tools
+      - name: Media tools (the camera runs on the runner)
         working-directory: relay-pro/relay
         run: test -x tools/ffmpeg -a -x tools/mediamtx || node scripts/setup-tools.mjs --skip-srtla --skip-cloudflared
-      - uses: docker/setup-buildx-action@v3
-      - name: Which image
-        id: which
+      - name: Room for two images
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL && df -h /
+      - name: The new image, from the run that made it; the published one
         env:
+          GH_TOKEN: ${{ github.token }}
           GIVEN: ${{ inputs.image }}
         run: |
-          if [ -n "$GIVEN" ]; then
-            echo "kind=given" >> "$GITHUB_OUTPUT"; echo "ref=$GIVEN" >> "$GITHUB_OUTPUT"
-          elif [ -f Dockerfile ]; then
-            # L1's combined image (Relay Pro + headless CTD OBS) needs ctd-obs too.
-            echo "kind=max" >> "$GITHUB_OUTPUT"; echo "ref=ctd-live-server-pro:e2e" >> "$GITHUB_OUTPUT"
-          else
-            echo "kind=relay-pro" >> "$GITHUB_OUTPUT"; echo "ref=relay-pro:e2e" >> "$GITHUB_OUTPUT"
-          fi
-      - name: Pull the given image
-        if: steps.which.outputs.kind == 'given'
-        run: docker pull "${{ steps.which.outputs.ref }}"
-      - name: ctd-obs (submodule, for the combined image)
-        if: steps.which.outputs.kind == 'max'
-        run: git submodule update --init --recursive --depth 1 ctd-obs
-      # The runner has ~14 GB free; CTD OBS's build stages need more (the runner dies mid-build otherwise).
-      - name: Free disk space (for the CTD OBS build)
-        if: steps.which.outputs.kind == 'max'
-        run: |
-          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL \
-            /usr/local/share/boost /usr/share/swift
-          sudo docker image prune --all --force >/dev/null
-          df -h /
-      # The root Dockerfile takes ctd-obs's own CTD OBS stage as a named context: docker-bake.hcl wires it (L1).
-      # Reads the Image workflow's layer caches (max-ctd-obs, max-image) rather than keeping a second copy.
-      - name: Build the combined image (docker-bake.hcl, L1)
-        if: steps.which.outputs.kind == 'max'
-        uses: docker/bake-action@59cb1203cd42bcefd40a1b6d73b589e48c86040e # v7.5.0
-        env:
-          TAG: ${{ steps.which.outputs.ref }}
-        with:
-          source: .
-          files: docker-bake.hcl
-          targets: image
-          load: true
-          set: |
-            ctd-obs.cache-from=type=gha,scope=max-ctd-obs
-            image.cache-from=type=gha,scope=max-image
-      - name: Build Relay Pro's image (relay-pro/Dockerfile; no CTD OBS inside until L1's lands)
-        if: steps.which.outputs.kind == 'relay-pro'
-        uses: docker/build-push-action@v6
-        with:
-          context: relay-pro
-          load: true
-          tags: ${{ steps.which.outputs.ref }}
-          cache-from: type=gha,scope=e2e-relay-pro
-          cache-to: type=gha,mode=max,scope=e2e-relay-pro
-      - name: E2E dependencies
+          if [ -n "$GIVEN" ]; then docker pull -q "$GIVEN"; exit; fi # to try the script itself
+          docker pull -q ghcr.io/itslimitlezz/relay-max:sha-c5c1ca8 &
+          gh run download "$FROM_RUN" --repo "$GITHUB_REPOSITORY" --name image --dir "$RUNNER_TEMP/image"
+          zstd -dc "$RUNNER_TEMP/image/image.tar.zst" | docker load
+          wait
+          docker images
+      - run: npm ci
         working-directory: e2e
-        run: npm ci
-      - name: Run
-        id: run
+      - name: Upgrade
         working-directory: e2e
         env:
-          E2E_MODE: image
-          E2E_IMAGE: ${{ steps.which.outputs.ref }}
-          # The size a server without a graphics card starts with, at a frame rate and a preset that are light enough for
-          # the runner's 4 cores (a fresh data dir only; the image's defaults are unchanged)
+          E2E_IMAGE: ${{ inputs.image || 'ctd-live-server-pro:e2e' }}
           CTD_OBS_FRESH_LANDSCAPE: 1280x720
           CTD_OBS_FRESH_VERTICAL: 720x1280
           CTD_OBS_FRESH_FPS: '25'
           CTD_OBS_FRESH_X264_PRESET: superfast
-          E2E_README: ${{ inputs.readme && '1' || '0' }}
-        run: |
-          echo "Image: $E2E_IMAGE (${{ steps.which.outputs.kind }})" | tee -a "$GITHUB_STEP_SUMMARY"
-          node run.mjs
-      - name: Summary
-        if: always()
-        run: cat e2e/artifacts/image/summary.md >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true
+        run: node upgrade.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: e2e-mode2-image
-          path: e2e/artifacts/image
-          retention-days: 14
-          if-no-files-found: warn
-      # Two containers of the image on a network with no way out; nothing is pulled or published. Also after a failed
-      # test above, as long as there is an image: the two say different things.
-      - name: Sealed simulation (sim/, a small picture)
-        id: sim
-        if: ${{ !cancelled() && steps.run.outcome != 'skipped' }}
-        working-directory: sim
-        env:
-          SIM_OBS: '1'
-          SIM_LIGHT: '1'
-        run: ./run-sim.sh "${{ steps.which.outputs.ref }}" 60
-      - name: Sealed simulation, summary
-        if: ${{ !cancelled() && steps.sim.outcome != 'skipped' }}
-        run: |
-          { echo '## Sealed simulation'; echo '```'; cat sim/runs/*/out/report.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v4
-        if: ${{ !cancelled() && steps.sim.outcome != 'skipped' }}
-        with:
-          name: sim-mode2-image
-          path: |
-            sim/runs/*/out
-            sim/runs/*/host
-          retention-days: 14
+          name: upgrade
+          path: e2e/artifacts/upgrade
           if-no-files-found: warn
