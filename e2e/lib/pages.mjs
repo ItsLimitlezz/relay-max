@@ -31,8 +31,11 @@ const read = () =>
     ...[...document.querySelectorAll('[title], [aria-label], [placeholder]')].flatMap((e) => ['title', 'aria-label', 'placeholder'].map((a) => e.getAttribute(a) ?? '')),
   ].join('\n');
 
-/** In the page: how much of a picture is drawn, 0 (all transparent) to 1. */
-const drawnShare = async (src) => {
+/**
+ * In the page: what is in a picture. `drawn`: how much of it, 0 (all transparent) to 1. `flat`: how much of it has the
+ * one colour that most of it has, and which (`#rgb`).
+ */
+const lookAt = async (src) => {
   const img = new Image();
   img.src = src;
   await img.decode();
@@ -40,9 +43,17 @@ const drawnShare = async (src) => {
   const g = canvas.getContext('2d');
   g.drawImage(img, 0, 0);
   const { data } = g.getImageData(0, 0, canvas.width, canvas.height);
+  const all = data.length / 4;
+  const colours = new Map();
   let drawn = 0;
-  for (let i = 3; i < data.length; i += 4) if (data[i] > 16) drawn++;
-  return drawn / (data.length / 4);
+  for (let i = 0; i < data.length; i += 4) {
+    if (data[i + 3] <= 16) continue;
+    drawn++;
+    const colour = ((data[i] >> 4) << 8) | ((data[i + 1] >> 4) << 4) | (data[i + 2] >> 4);
+    colours.set(colour, (colours.get(colour) ?? 0) + 1);
+  }
+  const [colour, most] = [...colours].reduce((a, b) => (b[1] > a[1] ? b : a), [0, 0]);
+  return { drawn: drawn / all, flat: most / all, colour: `#${colour.toString(16).padStart(3, '0')}` };
 };
 
 /** "/studio/#/overlays" → "overlays", "/settings?tab=video" → "settings-video": what its picture is called. */
@@ -123,8 +134,9 @@ export class Pages {
     }
   }
 
-  drawn(dataUrl) {
-    return this.blank.evaluate(drawnShare, dataUrl);
+  /** What is in a picture (a data: address): { drawn, flat, colour }. */
+  look(dataUrl) {
+    return this.blank.evaluate(lookAt, dataUrl);
   }
 
   button(name, within = this.page) {

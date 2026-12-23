@@ -54,23 +54,81 @@ export class Engine {
   async programPicture() {
     return (await this.ask('GetSourceScreenshot', { sourceUuid: (await this.program()).ref.sceneUuid, imageFormat: 'png' })).imageData;
   }
+
+  /** One source of the scene on Program, where and as large as it is there, with nothing else: in a scene made for it, which nobody sees. */
+  async alone(sourceName) {
+    const { ref } = await this.program();
+    const { sceneItemId } = await this.item(sourceName);
+    const { sceneUuid } = await this.ask('CreateScene', { sceneName: `e2e: only ${sourceName}` });
+    try {
+      await this.ask('DuplicateSceneItem', { ...ref, sceneItemId, destinationSceneUuid: sceneUuid });
+      return (await this.ask('GetSourceScreenshot', { sourceUuid: sceneUuid, imageFormat: 'png', imageWidth: 640 })).imageData;
+    } finally {
+      await this.ask('RemoveScene', { sceneUuid });
+    }
+  }
+
+  /** What the viewers get from now on, as fast as CTD OBS draws, small. Call what it returns to stop: it resolves with [{ at, picture }]. */
+  film() {
+    const taken = [];
+    let going = true;
+    const done = (async () => {
+      const one = { requestType: 'GetSourceScreenshot', requestData: { sourceUuid: (await this.program()).ref.sceneUuid, imageFormat: 'png', imageWidth: 160 } };
+      while (going && taken.length < 2000) {
+        const { responses } = await obsSession(this.url, { password: this.password(), requests: Array(10).fill(one) });
+        for (const r of responses) if (r.responseData?.imageData) taken.push({ at: r.at, picture: r.responseData.imageData });
+      }
+    })();
+    return async () => {
+      going = false;
+      await done.catch(() => {}); // it only looks on: the steps themselves say what is wrong
+      return taken;
+    };
+  }
 }
 
 const named = (items) => items.map((i) => `${i.sourceName} (${i.inputKind})`).join(', ') || 'nothing';
 
-/** An overlay draws: CTD OBS says so, and there is something in its picture. Resolves with how much of it is drawn. */
-async function draws({ pages, engine }, sourceName, ms = 60_000) {
+/**
+ * An overlay draws: CTD OBS says so, there is something in its picture, and the rest of it is free for the camera. And
+ * the viewers get it: as it is placed on Program, as much of the picture is drawn. Less, and it is cut off or outside.
+ * Resolves with how much that is. `ms`: how long to wait for each of the three.
+ */
+export async function draws({ pages, engine }, sourceName, { says = 60_000, own: ownMs = 20_000, seen: seenMs = 10_000 } = {}) {
   let said = null;
   await until(async () => {
     said = await engine.ctd('GetOverlayState', { sourceName });
     return said.state === 'drawing';
-  }, ms, `"${sourceName}" to draw`).catch((err) => {
+  }, says, `"${sourceName}" to draw`).catch((err) => {
     throw new Error(`${err.message}; CTD OBS says of it: ${JSON.stringify(said && { ok: said.ok, state: said.state, text: said.text })}`);
   });
-  return until(async () => pages.drawn(await engine.picture(sourceName)), 20_000, `something to see in "${sourceName}" (CTD OBS says it draws, but its picture is empty)`);
+  let own = null;
+  await until(async () => ((own = await pages.look(await engine.picture(sourceName))), own.drawn > 0 && own.drawn < 0.9), ownMs, 'it').catch(() => {
+    throw new Error(`CTD OBS says "${sourceName}" draws, but its picture ${own?.drawn ? `covers everything (mostly ${own.colour})` : 'is empty'}`);
+  });
+  let seen = 0;
+  const same = async () => ((seen = (await pages.look(await engine.alone(sourceName))).drawn), Math.abs(seen - own.drawn) < own.drawn * 0.35);
+  await until(same, seenMs, 'it', 1000).catch(() => {
+    throw new Error(`"${sourceName}" fills ${percent(own.drawn)} of its own picture and ${percent(seen)} of Program: ${seen < own.drawn ? 'it is cut off, or outside the picture' : 'it is larger than the picture'}`);
+  });
+  return seen;
 }
 
 const percent = (share) => `${(share * 100).toFixed(1)} %`;
+
+/** What an overlay going on air did to the camera, in a film of it: were there pictures of one colour from edge to edge? */
+export async function covered(pages, film) {
+  const flat = [];
+  let camera = false;
+  for (const { at, picture } of film) {
+    const { drawn, flat: one, colour } = await pages.look(picture);
+    if (drawn > 0.9 && one <= 0.9) camera = true;
+    else if (drawn > 0.9 && (camera || /^#[ef]{3}$/.test(colour))) flat.push({ at, colour, picture }); // black before the camera came is nothing
+  }
+  if (!flat.length) return `the camera was never covered (${film.length} pictures)`;
+  pages.keep('covered', flat[0].picture);
+  return `the camera was COVERED in ${flat.length} of ${film.length} pictures (${flat[0].colour}, ${flat.at(-1).at - flat[0].at} ms from the first to the last)`;
+}
 
 /** 3g. A new server opens with the guide; at its end the camera and one overlay are in the first scene. */
 export async function guide(show) {
@@ -78,6 +136,7 @@ export async function guide(show) {
   const first = await admin.get('/api/system/first-start');
   if (first.show !== true) throw new Error(`a new server doesn't show its guide: ${JSON.stringify(first)}`);
   await until(async () => (await (await fetch(`${base}/healthz`)).json()).studio === 'running', 60_000, 'the overlays to run');
+  const stop = engine.film();
   await pages.guide({ look: 'Text & Clock', camera });
 
   const items = await engine.items();
@@ -90,7 +149,8 @@ export async function guide(show) {
   if (cameras.length !== 1 || overlays.length !== 1) throw new Error(`the first scene should have the camera and one overlay, each once; it has ${named(items)}`);
   if ((await admin.get('/api/system/first-start')).show !== false) throw new Error('the guide was finished, and would open again');
   show.sources = [cameras[0].sourceName, overlays[0].sourceName];
-  return { summary: `"${(await engine.program()).name}" has ${named(items)}` };
+  await draws(show, overlays[0].sourceName).catch(() => {}); // said in the next step; the film has its first picture
+  return { summary: `"${(await engine.program()).name}" has ${named(items)}; ${await covered(pages, await stop())}` };
 }
 
 /** 3o. The overlay is drawn by CTD OBS's own Overlay source; the Studio hides it, shows it, and makes another one. */
@@ -117,9 +177,11 @@ export async function overlays(show) {
   await pages.button(`Show ${mine.name}`).click();
   await shown(true);
 
+  const stop = engine.film();
   await pages.newOverlay('Diagnostic');
   const second = await until(async () => (await engine.items()).find((i) => i.inputKind === OVERLAY_KIND && i.sourceName !== source), 15_000, 'the second overlay in the scene');
   const secondShare = await drawn(second.sourceName);
+  const film = await covered(pages, await stop());
   show.sources.push(second.sourceName);
   await pages.fullObs(show.sources);
   await pages.at('studio-dock');
@@ -131,7 +193,7 @@ export async function overlays(show) {
   await pages.at('studio-simple');
   await pages.view('Full OBS');
   if (wrong.length) throw new Error(wrong.join('; '));
-  return { summary: `"${source}" draws ${share} of its picture, was hidden and shown from the Studio; "${second.sourceName}", made there, draws ${secondShare}` };
+  return { summary: `"${source}" fills ${share} of Program, was hidden and shown from the Studio; "${second.sourceName}", made there, fills ${secondShare}; ${film}` };
 }
 
 /** 3p. Every page of the menu, the Library and Settings opens; then the Studio stays open for the rest of the run. */
@@ -152,7 +214,7 @@ export async function live({ pages }) {
 /** 7c. CTD OBS was killed and started again: its overlays draw, and the Studio that was open is back by itself. */
 export async function afterCrash(show) {
   const [, ...made] = show.sources;
-  const drawing = await Promise.allSettled(made.map((source) => draws(show, source, 90_000)));
+  const drawing = await Promise.allSettled(made.map((source) => draws(show, source, { says: 90_000 })));
   await show.pages.fullObs(show.sources);
   await show.pages.at('studio-after-crash');
   const wrong = drawing.filter((d) => d.status === 'rejected').map((d) => d.reason.message);
