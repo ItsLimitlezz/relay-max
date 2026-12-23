@@ -65,8 +65,6 @@ jobs:
       image_id: ${{ steps.size.outputs.image_id }}
       obs: ${{ steps.v.outputs.obs }}
       obs_short: ${{ steps.v.outputs.obs_short }}
-      plugin: ${{ steps.v.outputs.plugin }}
-      canvas: ${{ steps.v.outputs.canvas }}
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
@@ -83,8 +81,6 @@ jobs:
             echo "date=$(git log -1 --format=%cI HEAD)"
             echo "obs=$(git -C ctd-obs rev-parse HEAD)"
             echo "obs_short=$(git -C ctd-obs rev-parse --short=7 HEAD)"
-            echo "plugin=$(git -C ctd-obs/plugins/ctd-live-source rev-parse HEAD)"
-            echo "canvas=$(git -C ctd-obs/plugins/ctd-vertical-canvas rev-parse HEAD)"
           } >> "$GITHUB_OUTPUT"
           git submodule status --recursive
 
@@ -128,8 +124,6 @@ jobs:
           SOURCE_DATE_EPOCH: ${{ steps.v.outputs.epoch }}
           CTD_OBS_COMMIT: ${{ steps.v.outputs.obs_short }}
           CTD_OBS_REVISION: ${{ steps.v.outputs.obs }}
-          CTD_OBS_PLUGIN_REVISION: ${{ steps.v.outputs.plugin }}
-          CTD_OBS_CANVAS_REVISION: ${{ steps.v.outputs.canvas }}
         with:
           source: .
           files: docker-bake.hcl
@@ -213,8 +207,6 @@ jobs:
           SOURCE_DATE_EPOCH: ${{ needs.image.outputs.epoch }}
           CTD_OBS_COMMIT: ${{ needs.image.outputs.obs_short }}
           CTD_OBS_REVISION: ${{ needs.image.outputs.obs }}
-          CTD_OBS_PLUGIN_REVISION: ${{ needs.image.outputs.plugin }}
-          CTD_OBS_CANVAS_REVISION: ${{ needs.image.outputs.canvas }}
         with:
           source: .
           files: docker-bake.hcl

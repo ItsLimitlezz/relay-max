@@ -3,7 +3,8 @@
 #   unit          the CTD OBS stub's contract surface + redaction (seconds)
 #   mode 1        Relay Pro from source (the relay-pro submodule) + the CTD OBS stub
 #   mode 2        the same test against the built image: L1's root Dockerfile once it is here,
-#                 relay-pro's own Dockerfile until then, or an image given by hand
+#                 relay-pro's own Dockerfile until then, or an image given by hand; then the sealed
+#                 simulation (sim/README.md) on the same image, with a small picture
 #
 # Test mode only: every restream goes to a local RTMP sink inside the runner; no platform, no audience,
 # no 1935 published (Relay's RTMP port is a random loopback-reachable port on the runner).
@@ -33,6 +34,10 @@ on:
         default: ""
       strict:
         description: "Fail on pending steps (pieces the product doesn't have yet)"
+        type: boolean
+        default: false
+      readme:
+        description: "Mode 2: also take the README's pictures (e2e/README.md)"
         type: boolean
         default: false
 
@@ -202,15 +207,18 @@ jobs:
         working-directory: e2e
         run: npm ci
       - name: Run
+        id: run
         working-directory: e2e
         env:
           E2E_MODE: image
           E2E_IMAGE: ${{ steps.which.outputs.ref }}
-          # A light CTD OBS profile for the 2-core runner (a fresh data dir only; the image's defaults are unchanged)
-          CTD_OBS_FRESH_LANDSCAPE: 960x540
-          CTD_OBS_FRESH_VERTICAL: 540x960
+          # The size a server without a graphics card starts with, at a frame rate and a preset that are light enough for
+          # the runner's 4 cores (a fresh data dir only; the image's defaults are unchanged)
+          CTD_OBS_FRESH_LANDSCAPE: 1280x720
+          CTD_OBS_FRESH_VERTICAL: 720x1280
           CTD_OBS_FRESH_FPS: '25'
           CTD_OBS_FRESH_X264_PRESET: superfast
+          E2E_README: ${{ inputs.readme && '1' || '0' }}
         run: |
           echo "Image: $E2E_IMAGE (${{ steps.which.outputs.kind }})" | tee -a "$GITHUB_STEP_SUMMARY"
           node run.mjs
@@ -222,5 +230,28 @@ jobs:
         with:
           name: e2e-mode2-image
           path: e2e/artifacts/image
+          retention-days: 14
+          if-no-files-found: warn
+      # Two containers of the image on a network with no way out; nothing is pulled or published. Also after a failed
+      # test above, as long as there is an image: the two say different things.
+      - name: Sealed simulation (sim/, a small picture)
+        id: sim
+        if: ${{ !cancelled() && steps.run.outcome != 'skipped' }}
+        working-directory: sim
+        env:
+          SIM_OBS: '1'
+          SIM_LIGHT: '1'
+        run: ./run-sim.sh "${{ steps.which.outputs.ref }}" 60
+      - name: Sealed simulation, summary
+        if: ${{ !cancelled() && steps.sim.outcome != 'skipped' }}
+        run: |
+          { echo '## Sealed simulation'; echo '```'; cat sim/runs/*/out/report.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() && steps.sim.outcome != 'skipped' }}
+        with:
+          name: sim-mode2-image
+          path: |
+            sim/runs/*/out
+            sim/runs/*/host
           retention-days: 14
           if-no-files-found: warn

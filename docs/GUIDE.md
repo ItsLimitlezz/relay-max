@@ -1,16 +1,20 @@
-# CTD Live Server Pro: user guide
+# Relay Max: user guide
 
-CTD Live Server Pro is everything CTD runs a show with, in one server:
+Relay Max is everything CTD runs a show with, in one server:
 
 - **Relay:** streaming to every platform, chat, test mode, reports.
-- **Overlay**, also called the Studio, at `/studio/`: overlays, shows and the Live console.
+- **Overlay:** overlays, shows and the Live console.
 - **CTD OBS:** the OBS 33 fork with the CTD plugin and the vertical canvas.
+
+In the browser it is one app. It opens with the **Studio**: all of OBS, with your overlays, the
+chat, the destinations and the cameras beside it.
 
 It runs on the NAS or on an x86-64 Docker host. It is reached at one address with one sign-in.
 
-**This product is being built.** No image with CTD OBS inside exists yet. Where this guide cannot
-know something before that image exists, it says **to be confirmed on the first Max build** ("Max"
-is the working name of the build).
+**It is being built.** No version has been released. The end-to-end test uses the pages this guide
+names on every change, with the real CTD OBS. Nobody has run a show with them yet. The
+[runbook for the test install](TEST-INSTALL.md) says what has been tried and what is open. Earlier
+names of the product: CTD Live Server Pro (the test install's files still use it) and Relay Pro Max.
 
 Three words used below:
 
@@ -29,7 +33,7 @@ Both are one product. You can change from one to the other **while nothing is li
 | Where CTD OBS runs | On the production computer (Mac or Windows), as today | Inside the server, headless, beside Overlay |
 | Who composites the show | The production computer's CPU and GPU | The server's CPU (software rendering) |
 | How cameras get in | Into the production computer (capture cards, local sources), or as Extra feeds | Over the network only: SRT (8890/udp) or SRTLA bonding (5000/udp) into an **Extra feed**, then into CTD OBS |
-| How it is controlled | CTD OBS's own window, the Live apps and the Producer dock | CTD OBS Web at **`/obs/`** and the Live apps. No window |
+| How it is controlled | CTD OBS's own window, the Live apps and the Producer dock | The **Studio** in the browser (OBS alone is at **`/obs/`**) and the Live apps. No window |
 | Ports on the OBS computer | None: CTD OBS connects out to the server (the uplink) | There is no OBS computer |
 | Good for | Shows with local cameras and an operator at the desk. The most rendering power | Remote shows: phones and cameras anywhere, the operator on a laptop or phone, nothing left running at home |
 | Default | How Relay Pro works. In Relay Max it is what is left when the server is started with `RELAY_PRO_OBS=0` | **On in Relay Max**, from the first start. There is no switch for it (see It is on, below) |
@@ -71,7 +75,8 @@ its two finished pictures into them. Never send a camera into them.
 
 A camera goes into an **Extra feed** (a guest feed):
 
-1. On the dashboard, in the **Extra feeds** card, add a feed and press **Copy ingest details**.
+1. In the Studio, in the dock at the right, under **Cameras**: press **+ Camera**, give it a name,
+   then press **Copy ingest details** on it. (The Status page calls it an Extra feed.)
 2. Give the details to the camera or phone. The SRT address has a stream id of the form
    `publish:guest/<slot>`. Keep SRT encryption on. The details hold a key: share them privately.
 3. A profile has up to 4 Extra feeds.
@@ -83,37 +88,63 @@ Two things not to do in server mode:
 - Do not route an Extra feed straight into the profile's Landscape or Vertical input. That goes
   around CTD OBS.
 
+### Overlays in the picture
+
+In OBS an overlay is a source of its own kind, called **Overlay**. It knows which overlay it shows, so
+there is no address to copy. There are two ways to put one in the picture:
+
+- **In the Studio, in the dock at the right, under Overlays:** **+ Overlay from a template** makes one
+  and shows it. **Show** puts one on air and **Hide** takes it off.
+- **In OBS, under Sources:** press **+**, then **Overlay**, then its name. It goes on top of the scene.
+  You can move it, change its size or hide it there, like any other source.
+
+A new one fits the picture. What you change on the overlay's own page shows in every scene it is in,
+at once. If the overlay is deleted, its source says **Deleted**.
+
 ### What happens then
 
 1. **CTD OBS takes the Extra feeds** over loopback inside the server (CTD Relay Feed sources) and
    composites two canvases: **landscape** and **vertical**. Nobody marks the profile's inputs as
-   fed: the Switcher feeds them, and each input's card says so. What the first start puts in the
-   scenes: to be confirmed on the first Max build.
+   fed: OBS feeds them, and each input's card on the Status page says so.
+   - The first start makes a scene for each Extra feed there is: **Camera 1**, **Camera 2** and so
+     on. With more than one there is also **Wide**, which shows all of them.
+   - With no Extra feed yet it makes **Camera 1** alone. That one waits, and takes the first Extra
+     feed you add by itself (not while you are live or recording).
+   - A camera you add later goes into the scene on Preview with **Add to scene**.
 2. **Its two outputs go back into Relay** over loopback, into the profile's Landscape and Vertical
    inputs. Relay restreams them the way it restreams a desktop CTD OBS: destinations, test mode,
    alerts, reports and chat work as before. **CTD OBS never streams to a platform itself.**
 3. **You control it** in two ways:
-   - **CTD OBS Web** at `https://<your server>/obs/` (for example `https://relay.example.com/obs/`).
-     It is behind the server's sign-in. There is no second sign-in. What the page offers: to be
-     confirmed on the first Max build.
+   - **The Studio**, the first page at `https://<your server>/`. It has all of OBS: Preview and
+     Program, scenes, sources, the audio mixer, transitions and the vertical canvas. Above it are
+     **Test mode**, **Go live** and **Record**. In the dock beside it are your overlays, the chat,
+     the destinations and the cameras. **Simple view** leaves only what it takes to run a show, and
+     is what a phone starts with. OBS alone is at `/obs/`. Both are behind the server's sign-in;
+     there is no second one.
    - **The Live apps.** They reach CTD OBS's obs-websocket through the Live apps' socket on the
      server. They see no difference from a desktop CTD OBS. obs-websocket itself is never open to
      the network. It is not what `/obs/` is: `/obs/` is CTD OBS Web.
 
-The Live console is not part of this. It is the Studio's, at `/studio/`.
+The Live console is not part of this. It is a show's Live page, under **Shows** in the menu.
 
 ### Going live
 
-With CTD OBS on, **auto go-live** is to be **off** by default for a profile that CTD OBS feeds. CTD
-OBS sends its pictures as soon as it runs, so with auto go-live on a show would start by itself.
-This default is being built: to be confirmed on the first Max build. Until then, check **Auto
-go-live** on the dashboard before you turn server mode on.
+**Go live** is in the Studio's bar. **Auto go-live** is **off** by default for the profile CTD OBS
+feeds: CTD OBS sends its pictures as soon as it runs, so with auto go-live on a show would start by
+itself. The switch is on the **Status** page (press the stream's status in the header). Relay asks
+before it turns it on.
 
 ### If CTD OBS stops during a show
 
 **In server mode CTD OBS is the feed.** If it stops, the picture stops.
 
 - The server starts it again by itself: after 1 second, then 2, 4, 8 and 16, and 30 at most.
+- **After one crash the show goes on by itself.** Until then viewers get no new picture: for 7 to 8
+  seconds on landscape and 10 to 11 on vertical. (Measured in the end-to-end test, without a graphics
+  card. Relay makes the vertical picture from the landscape one there, so it comes later.)
+- It comes back as you left it: the scene on Program, what is hidden or moved, volumes, filters.
+  CTD OBS writes a change down 3 seconds after the last one, and every 10 seconds while you keep
+  changing things, so only the last seconds before a crash can be missing.
 - Relay waits for the picture for the **disconnect grace**: 15 seconds by default (Settings →
   General → Disconnect grace).
 - If the picture is not back in that time, **Relay ends the stream on every platform.**
@@ -131,7 +162,7 @@ What a stop of CTD OBS does not do: it does not stop Relay, Overlay or the serve
 | Signed out, a page load | A redirect to `/login?next=/obs/…` |
 | Signed out, anything else | `401` |
 | CTD OBS is switched off | `503` with the code `obs_disabled`. In a browser: Relay's own page, "Video is switched off" |
-| CTD OBS is on but not answering (starting, restarting, stopped) | `502` with the code `obs_unavailable`. In a browser: Relay's own page, "Video is starting", "Video is not answering" (it runs but its health check gets no answer) or "Video is not running", with **Restart video** for an admin; it opens the Switcher by itself once video runs. A script (`curl`) gets the code as JSON |
+| CTD OBS is on but not answering (starting, restarting, stopped) | `502` with the code `obs_unavailable`. In a browser: Relay's own page, "Video is starting", "Video is not answering" (it runs but its health check gets no answer) or "Video is not running", with **Restart video** for an admin; it opens OBS by itself once video runs. A script (`curl`) gets the code as JSON |
 
 ### Stopping the server
 
@@ -149,7 +180,10 @@ In the server's data directory (`DATA_DIR`, `/data` in the container):
 | `obs-config/` | Relay's secret files for CTD OBS: the obs-websocket password (`ws-password`), the identity key (`relay-identity.key`) and, later, the built-in token (`relay-internal.token`) | The app's user only (0700) |
 
 Both are backed up with the rest of the dataset. Treat `obs-config/` like `master.key`: never copy
-it into a ticket or a chat. Turning server mode off stops CTD OBS and keeps both folders for next
+it into a ticket or a chat. The same goes for the folder `plugin_config/obs-browser` inside `obs/`:
+CTD OBS draws your overlays with a browser, and that browser remembers the addresses it opened, with
+the overlays' keys in them. Leave it out of anything you send to somebody. A new key for an overlay
+makes the old address useless. Turning server mode off stops CTD OBS and keeps both folders for next
 time.
 
 ### What it needs
@@ -170,8 +204,8 @@ over the network.
 ## Both at once
 
 The plan allows server mode and a desktop CTD OBS on the same show, with the desktop as the backup.
-How you choose which one is on air is not built yet: to be confirmed on the first Max build.
-Automatic failover between them is a later phase.
+How you choose which one is on air is not built yet. Automatic failover between them is a later
+phase.
 
 ## Which one to use
 

@@ -1,6 +1,6 @@
 # Test install: runbook
 
-A **test** install of CTD Live Server Pro: CTD OBS and Relay Pro (Relay + Overlay) in one image,
+A **test** install of Relay Max: CTD OBS and Relay Pro (Relay + Overlay) in one image,
 with CTD OBS running inside the server (server mode). This page is for the person running the test.
 
 There are two places to run it. From step 3 on the steps are the same.
@@ -22,6 +22,12 @@ runbook never opens it, never reads it and never changes it.
 - The first run of this runbook was on `sha-51515a5`, on a plain Docker host (A), on 22 December
   2026. The sealed simulation passed on it with `SIM_OBS=1`. What that run found is written in
   the steps below and [at the end](#what-the-first-max-build-showed).
+- **The pages have changed since that run.** Relay Max opens with the **Studio** now: OBS, your
+  overlays, the chat, the destinations and the cameras on one screen. It has no dashboard any more.
+  Steps 3 to 6 are written from the source of the two pinned commits. The end-to-end test presses
+  the main buttons of these pages for every change (the set-up guide, OBS in the Studio, an overlay
+  on air), but on GitHub's machine. **Nobody has gone through the steps on a test install yet.**
+  Where a page and a step differ, write down both.
 - Relay Pro's own test builds are `:max-stub-sha-<short>`. They carry a **stand-in** for CTD OBS,
   not CTD OBS. This runbook is not for them: a stand-in build can never be called ready with it.
 - Never `:latest`, for either.
@@ -43,9 +49,15 @@ first test machine (A) is right for it. It is never run on the NAS.
 
 How to run it: step 1 below. It passes only when it prints `RESULT: PASS`.
 
-What it does not prove yet: that the picture going out is the one CTD OBS made. In the simulation
-the two feeds still come from a simulated OBS. Step 5 of this runbook checks that part on the test
-install. See [`sim/README.md`](../sim/README.md), "Not covered".
+GitHub runs it for every change too, right after the end-to-end test and on the same image, with a
+smaller picture (`SIM_LIGHT=1`). That finds what is broken before a person starts. It does not
+replace step 1, which has the picture size of a show.
+
+What it does not prove: the pages. It works the server through its API, so nobody presses a button,
+and there is no overlay in its scene. The end-to-end test does that in a browser, with the real CTD
+OBS ([`e2e/README.md`](../e2e/README.md), steps 3g to 4p and 7c), and keeps a picture of every page.
+Steps 3 to 5 of this runbook check them on the test install.
+See [`sim/README.md`](../sim/README.md), "Not covered".
 
 ## Rules for the run
 
@@ -223,15 +235,30 @@ used nowhere else. It is not prod's user.
 **Never paste the setup code anywhere** but that page. Not in a ticket, not in a chat, not in your
 notes.
 
-Straight after the first sign-in, on the dashboard:
+After the first sign-in the set-up guide opens, **Set up your show**. Leave it for a moment: first
+make sure that nothing can go out. Press the stream's status (**Offline**) in the header. That
+opens the **Status** page. There:
 
 1. **Auto go-live** must be **off**. CTD OBS sends its pictures into the profile as soon as it
    runs, and a show must not start by itself. It is off by default (seen on `sha-51515a5`). If it
    is on, turn it off, end the session if one started, and write it down as a failure of the
    default.
-2. Turn **Test mode** on (it can only change while offline) and check the **TEST** badge. Leave it
-   on for as long as the test install exists.
+2. Turn **Test mode** on (it can only change while offline) and check the **TEST MODE** badge in
+   the header. Leave it on for as long as the test install exists.
 3. Add no account and no destination. Never press **Go live**.
+
+Then press **Studio** in the menu. The guide is there again. Go through it:
+
+| The guide asks | What to do |
+| --- | --- |
+| **Choose a look** | Choose a template, or **None**. Then **Next** |
+| **Add a camera** | Name it `test camera` and press **Add camera**. It says "Waiting for the camera…" and shows the camera's details. Leave them: step 5 copies them. Then **Next** |
+| **Where does the show go?** | **Skip this step**. A test install never has a destination |
+| **That's everything** | **Open the Studio** |
+
+If the last step fails, press **Try again** once. If it fails again, press **Open the Studio without
+it** and write down what it said. The guide opens by itself on a new install only. To see it again:
+**Settings › General**, **Open the set-up guide**.
 
 ## 4. Check `/healthz`, CTD OBS and `/obs/`
 
@@ -261,12 +288,26 @@ of:
 
 `"ok":true` says only that Relay answers. It stays true whatever CTD OBS does.
 
-Then, signed in, open **`$TEST/obs/`** in the browser (the menu's **Switcher**). CTD OBS Web loads,
+Then, signed in, open **`$TEST/obs/`** in the browser. OBS's own page loads under Relay Max's menu,
 with no second sign-in. It shows Preview and Program, scenes, sources, the audio mixer and
-transitions. The first start makes one scene, **Camera 1**, with one camera source in it that has
-no feed chosen yet: the picture says "Waiting for a camera". In Relay itself the state of CTD OBS is the **Video** chip in the header; its fps,
-CPU and logs are in **Settings › Health and logs**, and its settings in **Settings › Video**. The
-dashboard has no card for it: the Landscape and Vertical feed cards say "From the Switcher.".
+transitions. The first start makes one scene, **Camera 1**. With no camera added its picture says
+"Waiting for a camera". With one that does not send yet it is a card with the camera's name that says
+the feed is offline.
+
+Now press **Studio** in the menu. It is the same OBS, with two things of Relay's around it:
+
+- **A bar above it:** the stream's status, **Test mode**, **Go live** (never press it here),
+  **Record**, and **Full OBS** or **Simple view**. Full OBS is what opens first.
+- **A dock at the right:** **Overlays**, **Chat** and **Going to**, with **Cameras** under them. On a
+  window narrower than 1600 pixels it starts closed, as a strip at the right edge. Press the strip
+  to open it.
+
+There must be one menu and one header on the page, not OBS's own a second time.
+
+The state of CTD OBS is the **Video** chip in the header. Its fps, CPU and logs are in **Settings ›
+Health and logs**, and its settings in **Settings › Video**. On the **Status** page the Landscape
+feed card says "From OBS.". Without a graphics card the Vertical one says "Made by Relay from the
+landscape picture (no graphics card).".
 
 ```sh
 # Paste block 4b: signed out, /obs/ must not load.
@@ -283,9 +324,11 @@ Expected: `401`, `302`, a `location:` that starts with `/login?next=`, and `401`
 
 **The camera never goes into the profile's Landscape or Vertical input.** In server mode those two
 inputs are CTD OBS's **outputs**: CTD OBS sends its two finished pictures into them. A camera goes
-into an **Extra feed** (a guest feed). CTD OBS takes it from there.
+into an **Extra feed** (a guest feed). CTD OBS takes it from there. The Studio calls it a
+**camera**, the Status page an **Extra feed**: it is the same thing.
 
-1. On the dashboard, in the **Extra feeds** card: **Add extra feed**, name it `test camera`.
+1. In the Studio, in the dock, under **Cameras**: `test camera` is there if you added it in the
+   set-up guide. If not, press **+ Camera**, name it `test camera` and press **Add camera**.
 2. Press **Copy ingest details** on it. The clipboard now holds several lines, with the feed's key
    and the SRT passphrase in them. Paste them into paste block 5 when it asks, and nowhere else.
    The block picks the SRT address out by itself. Its stream id has the form
@@ -293,8 +336,8 @@ into an **Extra feed** (a guest feed). CTD OBS takes it from there.
 3. The host in that address is the one you opened the web UI with (or **Settings → General →
    Ingest host**, when set). It must be reachable from the machine that sends the camera. The port
    is **31890**. With A and the loopback ports, send the camera from the Docker host itself.
-4. **Do not route the Extra feed into the profile** (the Extra feed's routing can send it straight
-   into Landscape or Vertical). That would go around CTD OBS.
+4. **Do not route the Extra feed into the profile** (on the Status page, the Extra feed's routing
+   can send it straight into Landscape or Vertical). That would go around CTD OBS.
 
 ```sh
 # Paste block 5: a stand-in camera (960x540, 30 fps, a tone) into the Extra feed. Ctrl-C stops it.
@@ -330,23 +373,25 @@ into a ticket: it can hold the address.
 The camera is **960×540** on purpose. No canvas of CTD OBS has that size, so a camera picture that
 went around CTD OBS is easy to tell.
 
-5. In `$TEST/obs/`, the Extra feed must be a source in the scene, on both canvases. Whether the
-   first start already puts it there, or you add a **CTD Relay Feed** source yourself: to be
-   confirmed on the first Max build. Write down what you had to do. (Nobody marks the profile's
-   inputs: the Switcher feeds them.)
+5. The camera must be in the scene **Camera 1**. The first Extra feed goes into it by itself, a
+   second or two after it was added (not while the profile is live or recording). With a graphics
+   card the vertical canvas has its own Camera 1 with the same camera. If the camera is online and
+   the picture still says "Waiting for a camera", press **Add to scene** on it in the dock, and
+   write down that you had to. (Nobody marks the profile's inputs: OBS feeds them.)
 
 Then check, with the camera running:
 
 | # | Check | Pass | Fail |
 | --- | --- | --- | --- |
-| 5.1 | **Extra feeds** card, `test camera` | Online, `960×540` | Offline: the camera did not arrive |
-| 5.2 | The **Landscape** and **Vertical** feed cards | Both **Online** | One is Offline: CTD OBS is not sending it |
+| 5.1 | The Studio's dock, **Cameras**, `test camera` | Online, `960×540` | Offline: the camera did not arrive |
+| 5.2 | On the **Status** page (the stream's status in the header), the **Landscape** and **Vertical** feed cards | Both **Online** | One is Offline: CTD OBS is not sending it |
 | 5.3 | **Resolution** on those two cards | The size of CTD OBS's canvases. `1280×720` for Landscape and `720×1280` for Vertical, at 30 fps (seen on `sha-51515a5`; without a GPU the vertical canvas is off and Relay makes Vertical from Landscape) | `960×540` on either card. **That is the bare test camera, and CTD OBS did nothing** |
 | 5.4 | The badge **Source: extra feed …** on those two cards | Not there | There: the Extra feed is routed straight into the input, around CTD OBS |
 | 5.5 | Stop the camera (Ctrl-C) for 30 seconds | `test camera` goes Offline. Landscape and Vertical **stay Online**: CTD OBS keeps sending its canvases | Landscape or Vertical goes Offline with the camera: their picture was the camera's own |
 | 5.6 | Start the camera again: type `send_camera` and paste the ingest details once more. Then **Watch** on Landscape and on Vertical | CTD OBS's scene with the test pattern in it. Vertical is upright, taller than wide | A picture with no camera in it, or a Vertical that is a wide picture |
 | 5.7 | CTD OBS's own numbers (fps, CPU, skipped frames), in **Settings › Health and logs** (the Video card) | fps steady, skipped frames not climbing | fps falling or skipped frames climbing: write the numbers down |
-| 5.8 | **Record** on the dashboard. Wait 20 seconds, then stop it: press the button, and press it again when it says to tap again. Then open **Recordings** in the account menu (top right) | The session stays **Offline**. The recording is in the list with its length and size, and **plays or downloads** | No recording in the list; one of 0 bytes or with no length; one that still says it is recording a minute after Stop; a session that started |
+| 5.8 | **Record** in the Studio's bar. Wait 20 seconds, then **Stop recording**, and press it again when it says **Tap again to stop recording**. Then open **Recordings** beside it (also in the menu: **Library**, **Recordings**) | The session stays **Offline**. The recording is in the list with its length and size, and **plays or downloads** | No recording in the list; one of 0 bytes or with no length; one that still says it is recording a minute after Stop; a session that started |
+| 5.9 | **An overlay.** The Studio's dock, **Overlays**, **+ Overlay from a template**: choose one, press **Make it and show it**. (One you chose in the set-up guide is in the list already.) Then **Hide**, then **Show** | The list says **On air** and the overlay is drawn over the camera, in Program and in **Watch** on Landscape. **Hide** takes it away and **Show** brings it back | **Can't draw** or **Not drawing** in the list; a black or grey box over the camera; one that stays after Hide. Write down which |
 
 5.3, 5.4 and 5.5 are the checks that fail when the picture is only the bare test pattern. All
 three must pass.
@@ -356,7 +401,7 @@ three must pass.
 **The test install never goes live.** It has no destination and no account, so there is nothing to
 go live to. Do not add one "just to see".
 
-1. On the dashboard, check that the profile is **Offline**, and that it stayed Offline through
+1. In the header, the stream's status must be **Offline**, and it must have stayed Offline through
    step 5 (Test mode on, Auto go-live off: step 3).
 2. Take the answer from step 1: the sealed simulation's `RESULT: PASS` for this same tag. In it,
    two destinations reach "live" and its fake platform receives the right picture and sound.
@@ -377,6 +422,67 @@ is sealed. On the test install Test mode stays **on**, and **Go live** is never 
 
 No address, key, code or SRT address in the notes.
 
+## Later: a newer image on the same test install
+
+Nothing has to be set up again. The new image starts on the data the one before left: users, cameras
+and their addresses, API keys, settings, overlays, and everything in CTD OBS (scenes, sources, places,
+volumes, filters). The set-up guide stays closed.
+
+Before: step 1 with the **new** tag in `SHORT` (`RESULT: PASS`, or stop here). The stream is
+**Offline**, and nothing is being recorded.
+
+**A, the Docker host.** Paste block 0 first, with the new tag.
+
+```sh
+# Paste block U: gets the new image, stops the test, keeps a copy of its data, starts the new image on it.
+filled "$SHORT" && cd ~/ctd-live-server-pro-test \
+  && { [ ! -e "data-before-${SHORT}" ] || ! echo "Updated to this image before. Nothing was done."; } \
+  && docker pull -q "$IMAGE" && {
+  docker compose -p ctd-live-server-pro-test stop          # up to 60 s: CTD OBS saves and quits
+  sudo cp -a data "data-before-${SHORT}"                   # the way back
+  cp compose.yaml "compose-before-${SHORT}.yaml"
+  sed -i -E "s#(image: .*relay-max:sha-)[0-9a-f]{7}#\1${SHORT}#" compose.yaml
+  docker compose -p ctd-live-server-pro-test up -d
+}
+```
+
+**B, TrueNAS.** **Apps → `ctd-live-server-pro-test` → Stop**. **Datasets** → the `-test` dataset →
+**Take Snapshot**. Then **Apps** → the test app → **Edit**: change the tag in the `image:` line and
+nothing else. **Save**.
+
+Then check:
+
+1. The usual user signs in, and the Studio opens, not the guide.
+2. Scenes, sources, and what was moved, hidden or turned down are as they were. The camera comes back
+   by itself: its address is the same.
+3. The stream is **Offline** and stays so.
+
+**An overlay that was put into OBS by hand**, as a browser source with a copied address, goes on as it
+was. In the Studio's **Overlays** tab it is called **Added by hand**. **Show** puts Relay's own in its
+place and hides that one, which can then be deleted in OBS.
+
+**Going back** is the image from before with the copy from before. What was changed since is lost.
+
+```sh
+# Paste block U-back (A): with the same SHORT as in block U.
+filled "$SHORT" && cd ~/ctd-live-server-pro-test && [ -d "data-before-${SHORT}" ] && {
+  docker compose -p ctd-live-server-pro-test down
+  sudo mv data "data-after-${SHORT}" && sudo mv "data-before-${SHORT}" data
+  mv "compose-before-${SHORT}.yaml" compose.yaml
+  docker compose -p ctd-live-server-pro-test up -d
+}
+```
+
+On TrueNAS: **Stop**, roll the `-test` dataset back to the snapshot, put the old tag back.
+
+**What was tried** (December 2026, on a machine without a graphics card, not on the NAS): the image
+`sha-c5c1ca8` with a camera, a second scene, a destination, an API key and an overlay added by hand, then
+a newer image on its data, then `sha-c5c1ca8` again. All of it was there both times, and no show started.
+CTD OBS ran again about 3 seconds after the start. Going back was tried on the data the newer one had
+used, not on the copy. Two things are missing then: the CTD OBS of `sha-c5c1ca8` doesn't draw an overlay
+added in the newer one, because it doesn't know that kind of source yet, and **Reports** is off, because
+the newer one has changed the reports' tables. The copy from before has neither problem.
+
 ## 7. Take it away
 
 Any time, for any reason: a failure, a show about to start, or the test is done.
@@ -388,7 +494,8 @@ Any time, for any reason: a failure, a show about to start, or the test is done.
 cd ~/ctd-live-server-pro-test && docker compose -p ctd-live-server-pro-test down
 cd ~
 sudo rm -rf ~/ctd-live-server-pro-test/data      # read the path twice before you press Enter
-rm ~/ctd-live-server-pro-test/compose.yaml && rmdir ~/ctd-live-server-pro-test
+sudo rm -rf ~/ctd-live-server-pro-test/data-before-* ~/ctd-live-server-pro-test/data-after-*   # if it was updated
+rm ~/ctd-live-server-pro-test/compose*.yaml && rmdir ~/ctd-live-server-pro-test
 ```
 
 `docker compose down` waits up to 60 seconds for CTD OBS to quit. `docker image rm "$IMAGE"` frees
@@ -423,15 +530,17 @@ curl -sk -o /dev/null --max-time 5 -w 'test port: %{http_code} (expect 000)\n' "
 | B: the test app stays **Deploying**, with an image pull error | The tag does not exist yet. Ask Lester for the published tag |
 | `obs` is `restarting` or `stopped` again and again | Collect the log (the lines with `"mod":"obs"`). Look for `Illegal instruction` in it. On A, `sudo dmesg \| grep -iE 'out of memory\|oom-kill'` says whether it ran out of memory. Report what you find. On B, raise a limit only if prod has headroom |
 | `/obs/` shows "Video is switched off" (with `curl`: `503`, the code `obs_disabled`) | CTD OBS is switched off: `RELAY_PRO_OBS` is `"0"` in the file you installed. It must be `"1"` |
-| `/obs/` shows "Video is starting", "Video is not answering" or "Video is not running" (with `curl`: `502`, the code `obs_unavailable`) | CTD OBS is on but not answering (starting or restarting; running but silent; stopped). The page says why in words and opens the Switcher by itself once video runs. Look at `obs` in `/healthz` |
+| `/obs/` shows "Video is starting", "Video is not answering" or "Video is not running" (with `curl`: `502`, the code `obs_unavailable`) | CTD OBS is on but not answering (starting or restarting; running but silent; stopped). The page says why in words and opens OBS by itself once video runs. The Studio says the same in OBS's place. Look at `obs` in `/healthz` |
 | FFmpeg: `Connection setup failure` | The host in the address cannot be reached from this machine, or the port is not published to it. See step 5, point 3 |
 | Paste block 5 says "Nothing sent" | What was pasted holds no SRT address of an Extra feed on port 31890. Press **Copy ingest details** on the Extra feed again (not on the profile's own feeds), and check that `SRT_PORT` is 31890 in the file you installed |
+| The Studio's picture says "Waiting for a camera" while `test camera` is Online | The camera is not in the scene. Press **Add to scene** on it in the dock (step 5, point 5), and write it down |
 | Check 5.3 shows `960×540` on Landscape or Vertical | The camera is going around CTD OBS. Remove any routing on the Extra feed (5.4). If there is none, it is a failure of the build: report it |
 | B: prod looks different in any way on the Apps page | Stop the test app (step 7) and tell Lester. The test must never change prod |
 
 ## What the first Max build showed
 
-Seen on `sha-51515a5` on 22 December 2026, on a plain Docker host with no GPU.
+Seen on `sha-51515a5` on 22 December 2026, on a plain Docker host with no GPU. The page names are
+that build's: its "Switcher" is called OBS now, and its dashboard is the Status page.
 
 - There is no switch for CTD OBS. Relay Max runs it always; its settings are in
   **Settings › Video**. Only `RELAY_PRO_OBS=0` runs a server without it.
@@ -439,8 +548,9 @@ Seen on `sha-51515a5` on 22 December 2026, on a plain Docker host with no GPU.
   say "From the Switcher.", and the numbers are in **Settings › Health and logs**.
 - Nobody marks anything. The Switcher feeds the profile's inputs; the web UI has no link or unlink.
 - `/obs/` is the Switcher: Preview and Program, scenes, sources, the audio mixer and transitions.
-- The first start makes one scene, **Camera 1**, with one camera source and no feed chosen. An
-  Extra feed is not in it until someone chooses it.
+- The first start makes one scene, **Camera 1**, and puts the profile's Extra feed into it by
+  itself: CTD OBS's log has it at its first start. (This page said until 23 December that someone
+  has to choose the feed. That was wrong.)
 - Auto go-live is off by default.
 - The canvas is 1280×720 at 30 fps. Without a GPU the vertical canvas is off, and Relay makes the
   720×1280 Vertical picture from Landscape.
@@ -451,15 +561,17 @@ Seen on `sha-51515a5` on 22 December 2026, on a plain Docker host with no GPU.
 
 ## Still open
 
-- **How a person chooses the Extra feed for the camera source in the Switcher page.** The first
-  run set it from a script, not by hand. Write down where you found it, or that you could not.
-- **An overlay cannot be shown in the Switcher yet.** The overlay address the web UI gives does not
-  draw as a browser source inside the server. Do not count it as a failure of the install; it is
-  being fixed in Relay Pro.
-- **A recording that stayed at 0 bytes and never stopped** was seen once on the first run, with the
-  data folder on a network share (NFS). Two later recordings on the same share were fine, so the
-  cause is not known. If you see it, write down where the data folder is and what
-  `/api/system/recordings` shows, then restart the app.
+- **Nobody has used the new pages on a test install.** The Studio, the set-up guide and OBS inside
+  the Studio are gone through by the end-to-end test only, in a browser on GitHub's machine: one
+  camera, plain http, no graphics card. Steps 3 to 6 are the first real use.
+- **Overlays in the picture.** The overlay address on an overlay's own page did not draw inside the
+  server on the first run. The Studio puts an overlay into the scene another way since then: as CTD
+  OBS's own **Overlay** source. The end-to-end test sees it draw. On a test install: check 5.9.
+- **A recording that stayed at 0 bytes and never stopped** was seen once on the first run. The cause
+  is found and fixed in CTD OBS: on a server without a graphics card and with too much to do, drawing
+  took all the time and the sound never came, so nothing was written and Stop waited for ever. Stop
+  now always ends, at the latest 30 seconds after it was pressed. The disk had nothing to do with it.
+  Check 5.8 and the simulation's `record` test look for it.
 - **`kernel bad events` at the end of the simulation counts the whole machine**, not only the run.
   A number above 0 is a failure only if `dmesg` shows an event from the time of the run.
 - The CPU and memory limits and the canvas sizes are starting values, to be confirmed by the

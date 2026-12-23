@@ -948,7 +948,7 @@ test('obs-restart-count', 'Restart CTD OBS: the restart is counted, it is not a 
 });
 
 if (OBS_ON) {
-  // Record on the dashboard: CTD OBS records what it sends into its own folder under /data. A recording that
+  // Record in the Studio: CTD OBS records what it sends into its own folder under /data. A recording that
   // stayed at 0 bytes and never stopped, with nothing said on the page, was seen once: so the file must grow.
   test('record', 'Record makes a file that grows, stops when told, downloads and can be deleted', async () => {
     if (!serverObs()) skip('CTD OBS is not on in this server (SIM_OBS=1 on a Max image)');
@@ -1077,8 +1077,10 @@ test('pull-link', 'Pull link: read a feed back over RTMP and SRT; wrong and revo
   const info = await ok('PUT', path, { enabled: true });
   need(info?.enabled && info.url, 'the pull link did not turn on');
   const isVideo = (s) => s.codec_type === 'video';
+  // As wide as the input is: CTD OBS in the server may draw another size than the simulated OBS (SIM_LIGHT=1).
+  const sent = ((await session()).feeds ?? []).find((f) => f.feed === 'landscape')?.video?.width ?? FEEDS.landscape.w;
   const viaRtmp = await probe(toRelay(info.url));
-  need(viaRtmp.some((s) => isVideo(s) && s.width === 1280), `RTMP read gave ${describe(viaRtmp)}`);
+  need(viaRtmp.some((s) => isVideo(s) && s.width === sent), `RTMP read gave ${describe(viaRtmp)}; the input is ${sent} wide`);
   let srtText = 'no SRT address offered';
   if (info.srtUrl) {
     const viaSrt = await probe(toRelay(info.srtUrl));

@@ -7,6 +7,7 @@
 #       (a stand-in image only: as on a server without a graphics card, Relay makes the vertical input)
 #   SIM_OBS=1 SIM_CAMERA=cam720 ./run-sim.sh <max image> 300      (a 720p30 camera in CTD OBS's scene during the soak)
 #   SIM_OBS=1 SIM_CAMERA=cam1080 ./run-sim.sh <max image> 300     (the same with a 1080p30 camera)
+#   SIM_OBS=1 SIM_LIGHT=1 ./run-sim.sh <max image> 60      (a smaller picture in CTD OBS: for a machine with 4 cores)
 #
 # Every run gets its own folder under runs/<time>/ : a fresh data folder, a throwaway admin made up
 # here (mode 0600 in runs/<time>/secrets, never printed), the report and the cleaned server log.
@@ -29,6 +30,12 @@ esac
 if [ -n "$CAM_SIZE" ] && [ -z "${SIM_OBS:-}" ]; then
   echo "SIM_CAMERA needs SIM_OBS=1: the camera goes into CTD OBS's scene"
   exit 2
+fi
+# A smaller picture for a small machine. Not 960x540: that is the size of the simulated guest, and one check tells the
+# two apart by it.
+if [ -n "${SIM_LIGHT:-}" ]; then
+  export CTD_OBS_FRESH_LANDSCAPE=1024x576 CTD_OBS_FRESH_VERTICAL=576x1024 CTD_OBS_FRESH_X264_PRESET=superfast
+  export SIM_OBS_MIN_FPS="${SIM_OBS_MIN_FPS:-20}"
 fi
 STAMP="$(date -u +%Y%m%d-%H%M%S)"
 RUN="$PWD/runs/$STAMP"
@@ -69,6 +76,7 @@ mask() { sed -E 's/"setupCode":"[^"]*"/"setupCode":"<hidden>"/g; s/[A-Z0-9]{4}-[
 
 echo "image: $IMG"
 echo "run:   runs/$STAMP"
+[ -n "${SIM_LIGHT:-}" ] && echo "light: CTD OBS draws $CTD_OBS_FRESH_LANDSCAPE, at $SIM_OBS_MIN_FPS fps or more"
 dc --profile tools down -t 10 >/dev/null 2>&1
 if [ -n "${SIM_CAMERA:-}" ]; then
   # The camera: 20 s at its size (1280x720 or 1920x1080) and 30 fps with noise in it, H.264 at about 4 or 6 Mbps, made

@@ -7,7 +7,7 @@
 > yet, so parts of this page cannot be written. What is missing is listed
 > [at the end](#still-missing).
 
-CTD Live Server Pro is one image that holds several programs. They run as separate processes and
+Relay Max is one image that holds several programs. They run as separate processes and
 talk over sockets, HTTP and pipes on loopback (inside the server). Relay supervises Overlay and CTD
 OBS as child processes. It runs MediaMTX, FFmpeg, srtla_rec and cloudflared the same way.
 

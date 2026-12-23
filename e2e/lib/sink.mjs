@@ -24,15 +24,37 @@ export class RtmpSink {
     return path.join(this.dir, `${this.name}-${n}.ts`);
   }
 
-  get files() {
-    const out = [];
-    for (let i = 1; i <= this.n; i++) if (fs.existsSync(this.file(i))) out.push(this.file(i));
-    return out;
+  /** Bytes in every file so far (grows while Relay pushes). `after`: only of the connections that came after that one. */
+  bytes(after = 0) {
+    let sum = 0;
+    for (let i = after + 1; i <= this.n; i++) if (fs.existsSync(this.file(i))) sum += fs.statSync(this.file(i)).size;
+    return sum;
   }
 
-  /** Bytes in every file so far (grows while Relay pushes). */
-  bytes() {
-    return this.files.reduce((sum, f) => sum + fs.statSync(f).size, 0);
+  /**
+   * What a viewer misses from now on: the time to the first byte of the next connection (what the old one still writes
+   * as it ends is the old picture). When the connection is kept: the longest time without a byte. Returns a function
+   * that ends it and says it, in ms.
+   */
+  missing(every = 100) {
+    const from = Date.now();
+    const old = this.n;
+    let bytes = this.bytes();
+    let at = from;
+    let longest = 0;
+    let next = null;
+    const look = () => {
+      const now = this.bytes();
+      longest = Math.max(longest, Date.now() - at);
+      if (now !== bytes) [bytes, at] = [now, Date.now()];
+      if (next === null && this.bytes(old) > 0) next = Date.now() - from;
+    };
+    const timer = setInterval(look, every);
+    return () => {
+      clearInterval(timer);
+      look();
+      return next ?? longest;
+    };
   }
 
   start() {
@@ -42,7 +64,7 @@ export class RtmpSink {
     const child = this.procs.start(`sink-${this.name}`, this.ffmpeg, [
       '-hide_banner', '-nostdin', '-loglevel', 'info', '-nostats',
       '-listen', '1', '-timeout', '-1', '-i', this.url,
-      '-map', '0', '-c', 'copy', '-f', 'mpegts', '-y', this.file(n),
+      '-map', '0', '-c', 'copy', '-flush_packets', '1', '-f', 'mpegts', '-y', this.file(n), // else 256 KB arrive at once
     ], {
       onLine: (l) => {
         if (/Input #0/.test(l)) this.connections++;

@@ -15,8 +15,6 @@ variable "CTD_BUILD_DATE" { default = "" }
 # CTD OBS's version string and licence notices (its build context has no .git)
 variable "CTD_OBS_COMMIT" { default = "" }
 variable "CTD_OBS_REVISION" { default = "unknown" }
-variable "CTD_OBS_PLUGIN_REVISION" { default = "unknown" }
-variable "CTD_OBS_CANVAS_REVISION" { default = "unknown" }
 
 group "default" {
   targets = ["image"]
@@ -28,10 +26,8 @@ target "ctd-obs" {
   target     = "ctd-obs"
   platforms  = ["linux/amd64"]
   args = {
-    CTD_OBS_COMMIT          = CTD_OBS_COMMIT
-    CTD_OBS_REVISION        = CTD_OBS_REVISION
-    CTD_OBS_PLUGIN_REVISION = CTD_OBS_PLUGIN_REVISION
-    CTD_OBS_CANVAS_REVISION = CTD_OBS_CANVAS_REVISION
+    CTD_OBS_COMMIT   = CTD_OBS_COMMIT
+    CTD_OBS_REVISION = CTD_OBS_REVISION
   }
 }
 

@@ -52,7 +52,7 @@ services:
       # port. Bind only an address on a network you trust, never one that faces the internet, and
       # never commit the address.
       #
-      # Web UI + API (HTTPS, self-signed), the Studio at /studio/ and CTD OBS Web at /obs/.
+      # Web UI + API (HTTPS, self-signed), with the overlay pages at /studio/ and CTD OBS Web at /obs/.
       - "127.0.0.1:31443:8443"
       # SRT in from the test camera (docs/TEST-INSTALL.md, step 5). Same port inside and out
       # (SRT_PORT below), so the port in the SRT addresses Relay shows is right.

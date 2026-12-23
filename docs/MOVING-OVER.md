@@ -1,9 +1,10 @@
 > **DRAFT. Not part of the test. Do not run until a Max build has passed the test and Juan says go.**
 >
-> Nothing on this page has been tried. The image it moves to does not exist yet. Nobody stops,
-> edits or changes the production install from this page as it stands.
+> The change of image was tried once on a test machine ([what was tried](#what-was-tried)). The
+> steps below, on TrueNAS and with prod's data, have not been. Nobody stops, edits or changes the
+> production install from this page as it stands.
 
-# Moving over: from Relay Pro to CTD Live Server Pro (draft)
+# Moving over: from Relay Pro to Relay Max (draft)
 
 "The production install" ("prod" for short) is the Relay Pro app that runs the real shows. This
 page is about changing that app, so it is the one page where prod is opened. The
@@ -22,10 +23,10 @@ Keep that note for yourself. It does not go into a ticket or a commit.
 
 ## What moving over is
 
-CTD Live Server Pro is Relay Pro (Relay + Overlay) with CTD OBS added in the same image. Moving
+Relay Max is Relay Pro (Relay + Overlay) with CTD OBS added in the same image. Moving
 over is an **image change on the same app and the same dataset**, not an import:
 
-- **The same data directory works.** CTD Live Server Pro reads Relay Pro's `DATA_DIR` (`/data`) as
+- **The same data directory works.** Relay Max reads Relay Pro's `DATA_DIR` (`/data`) as
   it is: users, profiles, destinations, platform accounts and their keys, `master.key`, `tls/` (so
   CTD OBS's certificate pin still holds), Overlay's `overlay/` and `overlay-config/`, overlay URLs
   and their keys. Nothing to copy, no `relay-pro import`.
@@ -47,6 +48,23 @@ over is an **image change on the same app and the same dataset**, not an import:
 
 Try it on the [test install](TEST-INSTALL.md) first. It runs the same image with its own data and
 ports, and never touches prod.
+
+### What was tried
+
+December 2026, on a machine without a graphics card: an earlier build run as Relay Pro (no CTD OBS)
+with a camera, a destination that is switched on, an overlay, an API key and auto go-live **on**. Then
+Relay Max on its data, with server mode on, and then the earlier build as Relay Pro again.
+
+- Nothing was lost in either direction: sign-in, camera addresses, the destination, the API key, settings,
+  and overlays with their addresses were the same.
+- **No show started by itself.** CTD OBS's pictures arrived in the profile's inputs, the destination was
+  on, and the stream stayed offline. Auto go-live has a switch of its own for the time CTD OBS feeds the
+  profile, and it is off until somebody turns it on. Back on Relay Pro, auto go-live was on as before.
+- CTD OBS started with one scene, **Camera 1**, with the profile's camera in it.
+- Back on Relay Pro with the data Relay Max had used, **Reports** is off: the newer build has changed the
+  reports' tables, and the earlier one can't read them. The data from before the move has them as they were.
+
+Not tried: the image and the data prod really has, and TrueNAS.
 
 ## The image to go back to
 
@@ -101,7 +119,7 @@ Never `:latest`, and never a `:max-stub-sha-<short>` build (those carry a stand-
    while nothing is live. `/healthz` shows `"obs":"running"`, and `/obs/` loads signed in. Try it in
    test mode first. Putting `RELAY_PRO_OBS: "0"` back stops CTD OBS and leaves `obs/` and `obs-config/` in
    place for next time.
-6. Keep the snapshot until CTD Live Server Pro has run real shows.
+6. Keep the snapshot until Relay Max has run real shows.
 
 ## Going back
 
@@ -120,10 +138,11 @@ the dataset's snapshot list first, and choose with Juan:
   clone depends on the snapshot, so the snapshot stays too.
 
 1. **Stop** the app: Apps → `<prod-app>` → Stop.
-2. **Restore the data**, in the way chosen above. Why the data and not only the image: CTD Live
-   Server Pro may have moved Relay's database to a newer form at its first start, and an older
-   image is not sure to open it. (`obs/` and `obs-config/`, if server mode made them, go away with
-   the rollback. Relay Pro would ignore them anyway.)
+2. **Restore the data**, in the way chosen above. Why the data and not only the image: Relay Max may
+   have moved Relay's database to a newer form at its first start, and an older image is not sure to
+   open it. (In the try above it did, but without its Reports. Between two other builds it may not.)
+   `obs/` and `obs-config/`, if server mode made them, go away with the rollback. Relay Pro would ignore
+   them anyway.
 3. **Back to the old image:** Apps → `<prod-app>` → Edit → `image:` back to
    `ghcr.io/itslimitlezz/relay-pro:<prod-tag>`. Remove `RELAY_PRO_OBS` and the memory limits if
    they were added. `stop_grace_period: 60s` may stay. → Save. The app starts as it was before the

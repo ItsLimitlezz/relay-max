@@ -8,6 +8,7 @@
 //   + the Live-app OBS socket reaches the local OBS (GetSceneList)
 //   + /obs/ loads signed in and is refused without
 //   + killing the OBS child doesn't stop the restream, and the child comes back
+//   + the built image's own pages in a browser: the set-up guide, an overlay in the picture, the Studio
 //
 // Steps the product doesn't have yet are PENDING (with the reason), not failed, unless E2E_STRICT=1.
 // See e2e/README.md for the settings. Exit code: 0 pass, 1 fail.
@@ -21,6 +22,9 @@ import { fileURLToPath } from 'node:url';
 import { obsSession } from './lib/obsws.mjs';
 import { RelayClient, setupCodeFrom, startRelay, writeSecret } from './lib/relay.mjs';
 import { RtmpSink } from './lib/sink.mjs';
+import { Pages } from './lib/pages.mjs';
+import * as studio from './lib/studio.mjs';
+import { CAMERA, README, readme } from './lib/readme.mjs';
 import { avSummary, exited, ffprobe, freeTcpPort, freeUdpPort, Procs, redact, scrubArtifacts, sleep, Steps, until } from './lib/util.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -40,6 +44,7 @@ const SIZE = env.E2E_SIZE === '1080p' ? '1080p' : '720p';
 const DIMS = SIZE === '1080p' ? { land: [1920, 1080], vert: [1080, 1920] } : { land: [1280, 720], vert: [720, 1280] };
 const OVERALL_TIMEOUT_MS = Number(env.E2E_TIMEOUT_SEC || 600) * 1000;
 const PROFILE = 'default';
+const CAMERA_NAME = 'Main camera';
 
 /** Which CTD OBS stand-in: e2e (ours, default), r5 (relay-pro's relay/tools/ctd-obs-stub once merged), or a path. */
 function obsStubEntry() {
@@ -65,6 +70,7 @@ const report = { mode: MODE, strict: STRICT, size: SIZE, startedAt: new Date().t
 const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ctd-e2e-'));
 let relay = null;
 let harnessObs = null; // the stub when the harness supervises it (Relay doesn't yet)
+let pages = null; // the browser, once step 3g opened it
 
 const mark = (k, t0) => (report.timings[k] = Date.now() - t0);
 
@@ -150,7 +156,7 @@ async function main() {
     mark('relayBootMs', t);
     const code = await setupCodeFrom(relayLines, 30_000);
     secrets.push(code);
-    const me = await admin.setup(code, 'e2e-admin', password);
+    const me = await admin.setup(code, 'admin', password);
     secrets.push(admin.cookie, admin.csrf);
     const health = await (await fetch(`${base}/healthz`)).json();
     report.relay.health = health;
@@ -171,14 +177,14 @@ async function main() {
   let slot = null;
   await steps.run('1', 'camera: an FFmpeg stand-in publishes SRT with the passphrase to a feed (and is refused without it)', async () => {
     const t = Date.now();
-    const made = await admin.post(`/api/profiles/${PROFILE}/guest-feeds`, { name: 'E2E camera' });
+    const made = await admin.post(`/api/profiles/${PROFILE}/guest-feeds`, { name: CAMERA_NAME });
     slot = made.guestFeed?.slot ?? made.slot;
     const gi = made.ingest ?? (await admin.get(`/api/profiles/${PROFILE}/guest-feeds/${slot}/ingest`));
     secrets.push(gi.streamKey, gi.streamKey?.split('key=')[1]);
     if (!gi.srtUrl?.includes('passphrase=')) throw new Error('the camera SRT address has no passphrase');
     const camArgs = (url) => [
       '-hide_banner', '-nostdin', '-loglevel', 'error', '-re',
-      '-f', 'lavfi', '-i', 'testsrc2=size=1280x720:rate=30', '-f', 'lavfi', '-i', 'sine=frequency=700:sample_rate=48000',
+      ...(README ? CAMERA.input : ['-f', 'lavfi', '-i', 'testsrc2=size=1280x720:rate=30']), '-f', 'lavfi', '-i', 'sine=frequency=700:sample_rate=48000', ...(README ? CAMERA.filter : []),
       '-c:v', 'libx264', '-preset', 'veryfast', '-tune', 'zerolatency', '-bf', '0', '-g', '60', '-pix_fmt', 'yuv420p', '-b:v', '2500k',
       '-c:a', 'aac', '-b:a', '128k', '-pkt_size', '1316', '-f', 'mpegts', url,
     ];
@@ -395,10 +401,47 @@ async function main() {
     return { summary: `${after > 0 ? `switched ${(after / 1000).toFixed(0)} s after both inputs were online; ` : ''}/healthz verticalCanvas false in ${(healthMs / 1000).toFixed(1)} s; Relay makes the vertical (${v.video.width}x${v.video.height}), online ${((Date.now() - t) / 1000).toFixed(1)} s after the switch; the landscape stayed up throughout` };
   });
 
+  // ---- 3g, 3o, 3v, 3p. the pages, and an overlay in the picture -------------------------------------------------------
+  // As a person does it, in a browser, with the real CTD OBS (lib/pages.mjs, lib/studio.mjs). The Studio is then left
+  // open: it is looked at again while the show is live (4p) and after CTD OBS was killed (7c).
+  const show = {
+    admin, base, slot, camera: CAMERA_NAME,
+    pages: null,
+    sources: null, // the camera's and the overlays' names in CTD OBS, once 3g put them there
+    film: null, // of Program, from the kill in 7 on
+    engine: new studio.Engine({
+      port: obsWsPort,
+      password: () => {
+        const p = fs.readFileSync(path.join(dataDir, 'obs-config', 'ws-password'), 'utf8').trim();
+        if (!secrets.includes(p)) secrets.push(p);
+        return p;
+      },
+    }),
+  };
+  /** A step in the browser. When it fails the show is tested all the same, and the run fails at its end. `alone`: it can do without 3g. */
+  const inBrowser = async (id, name, fn, { alone = false } = {}) => {
+    if (MODE !== 'image' && id !== '3g') return null; // said once
+    return steps.run(id, name, async (pending) => {
+      if (MODE !== 'image') pending('only the built image has the pages and the real CTD OBS (mode 2); 3o, 3v, 3p, 4p, 7c and 8 neither');
+      if (!alone && !show.sources) pending('step 3g did not get as far as the Studio');
+      try {
+        show.pages ??= pages = await Pages.open({ base, cookie: admin.cookie, dir: path.join(ARTIFACTS, 'pages'), secrets });
+        return await fn(show);
+      } catch (err) {
+        await pages?.failed(id);
+        throw err;
+      }
+    }, { goOn: true });
+  };
+  await inBrowser('3g', 'the set-up guide opens by itself on a new server; at its end the camera and an overlay are in the first scene', studio.guide, { alone: true });
+  await inBrowser('3o', "the overlay is in the picture: CTD OBS's own Overlay source draws it, and the Studio hides it, shows it and makes another", studio.overlays);
+  if (report.obs.vertical?.from === 'relay') await inBrowser('3v', "the vertical canvas turned on in Settings: the camera is in CTD OBS's own vertical picture; turned off, Relay makes it again", studio.vertical, { alone: true });
+  await inBrowser('3p', 'every page of the menu, the Library and Settings opens (a picture of each is in the artifacts)', studio.tour, { alone: true });
+
   // ---- 4. the restream ---------------------------------------------------------------------------------
   const dests = {};
   for (const feed of ['landscape', 'vertical']) {
-    const d = await admin.post('/api/destinations', { platform: 'custom', name: `E2E sink (${feed})`, feed, ingestUrl: `rtmp://127.0.0.1:${sinks[feed].port}/sink`, streamKey: sinks[feed].key, profileId: PROFILE, enabled: true });
+    const d = await admin.post('/api/destinations', { platform: 'custom', name: feed === 'landscape' ? 'Main stream' : 'Vertical stream', feed, ingestUrl: `rtmp://127.0.0.1:${sinks[feed].port}/sink`, streamKey: sinks[feed].key, profileId: PROFILE, enabled: true });
     dests[feed] = d.id ?? d.destination?.id;
   }
   const destState = (s, feed) => s.destinations.find((d) => d.destinationId === dests[feed]);
@@ -457,6 +500,9 @@ async function main() {
     fs.writeFileSync(path.join(ARTIFACTS, 'ffprobe-sinks.json'), JSON.stringify(out, null, 2));
     return { summary: `landscape ${out.landscape.video.width}x${out.landscape.video.height} ${out.landscape.durationSec?.toFixed(1)} s, vertical ${out.vertical.video.width}x${out.vertical.video.height} ${out.vertical.durationSec?.toFixed(1)} s (h264 + aac)` };
   });
+
+  await inBrowser('4p', 'the Studio that is open says the show is live', studio.live);
+  if (README) await inBrowser('4r', "the README's pictures", readme);
 
   // ---- 5. the Live-app OBS socket ------------------------------------------------------------------------
   const tok = await admin.post('/api/tokens', { name: 'E2E Live app', scopes: ['obs:control', 'obs:write', 'apps:read', 'apps:write', 'status:read'], profileId: null });
@@ -527,12 +573,19 @@ async function main() {
     const st = supervisedByRelay ? await admin.raw('GET', '/api/system/obs').then((r) => (r.ok ? r.json() : null)).catch(() => null) : null;
     const pid = supervisedByRelay ? st?.pid ?? h0?.pid : harnessObs.child.pid;
     if (!pid) throw new Error('no pid for the CTD OBS child');
-    const bytesBefore = { landscape: sinks.landscape.bytes(), vertical: sinks.vertical.bytes() };
+    if (show.sources) {
+      await studio.lastChanges(show);
+      await sleep(8000); // CTD OBS writes a change down a few seconds after it: that long it may take, not longer
+      show.film = show.engine.film();
+      await sleep(1000); // it runs before the kill
+    }
     const filesBefore = { landscape: sinks.landscape.n, vertical: sinks.vertical.n };
+    const missing = { landscape: sinks.landscape.missing(), vertical: sinks.vertical.missing() };
     const t = Date.now();
     if (MODE === 'image' && supervisedByRelay) execFileSync('docker', ['exec', relay.containerName, 'sh', '-c', `kill -9 ${Number(pid)}`]); // the shell's kill: the slim image has no /bin/kill
     else process.kill(pid, 'SIGKILL');
     const seen = new Set();
+    let atSinks = null; // when both inputs had a new sender: what comes on top of it is the new picture
     let back = null;
     while (Date.now() - t < 90_000) {
       const s = await session();
@@ -546,16 +599,20 @@ async function main() {
       // A new child: its pid from Relay's /api/system/obs (the real CTD OBS's /healthz has no pid, so h.pid alone
       // would read "new" before the kill even took effect).
       const nowPid = supervisedByRelay ? await admin.raw('GET', '/api/system/obs').then((r) => (r.ok ? r.json() : null)).then((x) => x?.pid ?? null).catch(() => null) : h?.pid;
-      const feedsBack = s.feeds.every((f) => f.online);
+      // Until then both inputs may read "online" and both destinations "live", and Relay's pushes send the rest they have.
+      if (s.feeds.every((f) => f.online && Date.parse(f.since) > t)) atSinks ??= { landscape: sinks.landscape.bytes(), vertical: sinks.vertical.bytes() };
       const live = ['landscape', 'vertical'].every((f) => destState(s, f)?.phase === 'live');
-      if (h?.obs === 'running' && nowPid && nowPid !== pid && feedsBack && live && sinks.landscape.bytes() > bytesBefore.landscape + 200_000 && sinks.vertical.bytes() > bytesBefore.vertical + 200_000) {
+      const arrives = atSinks && ['landscape', 'vertical'].every((f) => sinks[f].bytes() > atSinks[f] + 200_000);
+      if (h?.obs === 'running' && nowPid && nowPid !== pid && live && arrives) {
         back = { ms: Date.now() - t, h };
         break;
       }
       await sleep(500);
     }
+    const missingMs = { landscape: missing.landscape(), vertical: missing.vertical() };
     if (!back) throw new Error('CTD OBS did not come back (or the sinks got nothing new) within 90 s');
     report.timings.obsRecoveryMs = back.ms;
+    report.sinks.missingMs = missingMs;
     await sleep(4000);
     const probes = {};
     for (const f of ['landscape', 'vertical']) {
@@ -577,7 +634,7 @@ async function main() {
       obsProcs = await until(async () => (count() === 1 ? 1 : null), 15_000, 'exactly one CTD OBS process after the restart').catch(() => count());
       if (obsProcs !== 1) throw new Error(`${obsProcs} CTD OBS processes after the restart (expected 1: the killed one's children must die with it)`);
     }
-    return { summary: `session ${sessionId?.slice(0, 8)}… stayed live; OBS back and sinks flowing in ${(back.ms / 1000).toFixed(1)} s; push ${probes.landscape.newConnection ? 'reconnected' : 'kept its connection'}${obsProcs === null ? '' : '; one CTD OBS process after the restart'}` };
+    return { summary: `session ${sessionId?.slice(0, 8)}… stayed live; no new picture at the sinks for ${(missingMs.landscape / 1000).toFixed(1)} s (landscape) and ${(missingMs.vertical / 1000).toFixed(1)} s (vertical), and Relay says live on both again after ${(back.ms / 1000).toFixed(1)} s; push ${probes.landscape.newConnection ? 'reconnected' : 'kept its connection'}${obsProcs === null ? '' : '; one CTD OBS process after the restart'}` };
   });
   await steps.run('7b', 'the CTD OBS child is restarted by Relay Pro itself (supervisor backoff)', async (pending) => {
     if (!supervisedByRelay) pending('restarted by the harness, not Relay: relay-pro has no CTD OBS supervisor yet');
@@ -587,10 +644,14 @@ async function main() {
     if (!(st?.restarts >= 1)) throw new Error(`Relay's OBS status shows no restart: ${JSON.stringify(st)}`);
     return { summary: `restarts ${st.restarts}` };
   });
+  await inBrowser('7c', 'after the kill the last changes are still there, the overlays draw again, and the Studio that was open is back by itself', studio.afterCrash);
+  await inBrowser('8', 'on the whole way no page threw an error or showed a secret of this run', studio.noFaults, { alone: true });
 
   clearInterval(sampler);
   await admin.post(`/api/session/stop?profile=${PROFILE}`).catch(() => {});
   report.timings.totalMs = Date.now() - t0;
+  const failed = steps.results.filter((s) => s.status === 'failed');
+  if (failed.length) throw new Error(failed.map((s) => `[${s.id}] ${s.detail.error}`).join('; '));
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -602,6 +663,7 @@ function writeReport(error) {
   const cpu = report.samples.filter((s) => s.obs === 'running').map((s) => s.cpu);
   const avg = (a) => (a.length ? Math.round((a.reduce((x, y) => x + y, 0) / a.length) * 10) / 10 : null);
   report.obsPerf = { samples: fps.length, avgFps: avg(fps), minFps: fps.length ? Math.min(...fps) : null, avgCpuPctOneCore: avg(cpu), maxSkippedFrames: Math.max(0, ...report.samples.map((s) => s.skippedFrames)) };
+  if (pages) report.pages = pages.report();
   const json = redact(JSON.stringify(report, null, 2), secrets);
   fs.writeFileSync(path.join(ARTIFACTS, 'report.json'), json);
   const icon = { passed: '✅', failed: '❌', pending: '⏳' };
@@ -622,8 +684,19 @@ function writeReport(error) {
   console.log(`\n${lines.join('\n')}\n\nArtifacts: ${ARTIFACTS}`);
 }
 
+/** CTD OBS's own log files: they are in the data dir, which goes. (scrubArtifacts() reads .txt files too.) */
+function keepObsLogs() {
+  const dir = path.join(dataDir, 'obs', 'ctd-obs', 'logs');
+  try {
+    for (const name of fs.readdirSync(dir)) fs.copyFileSync(path.join(dir, name), path.join(ARTIFACTS, 'logs', `ctd-obs-${name.replace(/[^\w.-]+/g, '_')}`));
+  } catch {
+    // none: the stand-in writes none there
+  }
+}
+
 async function cleanup() {
   if (harnessObs) harnessObs.stopped = true;
+  await pages?.close().catch(() => {});
   if (relay?.containerName) {
     try {
       execFileSync('docker', ['stop', '-t', '15', relay.containerName], { stdio: 'ignore' });
@@ -632,6 +705,7 @@ async function cleanup() {
     }
   }
   await procs.stopAll();
+  keepObsLogs();
   // Remove the sink recordings unless asked to keep them (they are large); ffprobe results stay.
   if (env.E2E_KEEP_MEDIA !== '1') fs.rmSync(path.join(ARTIFACTS, 'sinks'), { recursive: true, force: true });
   fs.rmSync(dataDir, { recursive: true, force: true });

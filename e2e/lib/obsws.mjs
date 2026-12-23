@@ -6,7 +6,7 @@ import WebSocket from 'ws';
 
 const sha256b64 = (s) => crypto.createHash('sha256').update(s).digest('base64');
 
-/** Connect, identify, run `requests` ([{requestType, requestData}]) in order; resolves {hello, responses}. */
+/** Connect, identify, run `requests` ([{requestType, requestData}]) in order; resolves {hello, responses}, each response with `at`, when it came. */
 export function obsSession(url, { bearer, password, requests, timeoutMs = 20_000 }) {
   return new Promise((resolve, reject) => {
     const headers = bearer ? { authorization: `Bearer ${bearer}` } : {};
@@ -41,7 +41,7 @@ export function obsSession(url, { bearer, password, requests, timeoutMs = 20_000
       } else if (msg.op === 2) {
         next();
       } else if (msg.op === 7) {
-        responses.push(msg.d);
+        responses.push({ ...msg.d, at: Date.now() });
         next();
       }
     });
