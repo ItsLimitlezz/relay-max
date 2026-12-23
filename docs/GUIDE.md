@@ -139,6 +139,9 @@ before it turns it on.
 **In server mode CTD OBS is the feed.** If it stops, the picture stops.
 
 - The server starts it again by itself: after 1 second, then 2, 4, 8 and 16, and 30 at most.
+- It comes back as you left it: the scene on Program, what is hidden or moved, volumes, filters.
+  CTD OBS writes a change down 3 seconds after the last one, and every 10 seconds while you keep
+  changing things, so only the last seconds before a crash can be missing.
 - Relay waits for the picture for the **disconnect grace**: 15 seconds by default (Settings →
   General → Disconnect grace).
 - If the picture is not back in that time, **Relay ends the stream on every platform.**
