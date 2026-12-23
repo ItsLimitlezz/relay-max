@@ -11,10 +11,10 @@ chat, the destinations and the cameras beside it.
 
 It runs on the NAS or on an x86-64 Docker host. It is reached at one address with one sign-in.
 
-**It is being built.** No version has been released, and the pages this guide names have not been
-used on a running image yet. The [runbook for the test install](TEST-INSTALL.md) says what has been
-tried and what is open. Earlier names of the product: CTD Live Server Pro (the test install's files
-still use it) and Relay Pro Max.
+**It is being built.** No version has been released. The end-to-end test uses the pages this guide
+names on every change, with the real CTD OBS. Nobody has run a show with them yet. The
+[runbook for the test install](TEST-INSTALL.md) says what has been tried and what is open. Earlier
+names of the product: CTD Live Server Pro (the test install's files still use it) and Relay Pro Max.
 
 Three words used below:
 
@@ -87,6 +87,19 @@ Two things not to do in server mode:
   addresses under **Settings → OBS setup**; Relay Max has no such tab).
 - Do not route an Extra feed straight into the profile's Landscape or Vertical input. That goes
   around CTD OBS.
+
+### Overlays in the picture
+
+In OBS an overlay is a source of its own kind, called **Overlay**. It knows which overlay it shows, so
+there is no address to copy. There are two ways to put one in the picture:
+
+- **In the Studio, in the dock at the right, under Overlays:** **+ Overlay from a template** makes one
+  and shows it. **Show** puts one on air and **Hide** takes it off.
+- **In OBS, under Sources:** press **+**, then **Overlay**, then its name. It goes on top of the scene.
+  You can move it, change its size or hide it there, like any other source.
+
+A new one fits the picture. What you change on the overlay's own page shows in every scene it is in,
+at once. If the overlay is deleted, its source says **Deleted**.
 
 ### What happens then
 
