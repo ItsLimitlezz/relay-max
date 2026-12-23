@@ -81,6 +81,21 @@ A camera goes into an **Extra feed** (a guest feed):
    `publish:guest/<slot>`. Keep SRT encryption on. The details hold a key: share them privately.
 3. A profile has up to 4 Extra feeds.
 
+What the camera has to send: **SRT** (or SRTLA), best with **H.264** video and **AAC** audio. A device
+that only sends RTMP can't be used: that port is never published. In a phone's app:
+
+| App | Where the details go | What else to set |
+|---|---|---|
+| Moblin | The address in one line, as the stream's URL | SRT(LA) → **Implementation: Official** (Moblin's own one has no encryption, so the server refuses it), and the video codec to **H.264/AVC** (a new SRT stream there starts with H.265) |
+| Larix Broadcaster | Server, stream ID and passphrase, each in its field | Video codec H.264 |
+
+The settings of Moblin are from its public source, December 2026; no phone has been tried yet. The
+latency is a setting of the app, in milliseconds: 150 on the same network, 500 over the internet.
+
+**H.265 works too, but less well.** CTD OBS shows such a camera. The browser can't play it, so it has no
+small picture and no **Watch**. When it was away it can take up to about 40 seconds to come back; a
+camera with H.264 is back in under 10.
+
 Two things not to do in server mode:
 
 - Do not send a camera to the profile's own Landscape and Vertical inputs (Relay Pro lists their
@@ -195,6 +210,9 @@ time.
   starting point, to be confirmed by the benchmark.
 - Before a real show, run it in test mode and watch CTD OBS's fps and skipped frames. If frames are
   skipped, use a smaller picture or a lower frame rate, or use hybrid for that show.
+- The server measures its encoders once, as it starts. If it was busy just then (a NAS that starts all
+  its apps at once), it can refuse a destination's own quality as too slow. Press **Settings ›
+  Transcoding › Check again** when it is calm.
 
 ### Not in server mode
 
