@@ -32,7 +32,10 @@ export const setUp = async ({ id, settings }) => {
   if (!res.ok) throw new Error(`the overlay's settings were not saved: ${res.status} ${(await res.text()).slice(0, 200)}`);
 };
 
-/** 4r. The clock has something to say and the diagnostic overlay is hidden; each page has a window of its own, twice as sharp. */
+/**
+ * 4r. The clock has something to say and the diagnostic overlay is hidden. Every page has a window of its own, twice as
+ * sharp, and one is open at a time: without a graphics card each open page costs CTD OBS frames, and the Status page says so.
+ */
 export async function readme({ pages, admin, engine, sources }) {
   const { overlays } = await admin.get('/api/system/video/overlays');
   const [clock, diagnostic] = ['text-clock', 'diagnostic'].map((name) => overlays.find((o) => o.name === name));
@@ -43,37 +46,50 @@ export async function readme({ pages, admin, engine, sources }) {
   };
   await show(false);
 
-  const take = async (name, viewport, href, ready) => {
+  /** `ready`: what the page has to have before its pictures get a moment to arrive; `last`: what to wait for right before the picture. */
+  const take = async (name, viewport, href, { ready, last, after } = {}) => {
     const page = await pages.window(viewport, 2);
     await pages.visit(href, page);
     await ready?.(page);
-    await page.waitForTimeout(2000); // the pictures in it arrive
+    await page.waitForTimeout(2000);
+    await last?.(page);
     await pages.at(`readme-${name}`, page);
-    return page;
+    await after?.(page);
+    await page.context().close();
   };
-  const studio = await take('studio', DESKTOP, '/', async (page) => {
-    await pages.openDock(page);
-    await pages.fullObs(sources, page);
-  });
-  await studio.context().close();
   const previews = (page) => page.getByText('Loading preview…').first().waitFor({ state: 'hidden' });
-  const others = await Promise.all([
-    take('status', DESKTOP, '/status', previews),
-    take('templates', DESKTOP, '/studio/#/templates'),
-    take('settings-video', DESKTOP, '/settings?tab=video'),
-    take('phone-studio', PHONE, '/'),
-    take('phone-status', PHONE, '/status', previews),
-  ]);
-  await Promise.all(others.map((page) => page.context().close()));
-  // Last: while the guide is open it stands where the Studio is.
-  const guide = await take('guide', DESKTOP, '/settings?tab=general', async (page) => {
-    await pages.button('Open the set-up guide', page).click();
-    await page.getByRole('radio', { name: /^Text & Clock/ }).check();
-  });
-  await pages.button('Skip the guide', guide).click();
-  await guide.getByTestId('studio-desk').waitFor();
-  await guide.context().close();
+  const notes = [];
 
+  await take('studio', DESKTOP, '/', {
+    ready: async (page) => {
+      await pages.openDock(page);
+      await pages.fullObs(sources, page);
+    },
+  });
+  await pages.visit('/settings?tab=about'); // the Studio in the first window asks CTD OBS for pictures all the time
+  await take('status', DESKTOP, '/status', {
+    ready: previews,
+    // "11 fps drawn, 25 fps sent" is about this machine: a picture without it, if CTD OBS keeps up for a moment.
+    last: (page) => page.getByText('fps drawn').first().waitFor({ state: 'hidden', timeout: 45_000 }).catch(() => notes.push('CTD OBS never kept up, and the Status page says so')),
+  });
+  await take('templates', DESKTOP, '/studio/#/templates');
+  await take('settings-video', DESKTOP, '/settings?tab=video');
+  await take('phone-studio', PHONE, '/', { ready: (page) => pages.live(page) });
+  await take('phone-status', PHONE, '/status', { ready: previews });
+  // While the guide is open it stands where the Studio is.
+  await take('guide', DESKTOP, '/settings?tab=general', {
+    ready: async (page) => {
+      await pages.button('Open the set-up guide', page).click();
+      await page.getByRole('radio', { name: /^Text & Clock/ }).check();
+    },
+    after: async (page) => {
+      await pages.button('Skip the guide', page).click();
+      await page.getByTestId('studio-desk').waitFor();
+    },
+  });
+
+  await pages.studio();
+  await pages.openDock();
   await show(true);
-  return { summary: 'pages/*-readme-*.png: look at them, then copy them to docs/images/ without the number and "readme-"' };
+  return { summary: ['pages/*-readme-*.png: look at them, then copy them to docs/images/ without the number and "readme-"', ...notes].join('; ') };
 }
