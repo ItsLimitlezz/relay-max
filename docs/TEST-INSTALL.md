@@ -422,6 +422,67 @@ is sealed. On the test install Test mode stays **on**, and **Go live** is never 
 
 No address, key, code or SRT address in the notes.
 
+## Later: a newer image on the same test install
+
+Nothing has to be set up again. The new image starts on the data the one before left: users, cameras
+and their addresses, API keys, settings, overlays, and everything in CTD OBS (scenes, sources, places,
+volumes, filters). The set-up guide stays closed.
+
+Before: step 1 with the **new** tag in `SHORT` (`RESULT: PASS`, or stop here). The stream is
+**Offline**, and nothing is being recorded.
+
+**A, the Docker host.** Paste block 0 first, with the new tag.
+
+```sh
+# Paste block U: gets the new image, stops the test, keeps a copy of its data, starts the new image on it.
+filled "$SHORT" && cd ~/ctd-live-server-pro-test \
+  && { [ ! -e "data-before-${SHORT}" ] || ! echo "Updated to this image before. Nothing was done."; } \
+  && docker pull -q "$IMAGE" && {
+  docker compose -p ctd-live-server-pro-test stop          # up to 60 s: CTD OBS saves and quits
+  sudo cp -a data "data-before-${SHORT}"                   # the way back
+  cp compose.yaml "compose-before-${SHORT}.yaml"
+  sed -i -E "s#(image: .*relay-max:sha-)[0-9a-f]{7}#\1${SHORT}#" compose.yaml
+  docker compose -p ctd-live-server-pro-test up -d
+}
+```
+
+**B, TrueNAS.** **Apps → `ctd-live-server-pro-test` → Stop**. **Datasets** → the `-test` dataset →
+**Take Snapshot**. Then **Apps** → the test app → **Edit**: change the tag in the `image:` line and
+nothing else. **Save**.
+
+Then check:
+
+1. The usual user signs in, and the Studio opens, not the guide.
+2. Scenes, sources, and what was moved, hidden or turned down are as they were. The camera comes back
+   by itself: its address is the same.
+3. The stream is **Offline** and stays so.
+
+**An overlay that was put into OBS by hand**, as a browser source with a copied address, goes on as it
+was. In the Studio's **Overlays** tab it is called **Added by hand**. **Show** puts Relay's own in its
+place and hides that one, which can then be deleted in OBS.
+
+**Going back** is the image from before with the copy from before. What was changed since is lost.
+
+```sh
+# Paste block U-back (A): with the same SHORT as in block U.
+filled "$SHORT" && cd ~/ctd-live-server-pro-test && [ -d "data-before-${SHORT}" ] && {
+  docker compose -p ctd-live-server-pro-test down
+  sudo mv data "data-after-${SHORT}" && sudo mv "data-before-${SHORT}" data
+  mv "compose-before-${SHORT}.yaml" compose.yaml
+  docker compose -p ctd-live-server-pro-test up -d
+}
+```
+
+On TrueNAS: **Stop**, roll the `-test` dataset back to the snapshot, put the old tag back.
+
+**What was tried** (December 2026, on a machine without a graphics card, not on the NAS): the image
+`sha-c5c1ca8` with a camera, a second scene, a destination, an API key and an overlay added by hand, then
+a newer image on its data, then `sha-c5c1ca8` again. All of it was there both times, and no show started.
+CTD OBS ran again about 3 seconds after the start. Going back was tried on the data the newer one had
+used, not on the copy. Two things are missing then: the CTD OBS of `sha-c5c1ca8` doesn't draw an overlay
+added in the newer one, because it doesn't know that kind of source yet, and **Reports** is off, because
+the newer one has changed the reports' tables. The copy from before has neither problem.
+
 ## 7. Take it away
 
 Any time, for any reason: a failure, a show about to start, or the test is done.
@@ -433,7 +494,8 @@ Any time, for any reason: a failure, a show about to start, or the test is done.
 cd ~/ctd-live-server-pro-test && docker compose -p ctd-live-server-pro-test down
 cd ~
 sudo rm -rf ~/ctd-live-server-pro-test/data      # read the path twice before you press Enter
-rm ~/ctd-live-server-pro-test/compose.yaml && rmdir ~/ctd-live-server-pro-test
+sudo rm -rf ~/ctd-live-server-pro-test/data-before-* ~/ctd-live-server-pro-test/data-after-*   # if it was updated
+rm ~/ctd-live-server-pro-test/compose*.yaml && rmdir ~/ctd-live-server-pro-test
 ```
 
 `docker compose down` waits up to 60 seconds for CTD OBS to quit. `docker image rm "$IMAGE"` frees
