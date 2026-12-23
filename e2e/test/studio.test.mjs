@@ -1,7 +1,10 @@
 // What says that an overlay is in the picture (lib/studio.mjs), without an engine: the pictures are what is in them.
 import assert from 'node:assert/strict';
+import { once } from 'node:events';
 import { test } from 'node:test';
+import { WebSocketServer } from 'ws';
 import { covered, draws, Engine } from '../lib/studio.mjs';
+import { freeTcpPort, sleep } from '../lib/util.mjs';
 
 const quick = { says: 50, own: 50, seen: 50 };
 /** An engine with one overlay: how much its own picture has (one after another), and how much of it is seen on Program. */
@@ -47,7 +50,46 @@ test('a film in which something covers the camera is a failure', async () => {
   await assert.rejects(covered(pages, film(camera, white, white, camera)), /COVERED in 2 of 4 pictures \(#fff, 40 ms/);
   await assert.rejects(covered(pages, film(camera, black, camera)), /COVERED in 1 of 3 pictures \(#000, 0 ms/);
   await assert.rejects(covered(pages, film(white, camera)), /COVERED in 1 of 2/, 'white before the camera was seen is an overlay too');
-  assert.deepEqual(kept, ['covered', 'covered', 'covered']);
+  // CTD OBS was killed and is back.
+  assert.equal(await covered(pages, film(camera, null, black, camera)), 'the camera was never covered (3 pictures)');
+  await assert.rejects(covered(pages, film(camera, null, camera, white, camera)), /COVERED in 1 of 4/);
+  await assert.rejects(covered(pages, film(camera, null)), /no picture/, 'it never came back');
+  assert.deepEqual(kept, ['covered', 'covered', 'covered', 'covered']);
+});
+
+test('the film goes on when CTD OBS was killed and is back', async () => {
+  const port = await freeTcpPort();
+  /** An obs-websocket that answers what a film asks; `life` is what its pictures show. */
+  const start = async (life) => {
+    const server = new WebSocketServer({ port, host: '127.0.0.1' });
+    server.on('connection', (ws) => {
+      const send = (op, d) => ws.send(JSON.stringify({ op, d }));
+      send(0, { rpcVersion: 1 });
+      ws.on('message', (raw) => {
+        const { op, d } = JSON.parse(String(raw));
+        if (op === 1) return send(2, { negotiatedRpcVersion: 1 });
+        const responseData = d.requestType === 'GetSceneList' ? { currentProgramSceneName: 'Camera 1', currentProgramSceneUuid: 'live' } : { imageData: `${life} ${d.requestData.sourceUuid}` };
+        return setTimeout(send, 5, 7, { ...d, requestStatus: { result: true, code: 100 }, responseData });
+      });
+    });
+    await once(server, 'listening');
+    return async () => {
+      for (const ws of server.clients) ws.terminate();
+      server.close();
+      await once(server, 'close');
+    };
+  };
+  const kill = await start('first');
+  const stop = new Engine({ port, password: () => '' }).film();
+  await sleep(300);
+  await kill();
+  await sleep(300);
+  const end = await start('second');
+  await sleep(300);
+  const film = await stop();
+  await end();
+  assert.deepEqual([...new Set(film.map((f) => f.picture))], ['first live', null, 'second live']);
+  assert.equal(film.filter((f) => !f.picture).length, 1);
 });
 
 test('a look that fails says why, not that there is nothing', async () => {

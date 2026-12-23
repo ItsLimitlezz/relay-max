@@ -34,7 +34,7 @@ Whether what the page says is true is then asked of CTD OBS itself.
 | 6 | **`/obs/`** (CTD OBS Web) loads signed in. It is refused without sign-in (302 to `/login` or 401), also when the request carries a forged `x-relaypro-identity` header. |
 | 7 | **Killing the CTD OBS child** (SIGKILL) doesn't stop the restream: the session stays live with the same session id, and no destination ends or errors. Once OBS is back, both feeds and both destinations are live again, the sinks get new bytes, and ffprobe passes again. The recovery time is recorded. |
 | 7b | Relay Pro restarted the child itself (its status shows a restart). |
-| 7c | *Mode 2.* After that kill **the overlays draw again**, and the Studio that was open all the time is back without a press. |
+| 7c | *Mode 2.* After that kill **the overlays draw again**, never over the camera (Program is filmed from the kill on), and the Studio that was open all the time is back without a press. |
 | 8 | *Mode 2.* On the whole way **no page threw an error, and none showed a secret** of the run in the clear (the passphrase, a stream key, a token, a password). |
 | (end) | **No secrets in the artifacts.** Every log is scrubbed of every secret the run learnt (passphrase, stream keys, setup code, session, token, OBS password), then checked. A leak fails the run. |
 
@@ -140,9 +140,9 @@ mounts it at `/data` and runs the container as the current user. Nothing listens
 
 `docs/images/` comes from this run, so what is on the pictures is the real thing. Start it by hand with `readme`
 on (`gh workflow run e2e.yml --ref <branch> -f readme=true`; with `-f image=…` nothing has to be built). The
-camera then shows a drawn stage (`assets/readme-camera.jpg`) instead of the test pattern, CTD OBS's picture is
-1280x720, and step 4r takes the pictures while the show is live, twice as sharp: `pages/*-readme-*` (WebP where the
-camera is on it, PNG otherwise). Look at them, then copy them to `docs/images/` without the number and `readme-`.
+camera then shows a drawn stage (`assets/readme-camera.jpg`) instead of the test pattern, and step 4r takes the
+pictures while the show is live, twice as sharp: `pages/*-readme-*` (WebP where the camera is on it, PNG otherwise).
+Look at them, then copy them to `docs/images/` without the number and `readme-`.
 
 The fps and CPU numbers are the stub's (FFmpeg), measured on the CI runner. They are a smoke signal,
 not CTD OBS's cost: L4 owns the benchmark.
