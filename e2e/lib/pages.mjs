@@ -86,8 +86,8 @@ export class Pages {
     return pages;
   }
 
-  async window(viewport) {
-    const context = await this.browser.newContext({ viewport, colorScheme: 'dark', hasTouch: viewport.width < 600 });
+  async window(viewport, deviceScaleFactor = 1) {
+    const context = await this.browser.newContext({ viewport, deviceScaleFactor, colorScheme: 'dark', hasTouch: viewport.width < 600 });
     context.setDefaultTimeout(20_000);
     await context.addCookies([{ name: 'ctd_session', value: this.cookie, url: this.base }]);
     const page = await context.newPage();
@@ -183,9 +183,9 @@ export class Pages {
   }
 
   /** The full OBS inside the Studio: its page is there, lists these sources, and its Program moves (it is connected). */
-  async fullObs(sources) {
-    await this.page.locator('[data-testid="desk-switcher"][data-holds="switcher"]').waitFor({ timeout: 60_000 });
-    const obs = this.page.frameLocator('.desk-switcher-frame');
+  async fullObs(sources, page = this.page) {
+    await page.locator('[data-testid="desk-switcher"][data-holds="switcher"]').waitFor({ timeout: 60_000 });
+    const obs = page.frameLocator('.desk-switcher-frame');
     for (const name of sources) await obs.locator(`#sources li[data-source=${JSON.stringify(name)}]`).waitFor({ timeout: 60_000 });
     const picture = () => obs.locator('#program-img').getAttribute('src');
     const first = await until(picture, 30_000, "a picture in OBS's Program");
@@ -197,10 +197,10 @@ export class Pages {
     await this.page.locator(`[data-testid="studio-desk"][data-view="${name === 'Simple view' ? 'simple' : 'full'}"]`).waitFor();
   }
 
-  async openDock() {
-    const toggle = this.page.locator('.desk-dock-toggle');
+  async openDock(page = this.page) {
+    const toggle = page.locator('.desk-dock-toggle');
     if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click();
-    await this.page.getByTestId('desk-side').waitFor();
+    await page.getByTestId('desk-side').waitFor();
   }
 
   /** "Overlay from a template", from the dock: made and shown. */

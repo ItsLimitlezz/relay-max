@@ -36,6 +36,10 @@ on:
         description: "Fail on pending steps (pieces the product doesn't have yet)"
         type: boolean
         default: false
+      readme:
+        description: "Mode 2: also take the README's pictures (e2e/README.md)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -209,10 +213,11 @@ jobs:
           E2E_MODE: image
           E2E_IMAGE: ${{ steps.which.outputs.ref }}
           # A light CTD OBS profile for the 2-core runner (a fresh data dir only; the image's defaults are unchanged)
-          CTD_OBS_FRESH_LANDSCAPE: 960x540
+          CTD_OBS_FRESH_LANDSCAPE: ${{ inputs.readme && '1280x720' || '960x540' }}
           CTD_OBS_FRESH_VERTICAL: 540x960
           CTD_OBS_FRESH_FPS: '25'
           CTD_OBS_FRESH_X264_PRESET: superfast
+          E2E_README: ${{ inputs.readme && '1' || '0' }}
         run: |
           echo "Image: $E2E_IMAGE (${{ steps.which.outputs.kind }})" | tee -a "$GITHUB_STEP_SUMMARY"
           node run.mjs

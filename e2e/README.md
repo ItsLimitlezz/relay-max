@@ -112,6 +112,7 @@ E2E_IMAGE=relay-max:local node run.mjs   # mode 2: a built image (docker run --n
 | `E2E_TIMEOUT_SEC` | `600` | the whole run |
 | `E2E_ARTIFACTS` | `artifacts/<mode>` | where the report goes |
 | `E2E_KEEP_MEDIA` | `0` | `1`: keep the sink recordings (`sinks/*.ts`) |
+| `E2E_README` | `0` | `1`: also take the README's pictures (mode 2, below) |
 | `E2E_BROWSER` | Google Chrome | mode 2: another Chromium to open the pages with (the path of its program) |
 | `E2E_VERTICAL_SWITCH_MS` | `5000` | step 3s: how long CTD OBS's `/healthz` may take to report the vertical canvas off |
 | `E2E_VERTICAL_SWITCH_AFTER_MS` | `0` | step 3s: switch the vertical canvas off only once both inputs have been online this long (`0`: in CTD OBS's first seconds; `10000`: later in a show, another path in Relay) |
@@ -135,6 +136,14 @@ mounts it at `/data` and runs the container as the current user. Nothing listens
 - `logs/*.log`: Relay, the camera, CTD OBS (in mode 2 its own log files), each sink. Secrets are
   scrubbed and checked. A picture can't be scrubbed: step 8 reads what each page shows instead.
 
+### The README's pictures
+
+`docs/images/` comes from this run, so what is on the pictures is the real thing. Start it by hand with `readme`
+on (`gh workflow run e2e.yml --ref <branch> -f readme=true`; with `-f image=…` nothing has to be built). The
+camera then shows a drawn stage (`assets/readme-camera.jpg`) instead of the test pattern, CTD OBS's picture is
+1280x720, and step 4r takes the pictures while the show is live, twice as sharp: `pages/*-readme-*.png`. Look at
+them, then copy them to `docs/images/` without the number and `readme-`.
+
 The fps and CPU numbers are the stub's (FFmpeg), measured on the CI runner. They are a smoke signal,
 not CTD OBS's cost: L4 owns the benchmark.
 
@@ -154,6 +163,6 @@ not CTD OBS's cost: L4 owns the benchmark.
 - **The sealed simulation** ([`sim/`](../sim/README.md)) follows in the same job, on the same image, with a small
   picture and 60 s of soak (`SIM_LIGHT=1`). Its report is in the job summary and in the artifact `sim-mode2-image`.
 - **Triggers:** pull requests and pushes to `main` use the pinned submodule. The nightly run uses
-  relay-pro `main`. A manual run takes `relay_ref`, `image` and `strict`.
+  relay-pro `main`. A manual run takes `relay_ref`, `image`, `strict` and `readme`.
 - **Private repositories:** if relay-pro is private, add a read-only token as the `SUBMODULES_TOKEN`
   secret (the workflow falls back to its own token).

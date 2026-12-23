@@ -24,6 +24,7 @@ import { RelayClient, setupCodeFrom, startRelay, writeSecret } from './lib/relay
 import { RtmpSink } from './lib/sink.mjs';
 import { Pages } from './lib/pages.mjs';
 import * as studio from './lib/studio.mjs';
+import { CAMERA, README, readme } from './lib/readme.mjs';
 import { avSummary, exited, ffprobe, freeTcpPort, freeUdpPort, Procs, redact, scrubArtifacts, sleep, Steps, until } from './lib/util.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -43,6 +44,7 @@ const SIZE = env.E2E_SIZE === '1080p' ? '1080p' : '720p';
 const DIMS = SIZE === '1080p' ? { land: [1920, 1080], vert: [1080, 1920] } : { land: [1280, 720], vert: [720, 1280] };
 const OVERALL_TIMEOUT_MS = Number(env.E2E_TIMEOUT_SEC || 600) * 1000;
 const PROFILE = 'default';
+const CAMERA_NAME = 'Main camera';
 
 /** Which CTD OBS stand-in: e2e (ours, default), r5 (relay-pro's relay/tools/ctd-obs-stub once merged), or a path. */
 function obsStubEntry() {
@@ -154,7 +156,7 @@ async function main() {
     mark('relayBootMs', t);
     const code = await setupCodeFrom(relayLines, 30_000);
     secrets.push(code);
-    const me = await admin.setup(code, 'e2e-admin', password);
+    const me = await admin.setup(code, 'admin', password);
     secrets.push(admin.cookie, admin.csrf);
     const health = await (await fetch(`${base}/healthz`)).json();
     report.relay.health = health;
@@ -175,14 +177,14 @@ async function main() {
   let slot = null;
   await steps.run('1', 'camera: an FFmpeg stand-in publishes SRT with the passphrase to a feed (and is refused without it)', async () => {
     const t = Date.now();
-    const made = await admin.post(`/api/profiles/${PROFILE}/guest-feeds`, { name: 'E2E camera' });
+    const made = await admin.post(`/api/profiles/${PROFILE}/guest-feeds`, { name: CAMERA_NAME });
     slot = made.guestFeed?.slot ?? made.slot;
     const gi = made.ingest ?? (await admin.get(`/api/profiles/${PROFILE}/guest-feeds/${slot}/ingest`));
     secrets.push(gi.streamKey, gi.streamKey?.split('key=')[1]);
     if (!gi.srtUrl?.includes('passphrase=')) throw new Error('the camera SRT address has no passphrase');
     const camArgs = (url) => [
       '-hide_banner', '-nostdin', '-loglevel', 'error', '-re',
-      '-f', 'lavfi', '-i', 'testsrc2=size=1280x720:rate=30', '-f', 'lavfi', '-i', 'sine=frequency=700:sample_rate=48000',
+      ...(README ? CAMERA.input : ['-f', 'lavfi', '-i', 'testsrc2=size=1280x720:rate=30']), '-f', 'lavfi', '-i', 'sine=frequency=700:sample_rate=48000', ...(README ? CAMERA.filter : []),
       '-c:v', 'libx264', '-preset', 'veryfast', '-tune', 'zerolatency', '-bf', '0', '-g', '60', '-pix_fmt', 'yuv420p', '-b:v', '2500k',
       '-c:a', 'aac', '-b:a', '128k', '-pkt_size', '1316', '-f', 'mpegts', url,
     ];
@@ -403,7 +405,7 @@ async function main() {
   // As a person does it, in a browser, with the real CTD OBS (lib/pages.mjs, lib/studio.mjs). The Studio is then left
   // open: it is looked at again while the show is live (4p) and after CTD OBS was killed (7c).
   const show = {
-    admin, base, slot, camera: 'E2E camera',
+    admin, base, slot, camera: CAMERA_NAME,
     pages: null,
     sources: null, // the camera's and the overlays' names in CTD OBS, once 3g put them there
     engine: new studio.Engine({
@@ -437,7 +439,7 @@ async function main() {
   // ---- 4. the restream ---------------------------------------------------------------------------------
   const dests = {};
   for (const feed of ['landscape', 'vertical']) {
-    const d = await admin.post('/api/destinations', { platform: 'custom', name: `E2E sink (${feed})`, feed, ingestUrl: `rtmp://127.0.0.1:${sinks[feed].port}/sink`, streamKey: sinks[feed].key, profileId: PROFILE, enabled: true });
+    const d = await admin.post('/api/destinations', { platform: 'custom', name: feed === 'landscape' ? 'Main stream' : 'Vertical stream', feed, ingestUrl: `rtmp://127.0.0.1:${sinks[feed].port}/sink`, streamKey: sinks[feed].key, profileId: PROFILE, enabled: true });
     dests[feed] = d.id ?? d.destination?.id;
   }
   const destState = (s, feed) => s.destinations.find((d) => d.destinationId === dests[feed]);
@@ -498,6 +500,7 @@ async function main() {
   });
 
   await inBrowser('4p', 'the Studio that is open says the show is live', studio.live);
+  if (README) await inBrowser('4r', "the README's pictures", readme);
 
   // ---- 5. the Live-app OBS socket ------------------------------------------------------------------------
   const tok = await admin.post('/api/tokens', { name: 'E2E Live app', scopes: ['obs:control', 'obs:write', 'apps:read', 'apps:write', 'status:read'], profileId: null });
