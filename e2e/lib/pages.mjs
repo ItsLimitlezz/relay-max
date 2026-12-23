@@ -24,13 +24,14 @@ const WORDS = /\bctd-(?:relay|overlay|obs)\b|\brelay-pro\b|\bCTD (?:Relay|Overla
 
 /**
  * In the page: its text, what is in its fields (not in a password's), and what a pointer or a screen reader is told.
- * `seen`: only of what is on the screen now.
+ * `seen`: only of what is on the screen now, without a log's lines: those are the programs' own words, paths and ids.
  */
 const read = (seen) => {
   const all = (selector) => [...document.querySelectorAll(selector)].filter((e) => !seen || e.checkVisibility());
+  const logs = seen ? all('.log-view').map((e) => e.innerText) : [];
   return [
     document.title,
-    document.body?.innerText ?? '',
+    logs.reduce((text, log) => text.replace(log, ''), document.body?.innerText ?? ''),
     ...all('input:not([type="password"]), textarea').map((e) => e.value),
     ...all('[title], [aria-label], [placeholder]').flatMap((e) => ['title', 'aria-label', 'placeholder'].map((a) => e.getAttribute(a) ?? '')),
   ].join('\n');
@@ -190,6 +191,15 @@ export class Pages {
     const picture = () => obs.locator('#program-img').getAttribute('src');
     const first = await until(picture, 30_000, "a picture in OBS's Program");
     await until(async () => (await picture()) !== first, 30_000, "a second picture in OBS's Program");
+  }
+
+  /** The simple view's Program is the stream itself, played back: it plays. */
+  async live(page = this.page) {
+    const video = page.locator('.live-frame video');
+    const at = () => video.evaluate((v) => v.currentTime);
+    const first = await until(at, 60_000, 'the live picture to start');
+    await until(async () => (await at()) > first, 30_000, 'the live picture to move');
+    await page.locator('.live-frame .live-overlay').waitFor({ state: 'hidden' });
   }
 
   async view(name) {

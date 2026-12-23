@@ -191,7 +191,7 @@ export async function overlays(show) {
 
   await pages.view('Simple view');
   await pages.page.getByRole('region', { name: 'Program', exact: true }).waitFor();
-  await pages.page.waitForTimeout(2000); // its pictures arrive
+  await pages.live().catch((err) => wrong.push(`the simple view: ${err.message}`));
   await pages.at('studio-simple');
   await pages.view('Full OBS');
   if (wrong.length) throw new Error(wrong.join('; '));
