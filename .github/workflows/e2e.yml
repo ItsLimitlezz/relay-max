@@ -56,9 +56,13 @@ env:
 jobs:
   # A trial, not for merging: an install of the published version gets the new image (e2e/upgrade.mjs)
   upgrade:
-    name: An earlier install gets the new image
+    name: An earlier install gets the new image (${{ matrix.before }})
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        before: [max, pro]
     env:
       FROM_RUN: '51400400464' # try/saving-check: ctd-obs with #156, #157 and #158
     steps:
@@ -94,6 +98,7 @@ jobs:
       - name: Upgrade
         working-directory: e2e
         env:
+          UPGRADE_KIND: ${{ matrix.before }}
           E2E_IMAGE: ${{ inputs.image || 'ctd-live-server-pro:e2e' }}
           CTD_OBS_FRESH_LANDSCAPE: 1280x720
           CTD_OBS_FRESH_VERTICAL: 720x1280
@@ -103,6 +108,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: upgrade
-          path: e2e/artifacts/upgrade
+          name: upgrade-${{ matrix.before }}
+          path: e2e/artifacts/upgrade*
           if-no-files-found: warn
