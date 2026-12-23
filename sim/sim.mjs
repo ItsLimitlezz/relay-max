@@ -948,7 +948,7 @@ test('obs-restart-count', 'Restart CTD OBS: the restart is counted, it is not a 
 });
 
 if (OBS_ON) {
-  // Record on the dashboard: CTD OBS records what it sends into its own folder under /data. A recording that
+  // Record in the Studio: CTD OBS records what it sends into its own folder under /data. A recording that
   // stayed at 0 bytes and never stopped, with nothing said on the page, was seen once: so the file must grow.
   test('record', 'Record makes a file that grows, stops when told, downloads and can be deleted', async () => {
     if (!serverObs()) skip('CTD OBS is not on in this server (SIM_OBS=1 on a Max image)');

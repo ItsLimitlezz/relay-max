@@ -50,7 +50,7 @@ services:
     # ends this container and not the NAS.
     memswap_limit: 6g
     ports:
-      # Web UI + API (HTTPS, self-signed), the Studio at /studio/ and CTD OBS Web at /obs/:
+      # Web UI + API (HTTPS, self-signed), with the overlay pages at /studio/ and CTD OBS Web at /obs/:
       # https://<NAS-LAN-address>:31443 on your LAN. A high port that no other app uses (check on
       # the Apps page). Never forward it on the router.
       - "31443:8443"

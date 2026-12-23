@@ -4,16 +4,18 @@
 
 It was called Relay Pro Max while phase 1 was built; old reports and the phase 1 plan (`docs/PLAN.md`) keep that name. This repository was named ctd-live-server-pro until December 2026.
 
-![The Switcher in Relay Max: a camera on Program, with scenes, sources, the audio mixer and transitions, in the browser](docs/images/switcher.png)
+![OBS in Relay Max: a camera on Program, with scenes, sources, the audio mixer and transitions, in the browser](docs/images/switcher.png)
 
-*The Switcher: CTD OBS on the server, run from the browser. The camera here is a test pattern.*
+*CTD OBS on the server, run from the browser. The camera here is a test pattern.*
+
+**These screenshots are from the first build that worked (22 December 2026) and are out of date.** Relay Max opens with the **Studio** now: OBS, your overlays, the chat, the destinations and the cameras on one screen. New screenshots follow once the new version has had its first test.
 
 <details>
 <summary><b>More screenshots</b></summary>
 
-**Dashboard.** Both feeds come from the Switcher. This server has no graphics card, so Relay makes the vertical one from the landscape picture.
+**The Status page** (called the dashboard in this build). Both feeds come from OBS. This server has no graphics card, so Relay makes the vertical one from the landscape picture.
 
-![The Relay Max dashboard: test mode on, the landscape and vertical feeds online](docs/images/dashboard.png)
+![The Status page of Relay Max: test mode on, the landscape and vertical feeds online](docs/images/dashboard.png)
 
 **Templates.** Overlay designs, ready to preview and use.
 
@@ -25,7 +27,7 @@ It was called Relay Pro Max while phase 1 was built; old reports and the phase 1
 
 **On a phone.**
 
-<img src="docs/images/phone-switcher.png" alt="The Switcher on a phone" width="300"> <img src="docs/images/phone-dashboard.png" alt="The dashboard on a phone" width="300">
+<img src="docs/images/phone-switcher.png" alt="OBS on a phone" width="300"> <img src="docs/images/phone-dashboard.png" alt="The Status page on a phone" width="300">
 
 </details>
 
@@ -54,7 +56,7 @@ git submodule update --remote   # move both to their branch heads
 ```
 
 ## Two ways to run it
-- **Server:** CTD OBS runs headless (no screen) inside the image, as a child Relay Pro supervises (like Overlay). Cameras and phones send in over SRT/SRTLA, into Extra feeds. CTD OBS Web (`/obs/`) and the Live apps control it.
+- **Server:** CTD OBS runs headless (no screen) inside the image, as a child Relay Pro supervises (like Overlay). Cameras and phones send in over SRT/SRTLA, into Extra feeds. It is run from one page, the **Studio**: all of OBS, with your overlays, the chat, the destinations and the cameras beside it. The Live apps work with it too.
 - **Hybrid:** CTD OBS runs on the production machine and dials out to the server (the OBS uplink). No port is opened on the OBS computer.
 
 ## Rules
