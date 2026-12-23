@@ -579,13 +579,13 @@ async function main() {
       show.film = show.engine.film();
       await sleep(1000); // it runs before the kill
     }
-    // Counted last: what comes on top of it after the kill is from the CTD OBS that came back.
-    const bytesBefore = { landscape: sinks.landscape.bytes(), vertical: sinks.vertical.bytes() };
     const filesBefore = { landscape: sinks.landscape.n, vertical: sinks.vertical.n };
+    const missing = { landscape: sinks.landscape.missing(), vertical: sinks.vertical.missing() };
     const t = Date.now();
     if (MODE === 'image' && supervisedByRelay) execFileSync('docker', ['exec', relay.containerName, 'sh', '-c', `kill -9 ${Number(pid)}`]); // the shell's kill: the slim image has no /bin/kill
     else process.kill(pid, 'SIGKILL');
     const seen = new Set();
+    let atSinks = null; // when both inputs had a new sender: what comes on top of it is the new picture
     let back = null;
     while (Date.now() - t < 90_000) {
       const s = await session();
@@ -599,16 +599,20 @@ async function main() {
       // A new child: its pid from Relay's /api/system/obs (the real CTD OBS's /healthz has no pid, so h.pid alone
       // would read "new" before the kill even took effect).
       const nowPid = supervisedByRelay ? await admin.raw('GET', '/api/system/obs').then((r) => (r.ok ? r.json() : null)).then((x) => x?.pid ?? null).catch(() => null) : h?.pid;
-      const feedsBack = s.feeds.every((f) => f.online);
+      // Until then both inputs may read "online" and both destinations "live", and Relay's pushes send the rest they have.
+      if (s.feeds.every((f) => f.online && Date.parse(f.since) > t)) atSinks ??= { landscape: sinks.landscape.bytes(), vertical: sinks.vertical.bytes() };
       const live = ['landscape', 'vertical'].every((f) => destState(s, f)?.phase === 'live');
-      if (h?.obs === 'running' && nowPid && nowPid !== pid && feedsBack && live && sinks.landscape.bytes() > bytesBefore.landscape + 200_000 && sinks.vertical.bytes() > bytesBefore.vertical + 200_000) {
+      const arrives = atSinks && ['landscape', 'vertical'].every((f) => sinks[f].bytes() > atSinks[f] + 200_000);
+      if (h?.obs === 'running' && nowPid && nowPid !== pid && live && arrives) {
         back = { ms: Date.now() - t, h };
         break;
       }
       await sleep(500);
     }
+    const missingMs = { landscape: missing.landscape(), vertical: missing.vertical() };
     if (!back) throw new Error('CTD OBS did not come back (or the sinks got nothing new) within 90 s');
     report.timings.obsRecoveryMs = back.ms;
+    report.sinks.missingMs = missingMs;
     await sleep(4000);
     const probes = {};
     for (const f of ['landscape', 'vertical']) {
@@ -630,7 +634,7 @@ async function main() {
       obsProcs = await until(async () => (count() === 1 ? 1 : null), 15_000, 'exactly one CTD OBS process after the restart').catch(() => count());
       if (obsProcs !== 1) throw new Error(`${obsProcs} CTD OBS processes after the restart (expected 1: the killed one's children must die with it)`);
     }
-    return { summary: `session ${sessionId?.slice(0, 8)}… stayed live; OBS back and sinks flowing in ${(back.ms / 1000).toFixed(1)} s; push ${probes.landscape.newConnection ? 'reconnected' : 'kept its connection'}${obsProcs === null ? '' : '; one CTD OBS process after the restart'}` };
+    return { summary: `session ${sessionId?.slice(0, 8)}… stayed live; no new picture at the sinks for ${(missingMs.landscape / 1000).toFixed(1)} s (landscape) and ${(missingMs.vertical / 1000).toFixed(1)} s (vertical), and Relay says live on both again after ${(back.ms / 1000).toFixed(1)} s; push ${probes.landscape.newConnection ? 'reconnected' : 'kept its connection'}${obsProcs === null ? '' : '; one CTD OBS process after the restart'}` };
   });
   await steps.run('7b', 'the CTD OBS child is restarted by Relay Pro itself (supervisor backoff)', async (pending) => {
     if (!supervisedByRelay) pending('restarted by the harness, not Relay: relay-pro has no CTD OBS supervisor yet');
