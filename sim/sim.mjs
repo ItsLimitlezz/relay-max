@@ -38,8 +38,8 @@ const LATE_SECONDS = 45;
 const LATE_SHOWN_SECONDS = 15;
 // How far that camera's sound may be from its picture in what CTD OBS records, in ms: before it (which is easier to notice) and
 // after it. Broadcasters allow 40 and 60 (EBU R 37); a picture OBS draws late, on a busy machine, comes on top here.
-const SOUND_EARLY_MS = Number(process.env.SIM_SOUND_EARLY_MS) || 80;
-const SOUND_LATE_MS = Number(process.env.SIM_SOUND_LATE_MS) || 120;
+const SOUND_EARLY_MS = Number(process.env.SIM_SOUND_EARLY_MS) || 50;
+const SOUND_LATE_MS = Number(process.env.SIM_SOUND_LATE_MS) || 80;
 const FEED_STARTS = Math.max(1, Number(process.env.SIM_FEED_STARTS) || 6);
 const targetKbps = (feed, byRelay) => TARGET_KBPS[feed === 'vertical' && byRelay ? 'verticalByRelay' : feed];
 const SECONDS = Math.max(10, Number(process.env.SIM_SECONDS ?? 60));
