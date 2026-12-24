@@ -96,8 +96,9 @@ camera connects.
 
 What phones send has been tried with made-up streams over SRT, 24 December 2026: held upright and turned
 while sending, 1080p at 60 pictures a second, H.265, uneven frame rates, no sound. All were shown whole and
-the right way up. With 500 ms of latency the picture kept moving on a mobile network that lost 5 % of
-the packets. A phone that lost its network was back about 4 seconds after it connected again.
+the right way up. The sound was at most 0.05 seconds away from the picture. With 500 ms of latency the
+picture kept moving on a mobile network that lost 5 % of the packets. A phone that lost its network was
+back about 4 seconds after it connected again.
 
 **Turn HDR off in the camera or its app if you can.** CTD OBS shows an HDR camera, but its colours are duller,
 and a server without a graphics card has more to do: half a processor core to a whole one more than without HDR.
