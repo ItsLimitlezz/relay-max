@@ -24,10 +24,11 @@ runbook never opens it, never reads it and never changes it.
   the steps below and [at the end](#what-the-first-max-build-showed).
 - **The pages have changed since that run.** Relay Max opens with the **Studio** now: OBS, your
   overlays, the chat, the destinations and the cameras on one screen. It has no dashboard any more.
-  Steps 3 to 6 are written from the source of the two pinned commits. The end-to-end test presses
-  the main buttons of these pages for every change (the set-up guide, OBS in the Studio, an overlay
-  on air), but on GitHub's machine. **Nobody has gone through the steps on a test install yet.**
-  Where a page and a step differ, write down both.
+  On 24 December 2026 a program went through steps 2A to 6 as they are written here, on a fresh
+  install (A) of `sha-ea007b3`: it ran the paste blocks of this page and pressed the buttons it
+  names, and every step went as described. **No person has done it yet.** The end-to-end test
+  presses the main buttons for every change, on GitHub's machine. Where a page and a step differ,
+  write down both.
 - Relay Pro's own test builds are `:max-stub-sha-<short>`. They carry a **stand-in** for CTD OBS,
   not CTD OBS. This runbook is not for them: a stand-in build can never be called ready with it.
 - Never `:latest`, for either.
@@ -561,12 +562,13 @@ that build's: its "Switcher" is called OBS now, and its dashboard is the Status 
 
 ## Still open
 
-- **Nobody has used the new pages on a test install.** The Studio, the set-up guide and OBS inside
-  the Studio are gone through by the end-to-end test only, in a browser on GitHub's machine: one
-  camera, plain http, no graphics card. Steps 3 to 6 are the first real use.
+- **No person has used the new pages on a test install.** Programs have: the end-to-end test on
+  GitHub's machine (plain http), and the walk through this page on 24 December 2026 (https). Both
+  had one made-up camera and no graphics card. Steps 3 to 6 are the first real use.
 - **Overlays in the picture.** The overlay address on an overlay's own page did not draw inside the
   server on the first run. The Studio puts an overlay into the scene another way since then: as CTD
-  OBS's own **Overlay** source. The end-to-end test sees it draw. On a test install: check 5.9.
+  OBS's own **Overlay** source. The end-to-end test and the walk of 24 December saw it draw. On a
+  test install: check 5.9.
 - **A recording that stayed at 0 bytes and never stopped** was seen once on the first run. The cause
   is found and fixed in CTD OBS: on a server without a graphics card and with too much to do, drawing
   took all the time and the sound never came, so nothing was written and Stop waited for ever. Stop
