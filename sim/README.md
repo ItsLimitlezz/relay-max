@@ -53,6 +53,17 @@ against 2.6 and 4.5 without a camera** (averages over the whole run, 600 s soak,
 2026-12-17). Run it on a machine with at least 8 free cores and with nothing else running, or the frame rate says
 more about the machine than about the image.
 
+**On a machine that also does other work**, let the simulation go first. `SIM_SLICE` puts both containers into a
+systemd slice of that name, and the first line gives it the processor before everything else, until the machine
+restarts. Relay Max uses about 7 cores during the show and 4 otherwise, and the rest of the work gets what is left. On a
+machine whose cores are all taken it is not enough: on the same 12 cores 1.2 % of the pictures were late while the other
+work used 3 of them, and 12.9 % (`soak` failed) while it wanted them all (2026-12-24). Wait for a calmer hour then.
+
+```bash
+sudo systemctl set-property --runtime relaysim.slice CPUWeight=3000
+SIM_OBS=1 SIM_SLICE=relaysim.slice ./run-sim.sh <max image> 120
+```
+
 **On a small machine.** `SIM_LIGHT=1` (with `SIM_OBS=1`) makes CTD OBS draw 1024x576 with a quicker encoder setting and
 asks for 20 fps of it in place of 25, so that a run fits a machine with 4 cores and no graphics card. Every check runs as
 in a full run; how fast the image is at the size of a show, it doesn't say. CI does this after the end-to-end test, on the

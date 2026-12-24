@@ -11,6 +11,9 @@ services:
     image: ${SIM_IMAGE:?run this through run-sim.sh}
     init: true
     restart: "no"
+    # SIM_SLICE: a systemd slice for both containers, so that they can go first on a machine that also does other
+    # work (README.md). Empty = Docker's own place.
+    cgroup_parent: ${SIM_SLICE:-}
     shm_size: ${SIM_SHM:-1gb}
     mem_limit: ${SIM_MEM:-10g}
     memswap_limit: ${SIM_MEM:-10g}
@@ -40,6 +43,7 @@ services:
     profiles: [tools]
     init: true
     entrypoint: ["node", "/sim/sim.mjs"]
+    cgroup_parent: ${SIM_SLICE:-}
     mem_limit: 3g
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
