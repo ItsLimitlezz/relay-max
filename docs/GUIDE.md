@@ -204,10 +204,13 @@ time.
 ### What it needs
 
 - An **x86-64** machine. The image is built for amd64 only.
-- Real CPU. Compositing two canvases in software is heavy. There is no CPU figure yet: the
-  benchmark will give one.
-- The starting picture size is **1280×720 landscape and 720×1280 vertical at 30 fps**. It is a
-  starting point, to be confirmed by the benchmark.
+- **Real CPU: 8 cores, when there is no graphics card.** OBS then draws every picture on the processor.
+  Measured on the cores of a 2012 server (Xeon E5-2690) at the starting picture size: about 3 cores with
+  an empty picture, 4 to 6 with one camera, and about 1 more with an overlay. One 720p camera is the
+  supported setup without a graphics card. Leave the rest of the machine free: on one that is busy with
+  other work, OBS draws fewer pictures a second.
+- The starting picture size is **1280×720 landscape and 720×1280 vertical at 30 fps**. Without a graphics
+  card OBS draws the landscape picture only, and Relay cuts the vertical one out of the middle of it.
 - Before a real show, run it in test mode and watch CTD OBS's fps and skipped frames. If frames are
   skipped, use a smaller picture or a lower frame rate, or use hybrid for that show.
 - The server measures its encoders once, as it starts. If it was busy just then (a NAS that starts all

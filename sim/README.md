@@ -161,3 +161,7 @@ Results with `SIM_OBS=1`:
   - With `SIM_CAMERA=cam720`: 48 passed, 0 failed, 1 skipped.
   - With `SIM_CAMERA=cam1080`: 48 passed, 0 failed, 1 skipped. Lowest 30.1 fps, 5 skipped frames, 4.3 cores on
     average. The 1080p camera is drawn into CTD OBS's 1280x720 canvas.
+- Real CTD OBS, `sha-6c1c1f2`, `SIM_CAMERA=cam720`, 300 s soak, on 12 cores that had twice as much to do as they could
+  (other work on the machine), 2026-12-24: 42 passed, 1 failed, 1 skipped. `soak` found a real problem: the encode of
+  Relay's vertical picture could not keep up, and the media server cut it off once (relay-pro #71 fixes it). A soak of
+  120 s is too short to show it every time: it took 71 to 180 s.
