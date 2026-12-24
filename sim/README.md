@@ -73,7 +73,8 @@ SIM_OBS=1 SIM_NO_GPU=1 ./run-sim.sh <max-stub image> 120
 
 The script exits 0 and prints `RESULT: PASS` only when every check passes. Each run leaves
 `runs/<time>/out/report.txt`, `report-main.json`, `report-after-restart.json` and, with `SIM_OBS=1`,
-`report-server-log.json`; and under `host/` the cleaned server log, CPU and memory samples and the
+`report-server-log.json`; `soak.json`, every sample of the soak (what each destination got, what its input
+gave, how CTD OBS drew); and under `host/` the cleaned server log, CPU and memory samples and the
 container state.
 
 ## What it proves

@@ -691,6 +691,9 @@ test('soak', `Stays live for ${SECONDS} s with steady frame rate and no reconnec
   // With CTD OBS in the server as the source, its own health is read too: it must stay up the whole time.
   const obs = { fps: [], cpu: [], skipped: [], bad: 0, restarts: 0, crashes: 0 };
   const obs0 = serverObs() ? await obsStatus() : null;
+  // Every sample, for soak.json beside the report: a low figure means little without which stream it was and when.
+  const rows = [];
+  const started = Date.now();
   const bytes0 = Object.fromEntries((await sinkPaths()).map((p) => [p.name, p.bytesReceived ?? 0]));
   const end = Date.now() + SECONDS * 1000;
   while (Date.now() < end) {
@@ -707,6 +710,9 @@ test('soak', `Stays live for ${SECONDS} s with steady frame rate and no reconnec
         seen.kbps.push(d.stats.bitrateKbps);
         seen.byFeed[id === ctx.dest.vertical ? 'vertical' : 'landscape'].push(d.stats.bitrateKbps);
       }
+      const feed = id === ctx.dest.vertical ? 'vertical' : 'landscape';
+      const input = s.feeds?.find((f) => f.feed === feed);
+      rows.push({ at: Math.round((Date.now() - started) / 100) / 10, feed, phase: d?.phase, ...d?.stats, input: input?.online ? input.bitrateKbps : 'offline' });
     }
     if (obs0) {
       const st = await obsStatus();
@@ -719,8 +725,10 @@ test('soak', `Stays live for ${SECONDS} s with steady frame rate and no reconnec
       if (typeof h.fps === 'number') obs.fps.push(h.fps);
       if (typeof h.cpu === 'number') obs.cpu.push(h.cpu);
       if (typeof h.skippedFrames === 'number') obs.skipped.push(h.skippedFrames);
+      rows.push({ at: Math.round((Date.now() - started) / 100) / 10, feed: 'CTD OBS', state: st.state, fps: h.fps, drawMs: h.renderTimeMs, lateDrawing: h.renderLagged, lateEncoding: h.encodeLagged });
     }
   }
+  fs.writeFileSync(`${OUT}/soak.json`, `[\n${rows.map((r) => JSON.stringify(r)).join(',\n')}\n]\n`);
   const grew = (await sinkPaths()).filter((p) => (p.bytesReceived ?? 0) > (bytes0[p.name] ?? 0)).length;
   const min = (a) => (a.length ? Math.min(...a) : NaN);
   const avg = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : NaN);
@@ -729,7 +737,11 @@ test('soak', `Stays live for ${SECONDS} s with steady frame rate and no reconnec
   need(seen.retries === 0 && seen.recoveries === 0, `reconnects happened: retries ${seen.retries}, recoveries ${seen.recoveries}`);
   need(grew === 2, `only ${grew} of 2 streams kept growing at the simulated platform`);
   need(seen.fps.length > 0, 'the server reported no push statistics');
-  need(min(seen.fps) >= 27 && min(seen.speed) >= 0.95, `lowest frame rate ${min(seen.fps)}, lowest speed ${min(seen.speed)}`);
+  const lowest = (key) => {
+    const r = rows.filter((x) => x.uptimeSec > 8).reduce((a, b) => (b[key] < a[key] ? b : a));
+    return `${r[key]} (${r.feed}, ${r.at} s into the soak)`;
+  };
+  need(min(seen.fps) >= 27 && min(seen.speed) >= 0.95, `lowest frame rate ${lowest('fps')}, lowest speed ${lowest('speed')}`);
   const text = `${seen.fps.length} samples: lowest ${min(seen.fps).toFixed(1)} fps, lowest speed ${min(seen.speed).toFixed(2)}x, average ${Math.round(avg(seen.kbps))} kbps per destination, 0 reconnects`;
   if (!obs0) return text;
   const max = (a) => (a.length ? Math.max(...a) : NaN);
