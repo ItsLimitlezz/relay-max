@@ -389,7 +389,7 @@ Then check, with the camera running:
 | 5.4 | The badge **Source: extra feed …** on those two cards | Not there | There: the Extra feed is routed straight into the input, around CTD OBS |
 | 5.5 | Stop the camera (Ctrl-C) for 30 seconds | `test camera` goes Offline. Landscape and Vertical **stay Online**: CTD OBS keeps sending its canvases | Landscape or Vertical goes Offline with the camera: their picture was the camera's own |
 | 5.6 | Start the camera again: type `send_camera` and paste the ingest details once more. Then **Watch** on Landscape and on Vertical | CTD OBS's scene with the test pattern in it. Vertical is upright, taller than wide | A picture with no camera in it, or a Vertical that is a wide picture |
-| 5.7 | CTD OBS's own numbers (fps, CPU, skipped frames), in **Settings › Health and logs** (the Video card) | fps steady, skipped frames not climbing | fps falling or skipped frames climbing: write the numbers down |
+| 5.7 | CTD OBS's own numbers (fps, CPU, skipped frames), in **Settings › Health and logs** (the Video card) | fps steady, skipped frames not climbing. A: about 30. B with the 4 cores of its file: about 10 with a camera and an overlay, so motion is not smooth there. The file says what more cores give | fps falling or skipped frames climbing: write the numbers down |
 | 5.8 | **Record** in the Studio's bar. Wait 20 seconds, then **Stop recording**, and press it again when it says **Tap again to stop recording**. Then open **Recordings** beside it (also in the menu: **Library**, **Recordings**) | The session stays **Offline**. The recording is in the list with its length and size, and **plays or downloads** | No recording in the list; one of 0 bytes or with no length; one that still says it is recording a minute after Stop; a session that started |
 | 5.9 | **An overlay.** The Studio's dock, **Overlays**, **+ Overlay from a template**: choose one, press **Make it and show it**. (One you chose in the set-up guide is in the list already.) Then **Hide**, then **Show** | The list says **On air** and the overlay is drawn over the camera, in Program and in **Watch** on Landscape. **Hide** takes it away and **Show** brings it back | **Can't draw** or **Not drawing** in the list; a black or grey box over the camera; one that stays after Hide. Write down which |
 
@@ -574,6 +574,7 @@ that build's: its "Switcher" is called OBS now, and its dashboard is the Status 
   Check 5.8 and the simulation's `record` test look for it.
 - **`kernel bad events` at the end of the simulation counts the whole machine**, not only the run.
   A number above 0 is a failure only if `dmesg` shows an event from the time of the run.
-- The CPU and memory limits and the canvas sizes are starting values, to be confirmed by the
-  benchmark.
+- The memory limits and the canvas sizes are starting values, to be confirmed by the benchmark. The
+  CPU limit of the TrueNAS file is measured now: 4 cores are enough to see that everything works,
+  not for a smooth picture with a camera and an overlay. The file says how many are.
 - B (TrueNAS, next to prod) has not been run yet.

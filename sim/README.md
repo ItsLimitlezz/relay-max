@@ -166,3 +166,7 @@ Results with `SIM_OBS=1`:
   (other work on the machine), 2026-12-24: 42 passed, 1 failed, 1 skipped. `soak` found a real problem: the encode of
   Relay's vertical picture could not keep up, and the media server cut it off once (relay-pro #71 fixes it). A soak of
   120 s is too short to show it every time: it took 71 to 180 s.
+- The same on `sha-bf77734`, with that fixed, 2026-12-24: 42 passed, 1 failed, 1 skipped. Nothing was cut off any more.
+  For one minute another job on the machine left the server 3.3 to 3.9 cores, and the vertical stream went down to
+  0.93x (`soak`). Since then CTD OBS runs at a lower priority than the streams (relay-pro #72): in such a minute it
+  draws fewer pictures, and both streams keep up.

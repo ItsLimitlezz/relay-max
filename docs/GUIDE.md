@@ -207,8 +207,9 @@ time.
 - **Real CPU: 8 cores, when there is no graphics card.** OBS then draws every picture on the processor.
   Measured on the cores of a 2012 server (Xeon E5-2690) at the starting picture size: about 3 cores with
   an empty picture, 4 to 6 with one camera, and about 1 more with an overlay. One 720p camera is the
-  supported setup without a graphics card. Leave the rest of the machine free: on one that is busy with
-  other work, OBS draws fewer pictures a second.
+  supported setup without a graphics card. Leave the rest of the machine free. While it is busy with
+  other work, OBS draws fewer pictures a second and motion is less smooth. The streams go first: they
+  keep their frame rate.
 - The starting picture size is **1280×720 landscape and 720×1280 vertical at 30 fps**. Without a graphics
   card OBS draws the landscape picture only, and Relay cuts the vertical one out of the middle of it.
 - Before a real show, run it in test mode and watch CTD OBS's fps and skipped frames. If frames are

@@ -98,10 +98,13 @@ services:
       timeout: 10s
       start_period: 120s
       retries: 3
-    # Limits, so the test can never starve prod (or the NAS) of CPU or memory. Headless CTD OBS
-    # composites two canvases in software (llvmpipe): this is where the CPU goes. These are starting
-    # values, to be confirmed by the benchmark. Lower them if prod is short of headroom. pids counts
-    # threads, not only processes, so it is high.
+    # Limits, so the test can never starve prod (or the NAS) of CPU or memory. CTD OBS draws every
+    # picture on the CPU: this is where it goes. Measured with a 720p camera and an overlay in the
+    # scene, on the cores of a 2012 server (Xeon E5-2690): with 4 cores it draws about 10 pictures a
+    # second, with 6 about 26, with 8 all 30 (it uses about 6 of them). So 4.0 is enough to see that
+    # everything works, and too little to judge how smooth the picture is. For that, set 8.0, if the
+    # NAS has so many cores to spare while nothing is live on prod. Lower the limits if prod is short
+    # of headroom. pids counts threads, not only processes, so it is high.
     deploy:
       resources:
         limits:
