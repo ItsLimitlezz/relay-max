@@ -185,3 +185,6 @@ Results with `SIM_OBS=1`:
   For one minute another job on the machine left the server 3.3 to 3.9 cores, and the vertical stream went down to
   0.93x (`soak`). Since then CTD OBS runs at a lower priority than the streams (relay-pro #72): in such a minute it
   draws fewer pictures, and both streams keep up.
+- Real CTD OBS, `sha-dab3463`, `SIM_CAMERA=cam720`, 120 s soak, with `SIM_SLICE` on 12 cores while other work used 2 of
+  them, 2026-12-24: 51 passed, 0 failed, 1 skipped (all three parts together). CTD OBS drew 30 fps and none of 3601
+  pictures was late; a camera's sound came 7 ms after its picture (`camera-sync`).
