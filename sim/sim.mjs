@@ -36,6 +36,10 @@ const LOW_SHARE = 0.75;
 const LATE_SECONDS = 45;
 /** How soon it must be shown. CTD OBS hears from the server that it started, and looks every 10 s by itself. */
 const LATE_SHOWN_SECONDS = 15;
+// How far that camera's sound may be from its picture in what CTD OBS records, in ms: before it (which is easier to notice) and
+// after it. Broadcasters allow 40 and 60 (EBU R 37); a picture OBS draws late, on a busy machine, comes on top here.
+const SOUND_EARLY_MS = Number(process.env.SIM_SOUND_EARLY_MS) || 80;
+const SOUND_LATE_MS = Number(process.env.SIM_SOUND_LATE_MS) || 120;
 const FEED_STARTS = Math.max(1, Number(process.env.SIM_FEED_STARTS) || 6);
 const targetKbps = (feed, byRelay) => TARGET_KBPS[feed === 'vertical' && byRelay ? 'verticalByRelay' : feed];
 const SECONDS = Math.max(10, Number(process.env.SIM_SECONDS ?? 60));
@@ -285,6 +289,49 @@ function pattern({ size, fps, kbps }) {
 /** The server builds its addresses from the name it was asked under; force the container name anyway. */
 const toRelay = (url) => String(url).replace(/^(\w+:\/\/)[^/:?]+/, `$1${RELAY_HOST}`);
 const sendRtmp = (feed, url) => run(`obs-${feed}`, FFMPEG, [...pattern(FEEDS[feed]), '-f', 'flv', toRelay(url)]);
+/** A camera that claps once a second: three white pictures, and a 2 kHz tone for as long. Its lip sync can be measured. */
+function clapping({ size, fps, kbps }) {
+  const on = `lt(mod(t,1),${(2.5 / fps).toFixed(3)})`;
+  const args = pattern({ size, fps, kbps });
+  args[args.indexOf('-i') + 1] += `,drawbox=t=fill:color=white:enable='${on}'`;
+  args[args.lastIndexOf('-i') + 1] = `aevalsrc='0.5*sin(2*PI*2000*t)*${on}':s=48000:c=stereo`;
+  return args;
+}
+/** The moments (s) at which one of the numbers FFmpeg prints for each picture or piece of sound rises above a limit. */
+function rises(file, args, key, on, off) {
+  return new Promise((resolve) => {
+    const c = spawn(FFMPEG, ['-nostdin', '-hide_banner', '-loglevel', 'error', '-i', file, ...args, '-f', 'null', '-'], { stdio: ['ignore', 'pipe', 'ignore'] });
+    let out = '';
+    c.stdout.on('data', (d) => (out += d));
+    c.on('close', () => {
+      const at = [];
+      let t = 0;
+      let up = false;
+      for (const line of out.split('\n')) {
+        const time = line.match(/pts_time:([-\d.]+)/);
+        if (time) t = Number(time[1]);
+        if (!line.startsWith(`${key}=`)) continue;
+        const v = Number(line.slice(key.length + 1)); // "-inf" (no sound at all) is not a number
+        if (v > on && !up) at.push(t);
+        if (v > on) up = true;
+        else if (!(v >= off)) up = false;
+      }
+      resolve(at);
+    });
+  });
+}
+/** How long after its picture a clapping camera's sound comes in a recording, in ms (below 0: before it), over all its claps. */
+async function soundAfterPicture(file) {
+  const [white, tone] = await Promise.all([
+    rises(file, ['-an', '-vf', 'scale=64:36:flags=area,signalstats,metadata=print:key=lavfi.signalstats.YAVG:file=-'], 'lavfi.signalstats.YAVG', 200, 170),
+    rises(file, ['-vn', '-af', 'bandpass=f=2000:width_type=h:w=400,asetnsamples=n=240:p=0,astats=metadata=1:reset=1,ametadata=print:key=lavfi.astats.Overall.RMS_level:file=-'], 'lavfi.astats.Overall.RMS_level', -20, -30),
+  ]);
+  const apart = white
+    .map((w) => tone.map((x) => (x - w) * 1000).reduce((a, b) => (Math.abs(b) < Math.abs(a) ? b : a), Infinity))
+    .filter((d) => Math.abs(d) < 480)
+    .sort((a, b) => a - b);
+  return { claps: apart.length, ms: Math.round(apart[apart.length >> 1]), from: Math.round(apart[0]), to: Math.round(apart.at(-1)) };
+}
 const sendSrt = (feed, url) => run(`obs-srt-${feed}`, FFMPEG, [...pattern(FEEDS[feed]), '-f', 'mpegts', toRelay(url)]);
 
 // The simulated platform: MediaMTX from the image, any publisher accepted, control API on loopback only.
@@ -1134,11 +1181,13 @@ if (OBS_ON) {
       need(shown.some((x) => x.visible), 'the current scene has no camera source to show it in');
       // CTD OBS looks for it ever less often, over RTSP and over HLS in turns. 24 s after it began, HLS is next for 15 s.
       await sleep(24000);
-      sender = sendRtmp('guest', made.ingest.fullUrl);
+      sender = run('camera', FFMPEG, [...clapping(FEEDS.guest), '-f', 'flv', toRelay(made.ingest.fullUrl)]);
       const t0 = Date.now();
       await feedOnline(slot, sender);
       const first = await until(async () => (await cameraLog(log)).live[0], 40000, 1000, 'CTD OBS to show the camera');
-      await sleep(LATE_SECONDS * 1000);
+      const watched = Date.now();
+      ctx.claps = await recordClaps().catch((e) => ({ error: e.message })); // judged by camera-sync, the next check
+      await sleep(Math.max(0, LATE_SECONDS * 1000 - (Date.now() - watched)));
       const { over, lost } = await cameraLog(log);
       need(alive(sender), `the camera stopped: ${sender.tail.slice(-2).join(' | ')}`);
       const shownAfter = lineAfter(first, t0) / 1000;
@@ -1150,6 +1199,42 @@ if (OBS_ON) {
       await kill(sender);
       await http('DELETE', `/api/profiles/default/guest-feeds/${slot}`).catch(() => {});
     }
+  });
+}
+
+/** CTD OBS records what it sends for 24 s, and the camera in it claps: how far apart are its sound and its picture? */
+async function recordClaps() {
+  const list = async () => (await ok('GET', '/api/system/recordings')).recordings ?? [];
+  const before = new Set((await list()).map((r) => r.name));
+  const mine = async () => (await list()).find((r) => !before.has(r.name));
+  await sleep(3000);
+  await ok('POST', '/api/system/record', { action: 'start' });
+  await sleep(24000);
+  await ok('POST', '/api/system/record', { action: 'stop' });
+  const done = await until(async () => {
+    const r = await mine();
+    return r && !r.recording ? r : null;
+  }, 30000, 1000, 'the recording to stop');
+  const path = `/api/system/recordings/${encodeURIComponent(done.name)}`;
+  fs.writeFileSync('/tmp/sim-claps.mp4', (await raw('GET', path)).buf);
+  await ok('DELETE', path);
+  const heard = await soundAfterPicture('/tmp/sim-claps.mp4');
+  fs.rmSync('/tmp/sim-claps.mp4', { force: true });
+  return heard;
+}
+
+if (OBS_ON) {
+  // Someone who speaks into a phone: do the words come with the lips?
+  test('camera-sync', "A camera's sound comes with its picture", async () => {
+    if (!serverObs()) skip('not a Max image: there is no CTD OBS in the server');
+    if (await isStandIn()) skip('a stand-in image: only the real CTD OBS shows a camera');
+    need(ctx.claps, 'camera-late did not get as far as recording the camera');
+    const { error, claps, ms, from, to } = ctx.claps;
+    need(!error, `the recording of the camera failed: ${error}`);
+    need(claps >= 12, `only ${claps} claps to be seen and heard in 24 s of recording`);
+    const text = `the sound comes ${Math.abs(ms)} ms ${ms < 0 ? 'before' : 'after'} the picture (${from} to ${to} ms over ${claps} claps); allowed: ${SOUND_EARLY_MS} before, ${SOUND_LATE_MS} after`;
+    need(ms >= -SOUND_EARLY_MS && ms <= SOUND_LATE_MS, text);
+    return text;
   });
 }
 

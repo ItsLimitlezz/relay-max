@@ -55,6 +55,8 @@ services:
       SIM_OBS_MIN_FPS: ${SIM_OBS_MIN_FPS:-}
       SIM_OBS_MAX_LATE: ${SIM_OBS_MAX_LATE:-}
       SIM_CAMERA: ${SIM_CAMERA:-}
+      SIM_SOUND_EARLY_MS: ${SIM_SOUND_EARLY_MS:-}
+      SIM_SOUND_LATE_MS: ${SIM_SOUND_LATE_MS:-}
       SIM_ONLY: ${SIM_ONLY:-}
       SIM_FEED_STARTS: ${SIM_FEED_STARTS:-}
     env_file:
