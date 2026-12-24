@@ -35,7 +35,7 @@ fi
 # two apart by it.
 if [ -n "${SIM_LIGHT:-}" ]; then
   export CTD_OBS_FRESH_LANDSCAPE=1024x576 CTD_OBS_FRESH_VERTICAL=576x1024 CTD_OBS_FRESH_X264_PRESET=superfast
-  export SIM_OBS_MIN_FPS="${SIM_OBS_MIN_FPS:-20}"
+  export SIM_OBS_MIN_FPS="${SIM_OBS_MIN_FPS:-20}" SIM_OBS_MAX_LATE="${SIM_OBS_MAX_LATE:-0.1}"
 fi
 STAMP="$(date -u +%Y%m%d-%H%M%S)"
 RUN="$PWD/runs/$STAMP"
@@ -101,17 +101,23 @@ RID="$(relay_id)"
   done ) &
 SAMPLER=$!
 
-# The camera check writes down which extra feed is the camera; camera.mjs shows it in CTD OBS's scene, from inside the server's
-# container, because CTD OBS takes orders only from there.
+# The checks with a camera tell CTD OBS which feed to show and read its log, and both can be done only inside the server's
+# container: camera.mjs runs there for each question sim.mjs writes (out/camera-ask-1, -2, ...), and its answer goes beside it.
 CAMERA_JOB=""
-if [ -n "${SIM_CAMERA:-}" ]; then
-  ( while ! sudo -n test -s "$RUN/out/camera-slot"; do sleep 1; done
-    docker exec -i -u 568 "$RID" node --input-type=module - "$(sudo -n cat "$RUN/out/camera-slot")" "$CAM_SIZE" < camera.mjs 2>&1 | tail -1 | mask | sudo -n tee "$RUN/out/camera-ready.part" >/dev/null
-    sudo -n mv "$RUN/out/camera-ready.part" "$RUN/out/camera-ready" ) &
+if [ -n "${SIM_OBS:-}" ]; then
+  ( n=1
+    while :; do
+      until sudo -n test -s "$RUN/out/camera-ask-$n"; do sleep 1; done
+      read -ra ASK <<< "$(sudo -n cat "$RUN/out/camera-ask-$n")"
+      docker exec -i -u 568 "$RID" node --input-type=module - "${ASK[@]}" < camera.mjs 2>&1 | tail -1 | mask | sudo -n tee "$RUN/out/camera-answer-$n.part" >/dev/null
+      sudo -n mv "$RUN/out/camera-answer-$n.part" "$RUN/out/camera-answer-$n"
+      n=$((n + 1))
+    done ) &
   CAMERA_JOB=$!
 fi
 
 dc --profile tools run --rm --use-aliases -e SIM_PHASE=main sim; RC1=$?
+[ -n "$CAMERA_JOB" ] && kill "$CAMERA_JOB" 2>/dev/null; CAMERA_JOB=""
 
 echo "restarting the relay container to check that settings survive"
 docker restart -t 30 "$RID" >/dev/null 2>&1

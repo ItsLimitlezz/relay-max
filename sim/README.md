@@ -44,7 +44,9 @@ SIM_OBS=1 SIM_CAMERA=cam1080 ./run-sim.sh <max image> 300
 The camera is a ready-made clip sent to an extra feed. The image's own ffmpeg makes it before the server
 starts, at about 4 Mbps for 720p and 6 Mbps for 1080p. `camera.mjs` puts that feed into CTD OBS's scene from
 inside the server's container. Two checks are added: `camera` (the scene shows it at the camera's size) and
-`camera-end` (it was still sending and online at the end of the soak).
+`camera-end` (it was still sending and online at the end of the soak, and the reconnecting card took its place at
+most once in every 300 s). This camera sends before CTD OBS looks for it. One that starts later has a check of its
+own in every run with `SIM_OBS=1`: `camera-late`.
 
 What it costs: on 8 cores without a graphics card the server used **5.2 cores on average and 6.9 at the peak,
 against 2.6 and 4.5 without a camera** (averages over the whole run, 600 s soak, pull request 18, 15a22ff,
@@ -132,9 +134,10 @@ container state.
   | --- | --- |
   | `obs-state` | CTD OBS runs under the supervisor, healthy, both outputs live, and its own web and WebSocket ports cannot be reached from another machine |
   | `obs-proxy` | `/obs/` opens only when signed in: signed out, a page load is sent to sign-in and anything else gets 401; a WebSocket without Relay's own Origin gets 403. On the stand-in image also: it accepts the identity Relay signs, the page's own WebSocket is accepted, and its control API cannot be reached through Relay |
-  | `soak` | Also reads CTD OBS's own health every sample: running, both outputs live, no restart and no crash. Its own frame rate may not fall below 25 fps in any sample (`SIM_OBS_MIN_FPS` sets another limit, e.g. 20 for a 24 fps canvas): the destination always gets 30, because OBS repeats the last picture when it is late. Each destination must also get at least 75 % of its input's target bitrate on average |
+  | `soak` | Also reads CTD OBS's own health every sample: running, both outputs live, no restart and no crash. Its own frame rate may not fall below 25 fps over any 5 s (`SIM_OBS_MIN_FPS` sets another limit, e.g. 20 for a 24 fps canvas), and at most 2 % of all its pictures may be late (`SIM_OBS_MAX_LATE`, e.g. `0.05`): the destination always gets 30, because OBS repeats the last picture when it is late. Both come from CTD OBS's own count of late pictures, which misses none. Until 24 December 2026 one second out of every five was read instead, so a stutter was found or missed by luck. Each destination must also get at least 75 % of its input's target bitrate on average |
   | `feed-starts` | CTD OBS is restarted 6 times (`SIM_FEED_STARTS` sets another number), which starts the encoders of both inputs again. Neither input may stay below 75 % of its target bitrate for more than 10 s: 4500 kbps landscape, and 4000 kbps for a vertical made by Relay or 3500 for CTD OBS's own. An encoder that starts wrong gives a blocky picture while the frame rate and everything else look fine |
   | `record` | Record, as the Studio's button does it, real CTD OBS only (skipped on a stand-in): the recording's file must start growing within 30 s and still grow 6 s later, it cannot be downloaded while it is written, Stop ends it within 30 s, the list gives its length, the download is the whole file with a landscape picture and sound, signed out neither the list nor the file can be read, and Delete removes it. CTD OBS stays up, both inputs stay fed and no show starts. A data folder the engine cannot write to (seen on a network share) gives a 0-byte file that never stops: this check fails there |
+  | `camera-late` | The order a person does it in, real CTD OBS only (skipped on a stand-in): an extra feed is put into CTD OBS's scene, and only 24 s later a 960x540 camera starts to send to it. CTD OBS must show it within 15 s and read it over RTSP, and in the 45 s after that the reconnecting card may take its place once at most. HLS is only the way out for when RTSP fails: over it a camera was gone up to 11 times a minute. The line says how long it took |
   | `obs-unlink` | Both inputs unlinked: they go offline and stay free, CTD OBS keeps running, and an outside OBS with the profile's own key is accepted again |
   | `obs-relink` | Linked again: CTD OBS feeds both inputs and no show starts by itself |
   | `r-obs` | After the server restart: CTD OBS runs and feeds again, auto go-live is still off, and the session stays offline |

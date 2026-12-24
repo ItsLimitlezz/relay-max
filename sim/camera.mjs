@@ -1,19 +1,40 @@
-// Shows one Relay feed in every camera source of CTD OBS's scenes, then prints one line of JSON: the cameras the current
-// scene shows. run-sim.sh runs this inside the server's container (docker exec), because CTD OBS takes orders only from there.
-//   node --input-type=module - <guest slot> <size the camera sends> < camera.mjs
+// What the checks with a camera need from inside the server's container, because CTD OBS takes orders, and keeps its log, only
+// there. run-sim.sh runs this with docker exec each time sim.mjs asks; it does one thing and prints one line of JSON.
+//   node --input-type=module - show <extra feed> [size] < camera.mjs
+//       Shows that Relay feed in every camera source of CTD OBS's scenes. Prints the cameras of the current scene, once one of
+//       them is to be seen (with a size: once it has that size) or after 30 s, and "log", how long CTD OBS's log is by then. The
+//       camera of a new CTD OBS is hidden until it has a feed, and is shown a moment after it was given one.
+//   node --input-type=module - log <from> < camera.mjs
+//       Prints what the camera sources wrote in CTD OBS's log after that point, and "over", how they read the camera now:
+//       a source writes that only when it changes, so it is often said before that point.
 // The password is the one Relay wrote for its own use; it is read here and never printed.
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 
 const CAMERA_KIND = 'ctd_relay_feed_source';
-const [slot, size] = process.argv.slice(2);
+const [order, ...args] = process.argv.slice(2);
 const stop = (why) => {
   console.log(why);
   process.exit(1);
 };
 setTimeout(() => stop('CTD OBS did not answer within 45 s'), 45000);
 process.on('uncaughtException', (e) => stop(`error: ${e.message}`));
+
+// The newest log: CTD OBS starts a new one each time it starts. Every line begins with the time, in UTC.
+const logs = execFileSync('find', ['/data', '-path', '*/ctd-obs/logs/*', '-type', 'f']).toString().split('\n').filter(Boolean);
+const log = logs.sort((a, b) => fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs)[0];
+if (!log) stop('CTD OBS has no log');
+const logLength = () => fs.statSync(log).size;
+if (order === 'log') {
+  const whole = fs.readFileSync(log);
+  const ofCameras = (part) => part.toString().split('\n').filter((l) => l.includes('relay-feed: '));
+  const over = ofCameras(whole).findLast((l) => l.includes('playing over '))?.match(/playing over ([^\s(]+)/)[1] ?? 'nothing';
+  console.log(JSON.stringify({ over, lines: ofCameras(whole.subarray(Number(args[0]))) }));
+  process.exit(0);
+}
+if (order !== 'show') stop(`camera.mjs doesn't know "${order}"`);
+const [slot, size] = args;
 
 const file = execFileSync('find', ['/data', '-name', 'ws-password', '-type', 'f']).toString().split('\n')[0];
 if (!file) stop('no control password: is CTD OBS on?');
@@ -58,9 +79,9 @@ const look = async () => {
     }));
 };
 let shown = await look();
-for (let i = 0; i < 30 && !shown.some((s) => s.visible && s.source === size); i++) {
+for (let i = 0; i < 30 && !shown.some((s) => s.visible && (!size || s.source === size)); i++) {
   await new Promise((r) => setTimeout(r, 1000));
   shown = await look();
 }
-console.log(JSON.stringify({ cameras: cameras.length, shown }));
+console.log(JSON.stringify({ cameras: cameras.length, shown, log: logLength() }));
 process.exit(0);

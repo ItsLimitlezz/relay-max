@@ -17,9 +17,11 @@ const BASE = (process.env.SIM_BASE ?? 'https://relay:8443').replace(/\/+$/, '');
 const RELAY_HOST = new URL(BASE).hostname;
 const SELF = process.env.SIM_SELF ?? 'sim';
 const PHASE = process.env.SIM_PHASE ?? 'main';
-// The lowest frame rate CTD OBS in the server may draw at during the soak. The destination always gets
-// 30 fps, because OBS repeats the last picture when it is late, so only this shows a choppy show.
+// The lowest frame rate CTD OBS in the server may draw at during the soak, over each 5 s of it, and how many of all its pictures
+// may be late. The destination always gets 30 fps, because OBS repeats the last picture when it is late, so only this shows a
+// choppy show: the first limit a bad stretch, the second small stutters again and again.
 const OBS_MIN_FPS = Number(process.env.SIM_OBS_MIN_FPS) || 25;
+const OBS_MAX_LATE = Number(process.env.SIM_OBS_MAX_LATE) || 0.02;
 // A camera for CTD OBS's scene during the soak (SIM_CAMERA=cam720 or cam1080; run-sim.sh makes the clip and checks the value).
 const CAMERA = process.env.SIM_CAMERA ?? '';
 const CAMERA_SIZE = { cam720: '1280x720', cam1080: '1920x1080' }[CAMERA] ?? '';
@@ -30,6 +32,10 @@ const CAMERA_SIZE = { cam720: '1280x720', cam1080: '1920x1080' }[CAMERA] ?? '';
 const TARGET_KBPS = { landscape: 4500, vertical: 3500, verticalByRelay: 4000 };
 const LOW_MAX_SECONDS = 10;
 const LOW_SHARE = 0.75;
+// How long the camera that starts late is watched.
+const LATE_SECONDS = 45;
+/** How soon it must be shown. CTD OBS hears from the server that it started, and looks every 10 s by itself. */
+const LATE_SHOWN_SECONDS = 15;
 const FEED_STARTS = Math.max(1, Number(process.env.SIM_FEED_STARTS) || 6);
 const targetKbps = (feed, byRelay) => TARGET_KBPS[feed === 'vertical' && byRelay ? 'verticalByRelay' : feed];
 const SECONDS = Math.max(10, Number(process.env.SIM_SECONDS ?? 60));
@@ -196,6 +202,42 @@ function sizeOk(feed, w, h) {
   return feed === 'vertical' ? h > w : w > h;
 }
 const destOf = (state, id) => (state.destinations ?? []).find((d) => d.destinationId === id);
+
+// ---------------------------------------------------------------- a camera in CTD OBS
+// Only from inside the server's container can CTD OBS be given orders and its log be read, so run-sim.sh runs camera.mjs there
+// for every out/camera-ask-<n> written here, and puts what it printed into out/camera-answer-<n>.
+let asks = 0;
+async function inServer(...order) {
+  const n = ++asks;
+  fs.writeFileSync(`${OUT}/camera-ask-${n}.part`, `${order.join(' ')}\n`);
+  fs.renameSync(`${OUT}/camera-ask-${n}.part`, `${OUT}/camera-ask-${n}`);
+  const answer = `${OUT}/camera-answer-${n}`;
+  await until(async () => fs.existsSync(answer), 60000, 500, 'an answer from inside the server');
+  const said = fs.readFileSync(answer, 'utf8').trim();
+  try {
+    return JSON.parse(said);
+  } catch {
+    throw new Error(`CTD OBS and its camera: ${said.slice(0, 200)}`);
+  }
+}
+/** What the camera sources wrote in CTD OBS's log after `from`: over what they play, when a picture came, how often the reconnecting card took its place. */
+async function cameraLog(from) {
+  const { over, lines } = await inServer('log', from);
+  return {
+    over,
+    live: lines.filter((l) => l.endsWith(' → live')),
+    lost: lines.filter((l) => l.includes(': no signal for ')).length,
+  };
+}
+/** Milliseconds from a moment to a line of that log, which begins with the time of day in UTC. */
+const lineAfter = (line, moment) => (((Date.parse(`1970-01-01T${line.slice(0, 12)}Z`) - moment) % 864e5) + 864e5) % 864e5;
+const extraFeed = async (slot) => ((await ok('GET', '/api/profiles/default/guest-feeds')).guestFeeds ?? []).find((f) => f.slot === slot);
+/** Waits until Relay says that this extra feed is online. */
+const feedOnline = (slot, sender) =>
+  until(async () => {
+    if (!alive(sender)) throw new Fatal(`the camera stopped: ${sender.tail.slice(-2).join(' | ')}`);
+    return (await extraFeed(slot))?.online;
+  }, 45000, 1000, 'the camera to come online');
 
 // ---------------------------------------------------------------- child processes
 const procs = new Set();
@@ -664,21 +706,10 @@ if (OBS_ON && CAMERA) {
     // A ready-made clip sent as it is, so the sender itself costs next to nothing.
     const sender = run('camera', FFMPEG, ['-nostdin', '-loglevel', 'error', '-re', '-stream_loop', '-1', '-i', `/clip/${CAMERA}.flv`, '-c', 'copy', '-f', 'flv', toRelay(made.ingest.fullUrl)]);
     ctx.camera = { slot, sender };
-    await until(async () => {
-      if (!alive(sender)) throw new Fatal(`the camera stopped: ${sender.tail.slice(-2).join(' | ')}`);
-      return ((await ok('GET', '/api/profiles/default/guest-feeds')).guestFeeds ?? []).find((f) => f.slot === slot)?.online;
-    }, 45000, 1000, 'the camera to come online');
-    // Only the server's own container may control CTD OBS, so run-sim.sh runs camera.mjs there when it sees this file.
-    fs.writeFileSync(`${OUT}/camera-slot`, slot);
-    await until(async () => fs.existsSync(`${OUT}/camera-ready`), 60000, 500, 'the camera to be put into the scene');
-    const said = fs.readFileSync(`${OUT}/camera-ready`, 'utf8').trim();
-    let r;
-    try {
-      r = JSON.parse(said);
-    } catch {
-      throw new Error(`the camera could not be put into the scene: ${said.slice(0, 200)}`);
-    }
-    need(r.shown?.some((x) => x.source === CAMERA_SIZE && x.visible), `the scene shows no ${CAMERA_SIZE} camera: ${said.slice(0, 300)}`);
+    await feedOnline(slot, sender);
+    const r = await inServer('show', slot, CAMERA_SIZE);
+    need(r.shown.some((x) => x.source === CAMERA_SIZE && x.visible), `the scene shows no ${CAMERA_SIZE} camera: ${JSON.stringify(r.shown).slice(0, 300)}`);
+    ctx.camera.log = r.log;
     await sleep(15000); // let it settle before the soak measures
     return `${r.shown.length} camera source(s) in the scene: ${r.shown.map((x) => `${x.source} drawn ${x.drawn}`).join(', ')}`;
   });
@@ -691,6 +722,25 @@ test('soak', `Stays live for ${SECONDS} s with steady frame rate and no reconnec
   // With CTD OBS in the server as the source, its own health is read too: it must stay up the whole time.
   const obs = { fps: [], cpu: [], skipped: [], bad: 0, restarts: 0, crashes: 0 };
   const obs0 = serverObs() ? await obsStatus() : null;
+  // The rate CTD OBS drew at since the reading before, from its count of late pictures: that misses none. Its own `fps` is of
+  // one second only, so with a reading every 5 s it would be luck whether a stutter is seen.
+  const drawn = [];
+  let before = null;
+  const late = { first: null, last: null, pictures: 0 };
+  const drawnSince = (h) => {
+    const now = typeof h?.renderLagged === 'number' && h.at ? { ms: Date.parse(h.at), late: h.renderLagged, rate: h.fpsTarget ?? 30 } : null;
+    const last = before;
+    before = now;
+    late.first ??= now?.late ?? null;
+    if (!now || !last || now.ms <= last.ms) return undefined;
+    const seconds = (now.ms - last.ms) / 1000;
+    late.last = now.late;
+    late.pictures += now.rate * seconds;
+    const rate = Math.round((now.rate - (now.late - last.late) / seconds) * 10) / 10;
+    drawn.push(rate);
+    return rate;
+  };
+  drawnSince(obs0?.health);
   // Every sample, for soak.json beside the report: a low figure means little without which stream it was and when.
   const rows = [];
   const started = Date.now();
@@ -725,7 +775,7 @@ test('soak', `Stays live for ${SECONDS} s with steady frame rate and no reconnec
       if (typeof h.fps === 'number') obs.fps.push(h.fps);
       if (typeof h.cpu === 'number') obs.cpu.push(h.cpu);
       if (typeof h.skippedFrames === 'number') obs.skipped.push(h.skippedFrames);
-      rows.push({ at: Math.round((Date.now() - started) / 100) / 10, feed: 'CTD OBS', state: st.state, fps: h.fps, drawMs: h.renderTimeMs, lateDrawing: h.renderLagged, lateEncoding: h.encodeLagged });
+      rows.push({ at: Math.round((Date.now() - started) / 100) / 10, feed: 'CTD OBS', state: st.state, fps: h.fps, drawn: drawnSince(h), drawMs: h.renderTimeMs, lateDrawing: h.renderLagged, lateEncoding: h.encodeLagged });
     }
   }
   fs.writeFileSync(`${OUT}/soak.json`, `[\n${rows.map((r) => JSON.stringify(r)).join(',\n')}\n]\n`);
@@ -748,29 +798,39 @@ test('soak', `Stays live for ${SECONDS} s with steady frame rate and no reconnec
   need(obs.bad === 0, `CTD OBS was not running and healthy with both outputs live in ${obs.bad} sample(s)`);
   need(obs.restarts === 0 && obs.crashes === 0, `CTD OBS restarted ${obs.restarts} time(s) and crashed ${obs.crashes} time(s) during the soak`);
   const skipped = obs.skipped.length ? max(obs.skipped) - obs.skipped[0] : NaN;
-  const own = `CTD OBS itself: ${min(obs.fps)} to ${max(obs.fps)} fps, cpu up to ${max(obs.cpu)}, ${skipped} skipped frames`;
+  // The stand-in and older images don't count late pictures: their one-second readings have to do.
+  const rates = drawn.length ? drawn : obs.fps;
+  const lateShare = drawn.length ? (late.last - late.first) / late.pictures : 0;
+  const lateText = drawn.length ? `${late.last - late.first} of ${Math.round(late.pictures)} pictures late (${(lateShare * 100).toFixed(1)} %), ` : '';
+  const own = `CTD OBS itself: ${min(rates)} to ${max(rates)} fps, ${lateText}cpu up to ${max(obs.cpu)}, ${skipped} skipped frames`;
   if (!(await isStandIn())) for (const feed of ['landscape', 'vertical']) {
     const target = targetKbps(feed, relayMakesVertical(obs0));
     const got = Math.round(avg(seen.byFeed[feed]));
     need(got >= target * LOW_SHARE, `the ${feed} averaged ${got} kbps at its destination, far below its target of ${target}`);
   }
   need(obs.fps.length > 0, 'CTD OBS reported no frame rate');
-  need(min(obs.fps) >= OBS_MIN_FPS, `${own}; the limit is ${OBS_MIN_FPS} fps. The destinations still got ${min(seen.fps).toFixed(1)} fps or more, as repeated pictures`);
+  const still = `The destinations still got ${min(seen.fps).toFixed(1)} fps or more, as repeated pictures`;
+  need(min(rates) >= OBS_MIN_FPS, `${own}; the limit is ${OBS_MIN_FPS} fps over each 5 s. ${still}`);
+  need(lateShare <= OBS_MAX_LATE, `${own}; the limit is ${OBS_MAX_LATE * 100} % late in all. ${still}`);
   return `${text}; ${own}, 0 restarts`;
 });
 
 if (OBS_ON && CAMERA) {
   test('camera-end', 'The camera was there for the whole soak', async () => {
     need(ctx.camera, 'not run: there was no camera');
-    const { slot, sender } = ctx.camera;
-    const feed = ((await ok('GET', '/api/profiles/default/guest-feeds')).guestFeeds ?? []).find((f) => f.slot === slot);
+    const { slot, sender, log } = ctx.camera;
+    const feed = await extraFeed(slot);
     const ran = alive(sender);
     const last = sender.tail.slice(-2).join(' | ');
+    const { over, lost } = log === undefined ? {} : await cameraLog(log);
     await kill(sender);
     await ok('DELETE', `/api/profiles/default/guest-feeds/${slot}`);
     need(ran, `the camera stopped during the soak: ${last}`);
     need(feed?.online, 'the server says the camera is offline at the end of the soak');
-    return 'still sending and online at the end; its slot is removed again';
+    need(log !== undefined, 'not measured: the scene never showed the camera');
+    const most = Math.ceil(SECONDS / 300);
+    need(lost <= most, `the reconnecting card took the camera's place ${lost} times during the soak, played over ${over}; the limit is ${most}`);
+    return `still sending and online at the end, played over ${over}; the reconnecting card took its place ${lost} time(s); its slot is removed again`;
   });
 }
 
@@ -1056,6 +1116,40 @@ if (OBS_ON) {
     const all = `landscape ${settled.landscape.join(', ')}; vertical ${settled.vertical.join(', ')} kbps`;
     need(!bad.length, `less than ${LOW_SHARE * 100} % of the bitrate for more than ${LOW_MAX_SECONDS} s: ${bad.join(', ')}. All: ${all}`);
     return all;
+  });
+}
+
+if (OBS_ON) {
+  // The order a person does it in: first the camera is added, then it starts, and CTD OBS has been waiting for it. Such a camera
+  // was once read over HLS for as long as it sent, and the reconnecting card took its place up to 11 times a minute. One that
+  // sends before CTD OBS looks for it, like the soak's, was read over RTSP and was fine.
+  test('camera-late', 'A camera that starts while CTD OBS is waiting for it is shown, and stays', async () => {
+    if (!serverObs()) skip('not a Max image: there is no CTD OBS in the server');
+    if (await isStandIn()) skip('a stand-in image: only the real CTD OBS shows a camera');
+    const made = await ok('POST', '/api/profiles/default/guest-feeds', { name: 'Late camera' });
+    const slot = made.guestFeed.slot;
+    let sender;
+    try {
+      const { shown, log } = await inServer('show', slot);
+      need(shown.some((x) => x.visible), 'the current scene has no camera source to show it in');
+      // CTD OBS looks for it ever less often, over RTSP and over HLS in turns. 24 s after it began, HLS is next for 15 s.
+      await sleep(24000);
+      sender = sendRtmp('guest', made.ingest.fullUrl);
+      const t0 = Date.now();
+      await feedOnline(slot, sender);
+      const first = await until(async () => (await cameraLog(log)).live[0], 40000, 1000, 'CTD OBS to show the camera');
+      await sleep(LATE_SECONDS * 1000);
+      const { over, lost } = await cameraLog(log);
+      need(alive(sender), `the camera stopped: ${sender.tail.slice(-2).join(' | ')}`);
+      const shownAfter = lineAfter(first, t0) / 1000;
+      const text = `shown ${shownAfter.toFixed(1)} s after it started, played over ${over}; in the ${LATE_SECONDS} s after that the reconnecting card took its place ${lost} time(s)`;
+      // How often a camera is lost over HLS is luck (1 to 11 times a minute), so over what it is read counts by itself.
+      need(shownAfter <= LATE_SHOWN_SECONDS && over.startsWith('RTSP') && lost <= 1, text);
+      return text;
+    } finally {
+      await kill(sender);
+      await http('DELETE', `/api/profiles/default/guest-feeds/${slot}`).catch(() => {});
+    }
   });
 }
 

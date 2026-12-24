@@ -53,6 +53,7 @@ services:
       SIM_PHASE: main
       SIM_OBS: ${SIM_OBS:-}
       SIM_OBS_MIN_FPS: ${SIM_OBS_MIN_FPS:-}
+      SIM_OBS_MAX_LATE: ${SIM_OBS_MAX_LATE:-}
       SIM_CAMERA: ${SIM_CAMERA:-}
       SIM_ONLY: ${SIM_ONLY:-}
       SIM_FEED_STARTS: ${SIM_FEED_STARTS:-}

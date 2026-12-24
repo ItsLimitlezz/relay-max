@@ -90,11 +90,21 @@ that only sends RTMP can't be used: that port is never published. In a phone's a
 | Larix Broadcaster | Server, stream ID and passphrase, each in its field | Video codec H.264 |
 
 The settings of Moblin are from its public source, December 2026; no phone has been tried yet. The
-latency is a setting of the app, in milliseconds: 150 on the same network, 500 over the internet.
+latency is a setting of the app, in milliseconds: 150 on the same network, 500 over the internet. Keep
+the keyframe interval at 2 seconds, or set it to that: the picture comes with the next keyframe after the
+camera connects.
 
-**H.265 works too, but less well.** CTD OBS shows such a camera. The browser can't play it, so it has no
-small picture and no **Watch**. When it was away it can take up to about 40 seconds to come back; a
-camera with H.264 is back in under 10.
+What phones send has been tried with made-up streams over SRT, 24 December 2026: held upright and turned
+while sending, 1080p at 60 pictures a second, H.265, uneven frame rates, no sound. All were shown whole and
+the right way up. With 500 ms of latency the picture kept moving on a mobile network that lost 5 % of
+the packets. A phone that lost its network was back about 4 seconds after it connected again.
+
+**Turn HDR off in the camera or its app if you can.** CTD OBS shows an HDR camera, but its colours are duller,
+and a server without a graphics card has more to do: half a processor core to a whole one more than without HDR.
+
+**H.265 works too, but less well.** CTD OBS shows such a camera, and it is back as fast as one with
+H.264 when it was away: a few seconds after it sends again. The browser can't play it, so it has no small
+picture and no **Watch**.
 
 Two things not to do in server mode:
 
