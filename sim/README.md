@@ -188,5 +188,6 @@ Results with `SIM_OBS=1`:
 - Real CTD OBS, `sha-dab3463`, `SIM_CAMERA=cam720`, 120 s soak, with `SIM_SLICE` on 12 cores while other work used 2 of
   them, 2026-12-24: 51 passed, 0 failed, 1 skipped (all three parts together). CTD OBS drew 30 fps and none of 3601
   pictures was late; a camera's sound came 7 ms after its picture (`camera-sync`).
-- The same on `sha-98e13f4` (ctd-obs #169), other work used 3 cores, 2026-12-24: 51 passed, 0 failed, 1 skipped. CTD OBS
-  drew 30 fps and none of 3600 pictures was late; a camera's sound came 32 ms after its picture.
+- The same on `sha-98e13f4` (ctd-obs #169, 2026-12-24) and on `sha-6171622` (ctd-obs #170, 2026-12-25), other work used 3
+  cores: 51 passed, 0 failed, 1 skipped, both times. CTD OBS drew 30 fps and none of 3600 pictures was late; a camera's
+  sound came 32 ms after its picture.

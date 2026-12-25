@@ -29,10 +29,11 @@ runbook never opens it, never reads it and never changes it.
   names, and every step went as described. **No person has done it yet.** The end-to-end test
   presses the main buttons for every change, on GitHub's machine. Where a page and a step differ,
   write down both.
-- **The image for the first test by a person is `sha-98e13f4`.** The sealed simulation passed on it on
-  24 December 2026: 51 checks passed, none failed, one was skipped (`srtla-send`, not in the image). Its
+- **The image for the first test by a person is `sha-6171622`.** The sealed simulation passed on it on
+  25 December 2026: 51 checks passed, none failed, one was skipped (`srtla-send`, not in the image). Its
   pages are the ones of `sha-ea007b3`. What is new in it: the sound of a camera comes with its picture,
-  and after a slow network the two find back together faster.
+  after a slow network the two find back together faster, and a camera that falls a second behind keeps
+  its sound.
 - Relay Pro's own test builds are `:max-stub-sha-<short>`. They carry a **stand-in** for CTD OBS,
   not CTD OBS. This runbook is not for them: a stand-in build can never be called ready with it.
 - Never `:latest`, for either.
@@ -112,7 +113,7 @@ own computer (B).
 
 ```sh
 # Paste block 0: once per terminal window. Replace <short> first. Nothing here is committed.
-SHORT='<short>'                         # the 7-character commit of the Max image to test: 98e13f4 for the first test
+SHORT='<short>'                         # the 7-character commit of the Max image to test: 6171622 for the first test
 IMAGE="ghcr.io/itslimitlezz/relay-max:sha-${SHORT}"
 TEST='https://127.0.0.1:31443'          # A: on the Docker host, or through the SSH tunnel (step 2A)
 # TEST='https://<NAS-LAN-address>:31443'  # B: use this line instead, with the NAS's LAN address
