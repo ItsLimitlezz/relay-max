@@ -1,0 +1,4 @@
+# Added by run-sim.sh with SIM_GPU=1: the server gets the machine's NVIDIA cards (NVIDIA Container Toolkit, by CDI).
+services:
+  relay:
+    devices: ["nvidia.com/gpu=all"]

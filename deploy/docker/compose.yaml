@@ -93,6 +93,10 @@ services:
         target: /data
         bind:
           create_host_path: false
+    # An NVIDIA card for CTD OBS to draw on (docs/GUIDE.md, "What it needs"): with the NVIDIA Container
+    # Toolkit on the host, add these two lines to your copy:
+    #   devices:
+    #     - nvidia.com/gpu=all
     # Health: Relay's /healthz on the web port (the image's own check, stated here so that
     # "docker compose ps" shows it). Relay restarts a crashed CTD OBS itself, and that never fails
     # this check. Healthy here does NOT mean there is a picture: in server mode CTD OBS is the feed

@@ -84,6 +84,14 @@ itself. A stand-in image (`max-stub-*`) is told with `SIM_NO_GPU=1`:
 SIM_OBS=1 SIM_NO_GPU=1 ./run-sim.sh <max-stub image> 120
 ```
 
+**With an NVIDIA card.** `SIM_GPU=1` passes the machine's cards to the server (it needs the NVIDIA Container Toolkit; Docker
+finds the cards by their CDI names, so it needs no restart). CTD OBS then draws on the card and sends both inputs itself. The
+run fails when CTD OBS draws in software after all:
+
+```bash
+SIM_OBS=1 SIM_GPU=1 SIM_CAMERA=cam720 ./run-sim.sh <max image> 120
+```
+
 The script exits 0 and prints `RESULT: PASS` only when every check passes. Each run leaves
 `runs/<time>/out/report.txt`, `report-main.json`, `report-after-restart.json` and, with `SIM_OBS=1`,
 `report-server-log.json`; `soak.json`, every sample of the soak (what each destination got, what its input

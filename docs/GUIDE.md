@@ -221,6 +221,15 @@ time.
   supported setup without a graphics card. Leave the rest of the machine free. While it is busy with
   other work, OBS draws fewer pictures a second and motion is less smooth. The streams go first: they
   keep their frame rate.
+- **Or an NVIDIA card.** CTD OBS then draws on the card, and draws the vertical picture itself too. The
+  card doesn't need a video encoder: without one the processor still encodes. Measured on 30 December 2026
+  with an old mining card (P104-100) at 1920×1080 and 1080×1920, 30 fps: 6 cores for the whole container,
+  against 14 without the card, where OBS drew the landscape only. To use it, install NVIDIA's driver with its
+  OpenGL part (Ubuntu: `libnvidia-gl-…`) and the NVIDIA Container Toolkit on the host, and give the
+  container `devices: ["nvidia.com/gpu=all"]`. **Settings › Health and logs** says when OBS draws in
+  software. AMD and Intel cards have not been tried.
+- **Memory: 16 GB** in the machine is a good size when other programs run on it too. OBS alone takes 1 to
+  3 GB.
 - The starting picture size is **1280×720 landscape and 720×1280 vertical at 30 fps**. Without a graphics
   card OBS draws the landscape picture only, and Relay cuts the vertical one out of the middle of it.
 - Before a real show, run it in test mode and watch CTD OBS's fps and skipped frames. If frames are

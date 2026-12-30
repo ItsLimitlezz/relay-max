@@ -597,6 +597,8 @@ if (OBS_ON) {
     }, 180000, 2000, 'CTD OBS to report running and healthy');
     need(st.enabled === true && st.forced === true, `switch state is enabled=${st.enabled} forced=${st.forced}, expected both true with RELAY_PRO_OBS=1`);
     const byRelay = relayMakesVertical(st);
+    // SIM_GPU=1: drawing in software after all (a card that can't be used) would pass every other check.
+    if (process.env.SIM_GPU) need(st.health.renderer === 'gpu', `CTD OBS draws with ${st.health.rendererName ?? st.health.renderer ?? 'nothing it reports'}, not on the graphics card`);
     need(outputsOk(st.health.outputs, byRelay), `CTD OBS outputs are ${JSON.stringify(st.health.outputs ?? null)}, expected ${byRelay ? 'landscape live and vertical off (Relay makes the vertical input)' : 'both live'}`);
     // CTD OBS's own web and WebSocket ports are for Relay only: the one way in is /obs/, behind the sign-in.
     const open = [];
@@ -604,7 +606,7 @@ if (OBS_ON) {
     need(open.length === 0, `CTD OBS's own port(s) ${open.join(', ')} can be reached from another machine; they must be loopback only`);
     ctx.obs = { profile: st.profileId };
     const crashes = typeof st.crashes === 'number' ? `, crashes ${st.crashes}` : '';
-    return `state running, switched on by the container setting, feeds profile "${st.profileId}", restarts ${st.restarts ?? 0}${crashes}; inside: ${st.health.fps} fps, cpu ${st.health.cpu}, ${byRelay ? 'landscape output live, vertical canvas off' : 'both outputs live'}; its own two ports are closed to other machines`;
+    return `state running, ${process.env.SIM_GPU ? `drawing on ${st.health.rendererName}, ` : ''}switched on by the container setting, feeds profile "${st.profileId}", restarts ${st.restarts ?? 0}${crashes}; inside: ${st.health.fps} fps, cpu ${st.health.cpu}, ${byRelay ? 'landscape output live, vertical canvas off' : 'both outputs live'}; its own two ports are closed to other machines`;
   });
 
   test('obs-vertical-by-relay', 'Without a graphics card: CTD OBS sends landscape only and Relay makes the vertical input', async () => {

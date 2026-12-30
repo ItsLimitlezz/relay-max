@@ -8,6 +8,7 @@
 #   SIM_OBS=1 SIM_CAMERA=cam720 ./run-sim.sh <max image> 300      (a 720p30 camera in CTD OBS's scene during the soak)
 #   SIM_OBS=1 SIM_CAMERA=cam1080 ./run-sim.sh <max image> 300     (the same with a 1080p30 camera)
 #   SIM_OBS=1 SIM_LIGHT=1 ./run-sim.sh <max image> 60      (a smaller picture in CTD OBS: for a machine with 4 cores)
+#   SIM_OBS=1 SIM_GPU=1 ./run-sim.sh <max image> 120       (CTD OBS draws on the machine's NVIDIA card, README.md)
 #
 # Every run gets its own folder under runs/<time>/ : a fresh data folder, a throwaway admin made up
 # here (mode 0600 in runs/<time>/secrets, never printed), the report and the cleaned server log.
@@ -46,7 +47,7 @@ chmod 700 "$RUN/secrets"
 ( umask 077; printf 'SIM_USER=simadmin\nSIM_PASS=%s\n' "$(openssl rand -hex 16)" > "$RUN/secrets/sim.env" )
 
 export SIM_IMAGE="$IMG" SIM_RUN="$RUN" SIM_SECONDS="$SECS"
-dc() { docker compose -f compose.yml "$@"; }
+dc() { docker compose -f compose.yml ${SIM_GPU:+-f compose.gpu.yml} "$@"; }
 relay_id() { dc ps -q relay 2>/dev/null | head -1; }
 cleanup() {
   [ -n "${SAMPLER:-}" ] && kill "$SAMPLER" 2>/dev/null
