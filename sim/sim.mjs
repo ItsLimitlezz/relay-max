@@ -36,6 +36,10 @@ const LOW_SHARE = 0.75;
 const LATE_SECONDS = 45;
 /** How soon it must be shown. CTD OBS hears from the server that it started, and looks every 10 s by itself. */
 const LATE_SHOWN_SECONDS = 15;
+/** How often obs-take-give takes both inputs away from CTD OBS and gives them back. */
+const TAKE_ROUNDS = 8;
+/** How much more memory (MB) CTD OBS may use after that. It closes and opens its video encoders every time. */
+const TAKE_GROWTH_MB = 300;
 // How far that camera's sound may be from its picture in what CTD OBS records, in ms: before it (which is easier to notice) and
 // after it. Broadcasters allow 40 and 60 (EBU R 37); a picture OBS draws late, on a busy machine, comes on top here.
 const SOUND_EARLY_MS = Number(process.env.SIM_SOUND_EARLY_MS) || 50;
@@ -1459,6 +1463,61 @@ if (OBS_ON) {
     await until(async () => (await obsState()) === 'running' && fedByServerObs(await obsLocal(), relayMakesVertical(await obsStatus())) && (await feedsOnline()) >= 2, 120000, 1000, 'CTD OBS in the server to feed both inputs again');
     need((await session()).status === 'offline', 'linking the inputs started a show');
     return `CTD OBS in the server fed both inputs again ${Math.round((Date.now() - t0) / 1000)} s after linking; no show started by itself`;
+  });
+
+  // Relay takes an input away from CTD OBS when a guest gets it or an admin unlinks it, and gives it back later. Where CTD OBS makes
+  // the vertical itself (with a graphics card), the vertical once went off together with the landscape, and now and then CTD OBS
+  // stopped answering for good, crashed, or grew until it was killed (ctd-obs #177). Without a card its vertical canvas is switched
+  // on for this check.
+  test('obs-take-give', 'Inputs taken away from CTD OBS and given back: the other one stays on, and both always come back', async () => {
+    if (!serverObs()) skip('not a Max image: there is no CTD OBS in the server');
+    if (await isStandIn()) skip('a stand-in image: only the real CTD OBS has a vertical canvas');
+    need((await session()).status === 'offline', 'the session is not offline');
+    const link = (landscape, vertical) => ok('PUT', '/api/obs-local/default', { landscape, vertical });
+    let memory = 0;
+    const live = async (what, seconds = 30, steady = 2500) => {
+      const r = await inServer('outputs', 'landscape,vertical', steady, seconds * 1000);
+      need(r.ok, `${what}: CTD OBS doesn't send both within ${seconds} s (it says ${JSON.stringify(r.last)})`);
+      memory = r.memory;
+      return r.after - steady;
+    };
+    const canvas = async (on) => {
+      const r = await inServer('canvas', on ? 'on' : 'off');
+      need(r.ok, `the vertical canvas can't be switched ${on ? 'on' : 'off'}: ${r.error}`);
+    };
+    const before = await obsStatus();
+    const byRelay = relayMakesVertical(before);
+    if (byRelay) await canvas(true);
+    const slowest = { ms: 0 };
+    let grew = '';
+    try {
+      await live('at the start', 40, 5000); // its own vertical just switched on waits for Relay's to go
+      const first = memory;
+      await link(false, true);
+      const kept = await inServer('outputs', 'vertical', 5000, 8000);
+      need(kept.ok && !kept.breaks, `the landscape input was taken away and the vertical went off with it (CTD OBS says ${JSON.stringify(kept.last)})`);
+      await link(true, true);
+      await live('after the landscape alone was taken away');
+      for (let n = 0; n < TAKE_ROUNDS; n++) {
+        const pause = [0, 300, 1000, 2500][n % 4];
+        await link(false, false);
+        await sleep(pause);
+        await link(true, true);
+        const ms = await live(`round ${n + 1} of ${TAKE_ROUNDS}, given back ${pause} ms after they were taken away`);
+        if (ms > slowest.ms) Object.assign(slowest, { ms, pause });
+      }
+      await live('after the last round', 30, 5000);
+      grew = `${first} -> ${memory} MB`;
+      need(memory - first <= TAKE_GROWTH_MB, `CTD OBS's memory grew with every round: ${grew} after ${TAKE_ROUNDS} rounds, at most ${TAKE_GROWTH_MB} MB more is fine`);
+    } finally {
+      if (byRelay) await canvas(false);
+    }
+    if (byRelay) await until(async () => (await obsStatus()).verticalFromLandscape?.state === 'running' && (await feedsOnline()) >= 2, 90000, 1000, 'Relay to make the vertical input again');
+    need((await session()).status === 'offline', 'giving the inputs back started a show');
+    // A crashed CTD OBS is back within seconds, so the rounds alone don't show it.
+    const after = await obsStatus();
+    need((after.crashes ?? 0) === (before.crashes ?? 0) && (after.restarts ?? 0) === (before.restarts ?? 0), `CTD OBS crashed or was restarted meanwhile (crashes ${before.crashes ?? 0} -> ${after.crashes ?? 0}, restarts ${before.restarts ?? 0} -> ${after.restarts ?? 0})`);
+    return `the vertical stayed on while the landscape was away; both taken away and given back ${TAKE_ROUNDS} times, each time both live again, at the latest ${(slowest.ms / 1000).toFixed(1)} s later; memory ${grew}${byRelay ? '; the vertical canvas was switched on for this' : ''}`;
   });
 }
 

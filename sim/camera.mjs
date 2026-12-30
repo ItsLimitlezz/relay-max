@@ -1,5 +1,5 @@
-// What the checks with a camera need from inside the server's container, because CTD OBS takes orders, and keeps its log, only
-// there. run-sim.sh runs this with docker exec each time sim.mjs asks; it does one thing and prints one line of JSON.
+// What some checks need from inside the server's container, because CTD OBS takes orders, and keeps its log, only there.
+// run-sim.sh runs this with docker exec each time sim.mjs asks; it does one thing and prints one line of JSON.
 //   node --input-type=module - show <extra feed> [size] < camera.mjs
 //       Shows that Relay feed in every camera source of CTD OBS's scenes. Prints the cameras of the current scene, once one of
 //       them is to be seen (with a size: once it has that size) or after 30 s, and "log", how long CTD OBS's log is by then. The
@@ -7,6 +7,12 @@
 //   node --input-type=module - log <from> < camera.mjs
 //       Prints what the camera sources wrote in CTD OBS's log after that point, and "over", how they read the camera now:
 //       a source writes that only when it changes, so it is often said before that point.
+//   node --input-type=module - outputs <names> <steady ms> <within ms> < camera.mjs
+//       Waits until each of these outputs of CTD OBS (landscape,vertical) was live for so long without a break, or until the time
+//       is up. Prints "ok", "after" (ms), "breaks" (how often one that was live stopped being it), "last", what CTD OBS said last,
+//       and "memory", what it uses by then (MB).
+//   node --input-type=module - canvas on|off < camera.mjs
+//       Switches CTD OBS's own vertical canvas on or off (off: Relay makes the vertical from the landscape).
 // The password is the one Relay wrote for its own use; it is read here and never printed.
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
@@ -33,7 +39,30 @@ if (order === 'log') {
   console.log(JSON.stringify({ over, lines: ofCameras(whole.subarray(Number(args[0]))) }));
   process.exit(0);
 }
-if (order !== 'show') stop(`camera.mjs doesn't know "${order}"`);
+if (order === 'outputs') {
+  const [names, steady, within] = [args[0].split(','), Number(args[1]), Number(args[2])];
+  const t0 = Date.now();
+  let since = null; // live without a break since then
+  let breaks = 0;
+  let last = {};
+  let memory = 0;
+  while (true) {
+    const health = await fetch('http://127.0.0.1:4860/healthz', { signal: AbortSignal.timeout(2000) }).then((r) => r.json(), () => ({}));
+    last = health.outputs ?? {};
+    memory = health.memoryMb ?? 0;
+    const now = Date.now();
+    const live = names.every((n) => last[n] === 'live');
+    if (since !== null && !live) breaks++;
+    since = live ? (since ?? now) : null;
+    const ok = since !== null && now - since >= steady;
+    if (ok || now - t0 >= within) {
+      console.log(JSON.stringify({ ok, after: now - t0, breaks, last, memory }));
+      process.exit(0);
+    }
+    await new Promise((r) => setTimeout(r, 100));
+  }
+}
+if (order !== 'show' && order !== 'canvas') stop(`camera.mjs doesn't know "${order}"`);
 const [slot, size] = args;
 
 const file = execFileSync('find', ['/data', '-name', 'ws-password', '-type', 'f']).toString().split('\n')[0];
@@ -61,6 +90,12 @@ await new Promise((resolve, reject) => {
     else if (op === 7) waiting.get(d.requestId)?.(d);
   };
 });
+
+if (order === 'canvas') {
+  const { responseData: r } = await ask('CallVendorRequest', { vendorName: 'aitum-vertical-canvas', requestType: 'set_enabled', requestData: { enabled: args[0] === 'on' } });
+  console.log(JSON.stringify({ ok: r?.success === true, error: r?.error ?? '' }));
+  process.exit(0);
+}
 
 const cameras = (await ask('GetInputList')).inputs.filter((i) => i.unversionedInputKind === CAMERA_KIND);
 if (!cameras.length) stop('CTD OBS has no camera source to use');

@@ -160,6 +160,7 @@ container state.
   | `camera-sync` | The camera of `camera-late` claps once a second: three white pictures and a tone. CTD OBS records it for 24 s, and the recording says how far its sound is from its picture. At most 50 ms before it (`SIM_SOUND_EARLY_MS`) and 80 ms after it (`SIM_SOUND_LATE_MS`). On a machine with too much to do CTD OBS draws every picture late, and that counts here too |
   | `obs-unlink` | Both inputs unlinked: they go offline and stay free, CTD OBS keeps running, and an outside OBS with the profile's own key is accepted again |
   | `obs-relink` | Linked again: CTD OBS feeds both inputs and no show starts by itself |
+  | `obs-take-give` | The landscape taken away alone (as when a guest gets it): the vertical CTD OBS makes stays on. Both taken away and given back 8 times: each time both are live again within 30 s, CTD OBS neither crashed nor restarted, and its memory grew by at most 300 MB. Without a card CTD OBS's vertical canvas is switched on for this check only |
   | `r-obs` | After the server restart: CTD OBS runs and feeds again, auto go-live is still off, and the session stays offline |
   | `obs-clean-stop` | Runs last, over the server log of the whole run: every time CTD OBS was stopped it quit without a crash, without being killed and with a normal exit, and it did not crash at any other time. It reads the log because the status can call a crash at a stop a normal stop |
 
