@@ -39,7 +39,7 @@ runbook never opens it, never reads it and never changes it.
   `obs/ctd-obs/plugin_config/obs-browser/SingletonLock` in the data folder, and start it again.
 - Relay Pro's own test builds are `:max-stub-sha-<short>`. They carry a **stand-in** for CTD OBS,
   not CTD OBS. This runbook is not for them: a stand-in build can never be called ready with it.
-- Never `:latest`, for either.
+- Not `:latest` here: a test is of one build, so it is pinned to its commit.
 - A few things are still open after that first run. They are listed
   [at the end](#still-open). When you meet one, write down what you saw.
 
