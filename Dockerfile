@@ -23,7 +23,7 @@
 #
 # Node >= 24.7 is required (node:sqlite, crypto.argon2). Bump the tag below for Node security releases:
 # https://hub.docker.com/_/node/tags?name=24-bookworm-slim
-ARG NODE_IMAGE=node:24.21.0-bookworm-slim
+ARG NODE_IMAGE=node:24.24.0-bookworm-slim
 # The SRTLA receiver's pinned commit (BELABOX/srtla): built in the srtla stage, recorded in tools/versions.json.
 ARG SRTLA_COMMIT=37862da3d0c13b46956efd3f88877053293d97d6
 
