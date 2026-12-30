@@ -29,11 +29,14 @@ runbook never opens it, never reads it and never changes it.
   names, and every step went as described. **No person has done it yet.** The end-to-end test
   presses the main buttons for every change, on GitHub's machine. Where a page and a step differ,
   write down both.
-- **The image for the first test by a person is `sha-6171622`.** The sealed simulation passed on it on
-  25 December 2026: 51 checks passed, none failed, one was skipped (`srtla-send`, not in the image). Its
-  pages are the ones of `sha-ea007b3`. What is new in it: the sound of a camera comes with its picture,
-  after a slow network the two find back together faster, and a camera that falls a second behind keeps
-  its sound.
+- **The image for the first test by a person is `sha-96ce5be`.** The sealed simulation passed on it on
+  30 December 2026: 51 checks passed, none failed, one was skipped (`srtla-send`, not in the image). New
+  in it since `sha-6171622`: security updates (Node.js, npm packages, MediaMTX, cloudflared), and the
+  fixes of a review. A platform that stops receiving without a word reconnects, a full disk locks nobody
+  out, and uploads are not cut off or lost.
+- **Known in it:** when CTD OBS was killed (a power cut, for example) and the container is made new after
+  that, as an update does, every overlay in the picture can stay blank. Then stop the container, delete
+  `obs/ctd-obs/plugin_config/obs-browser/SingletonLock` in the data folder, and start it again.
 - Relay Pro's own test builds are `:max-stub-sha-<short>`. They carry a **stand-in** for CTD OBS,
   not CTD OBS. This runbook is not for them: a stand-in build can never be called ready with it.
 - Never `:latest`, for either.
@@ -113,7 +116,7 @@ own computer (B).
 
 ```sh
 # Paste block 0: once per terminal window. Replace <short> first. Nothing here is committed.
-SHORT='<short>'                         # the 7-character commit of the Max image to test: 6171622 for the first test
+SHORT='<short>'                         # the 7-character commit of the Max image to test: 96ce5be for the first test
 IMAGE="ghcr.io/itslimitlezz/relay-max:sha-${SHORT}"
 TEST='https://127.0.0.1:31443'          # A: on the Docker host, or through the SSH tunnel (step 2A)
 # TEST='https://<NAS-LAN-address>:31443'  # B: use this line instead, with the NAS's LAN address
