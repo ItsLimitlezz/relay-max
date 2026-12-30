@@ -162,8 +162,10 @@ export async function covered(pages, film) {
       continue;
     }
     const { drawn, flat: one, colour } = await pages.look(picture);
-    if (drawn > 0.9 && one <= 0.9) camera = true;
-    else if (drawn > 0.9 && (camera || /^#[ef]{3}$/.test(colour))) flat.push({ at, colour, picture }); // black before the camera came is nothing
+    // The test's camera has 16 % of one colour at most. Its CONNECTING card is some 90 % black, a little more or less
+    // with an overlay on it: that is not the camera yet.
+    if (drawn > 0.9 && one <= 0.5) camera = true;
+    else if (drawn > 0.9 && one > 0.9 && (camera || /^#[ef]{3}$/.test(colour))) flat.push({ at, colour, picture }); // black before the camera came is nothing
   }
   const pictures = film.filter((f) => f.picture).length;
   if (!flat.length) return `the camera was never covered (${pictures} pictures)`;

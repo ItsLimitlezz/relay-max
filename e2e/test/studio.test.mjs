@@ -53,6 +53,9 @@ test('a film in which something covers the camera is a failure', async () => {
   // CTD OBS was killed and is back.
   assert.equal(await covered(pages, film(camera, null, black, camera)), 'the camera was never covered (3 pictures)');
   await assert.rejects(covered(pages, film(camera, null, camera, white, camera)), /COVERED in 1 of 4/);
+  // Its camera shows the CONNECTING card first, with an overlay on it or not.
+  const card = (flat) => ({ drawn: 1, flat, colour: '#000' });
+  assert.equal(await covered(pages, film(camera, null, card(0.88), card(0.92), camera)), 'the camera was never covered (4 pictures)');
   await assert.rejects(covered(pages, film(camera, null)), /no picture/, 'it never came back');
   assert.deepEqual(kept, ['covered', 'covered', 'covered', 'covered']);
 });
