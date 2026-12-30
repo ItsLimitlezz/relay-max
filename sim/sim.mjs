@@ -36,6 +36,9 @@ const LOW_SHARE = 0.75;
 const LATE_SECONDS = 45;
 /** How soon it must be shown. CTD OBS hears from the server that it started, and looks every 10 s by itself. */
 const LATE_SHOWN_SECONDS = 15;
+/** How soon after a phone lost its network the backup must be on (it takes about 4.5 s), and how soon after it sends again the phone (6 to 7 s). */
+const BACKUP_SECONDS = 10;
+const RETURN_SECONDS = 20;
 /** How often obs-take-give takes both inputs away from CTD OBS and gives them back. */
 const TAKE_ROUNDS = 8;
 /** How much more memory (MB) CTD OBS may use after that. It closes and opens its video encoders every time. */
@@ -337,6 +340,28 @@ async function soundAfterPicture(file) {
   return { claps: apart.length, ms: Math.round(apart[apart.length >> 1]), from: Math.round(apart[0]), to: Math.round(apart.at(-1)) };
 }
 const sendSrt = (feed, url) => run(`obs-srt-${feed}`, FFMPEG, [...pattern(FEEDS[feed]), '-f', 'mpegts', toRelay(url)]);
+/**
+ * What a recording shows, one after the other, and for how long (s): "camera" (the test pattern), "backup" (the green of camera-failover)
+ * or "card" (neither: the reconnecting card, or nothing at all). It looks five times a second, and calls a half-faded picture a card.
+ */
+function shows(file) {
+  return new Promise((resolve) => {
+    const c = spawn(FFMPEG, ['-nostdin', '-hide_banner', '-loglevel', 'error', '-i', file, '-an', '-vf', 'fps=5,scale=64:36:flags=area,signalstats,metadata=print:file=-', '-f', 'null', '-'], { stdio: ['ignore', 'pipe', 'ignore'] });
+    let out = '';
+    c.stdout.on('data', (d) => (out += d));
+    c.on('close', () => {
+      const parts = [];
+      for (const picture of out.split(/^frame:/m).slice(1)) {
+        const of = (key) => Number(picture.match(new RegExp(`signalstats\\.${key}=([-\\d.]+)`))?.[1]);
+        // Measured: camera U 115-137, V 112-131, colour 78-101; backup 43, 27, 132; card 126-132, 121-126, 5-8.
+        const what = of('UAVG') < 80 && of('VAVG') < 80 ? 'backup' : of('SATAVG') > 50 && of('VAVG') > 100 ? 'camera' : 'card';
+        if (parts.at(-1)?.what !== what) parts.push({ what, seconds: 0 });
+        parts.at(-1).seconds += 0.2;
+      }
+      resolve(parts);
+    });
+  });
+}
 
 // The simulated platform: MediaMTX from the image, any publisher accepted, control API on loopback only.
 const SINK_CFG = [
@@ -1208,24 +1233,33 @@ if (OBS_ON) {
   });
 }
 
-/** CTD OBS records what it sends for 24 s, and the camera in it claps: how far apart are its sound and its picture? */
-async function recordClaps() {
+/** CTD OBS records what it sends while `during` runs. Returns a copy of the recording; its own is deleted. */
+async function recorded(during) {
   const list = async () => (await ok('GET', '/api/system/recordings')).recordings ?? [];
   const before = new Set((await list()).map((r) => r.name));
   const mine = async () => (await list()).find((r) => !before.has(r.name));
-  await sleep(3000);
   await ok('POST', '/api/system/record', { action: 'start' });
-  await sleep(24000);
-  await ok('POST', '/api/system/record', { action: 'stop' });
+  try {
+    await during();
+  } finally {
+    await ok('POST', '/api/system/record', { action: 'stop' });
+  }
   const done = await until(async () => {
     const r = await mine();
     return r && !r.recording ? r : null;
   }, 30000, 1000, 'the recording to stop');
   const path = `/api/system/recordings/${encodeURIComponent(done.name)}`;
-  fs.writeFileSync('/tmp/sim-claps.mp4', (await raw('GET', path)).buf);
+  const copy = '/tmp/sim-recorded.mp4';
+  fs.writeFileSync(copy, (await raw('GET', path)).buf);
   await ok('DELETE', path);
-  const heard = await soundAfterPicture('/tmp/sim-claps.mp4');
-  fs.rmSync('/tmp/sim-claps.mp4', { force: true });
+  return copy;
+}
+/** CTD OBS records what it sends for 24 s, and the camera in it claps: how far apart are its sound and its picture? */
+async function recordClaps() {
+  await sleep(3000);
+  const film = await recorded(() => sleep(24000));
+  const heard = await soundAfterPicture(film);
+  fs.rmSync(film, { force: true });
   return heard;
 }
 
@@ -1241,6 +1275,68 @@ if (OBS_ON) {
     const text = `the sound comes ${Math.abs(ms)} ms ${ms < 0 ? 'before' : 'after'} the picture (${from} to ${to} ms over ${claps} claps); allowed: ${SOUND_EARLY_MS} before, ${SOUND_LATE_MS} after`;
     need(ms >= -SOUND_EARLY_MS && ms <= SOUND_LATE_MS, text);
     return text;
+  });
+}
+
+if (OBS_ON) {
+  // A phone loses its network in the middle of a show. With camera failover on (ctd-obs #172) CTD OBS goes to a backup by itself, and
+  // back when the phone sends again. Nothing shows a backup's camera before, so only Relay can say whether it sends: the first backup
+  // here has one that doesn't, and must be passed over. The phone sends over SRT and is gone without a goodbye, as without a network.
+  test('camera-failover', 'A camera on program is lost: a backup takes its place, and the camera comes back by itself', async () => {
+    if (!serverObs()) skip('not a Max image: there is no CTD OBS in the server');
+    if (await isStandIn()) skip('a stand-in image: only the real CTD OBS shows a camera');
+    const slots = [];
+    const extra = async (name) => {
+      const made = await ok('POST', '/api/profiles/default/guest-feeds', { name });
+      slots.push(made.guestFeed.slot);
+      return { slot: made.guestFeed.slot, url: toRelay(made.ingest.srtUrl) };
+    };
+    let phone;
+    let on;
+    let film;
+    try {
+      const camera = await extra('Phone');
+      const send = () => (phone = run('camera', FFMPEG, [...pattern(FEEDS.guest), '-f', 'mpegts', camera.url]));
+      await feedOnline(camera.slot, send());
+      const { shown } = await inServer('show', camera.slot, FEEDS.guest.size);
+      need(shown.some((x) => x.visible && x.source === FEEDS.guest.size), `CTD OBS doesn't show the phone before it is lost: ${JSON.stringify(shown)}`);
+      on = await inServer('failover', 'on', (await extra('Phone that is off')).slot);
+      need(on.was === false, 'camera failover was on in a new CTD OBS; it has to be off until a person switches it on');
+      need(on.shown === 'live', `failover takes the phone on program for "${on.shown}", though it sends`);
+      need(on.hidden === 'down', `failover takes a backup's camera that doesn't send for "${on.hidden}": it doesn't know what Relay says about it`);
+      let lost;
+      let again;
+      let cut;
+      let back;
+      film = await recorded(async () => {
+        await sleep(4000);
+        lost = Date.now();
+        phone.kill('SIGKILL');
+        cut = await inServer('failover', 'wait', 30000);
+        need(cut.ok, `30 s after the phone was lost the backup isn't on program, but "${cut.program}" (failover said: ${cut.said.join('; ') || 'nothing'})`);
+        await sleep(5000);
+        again = Date.now();
+        send();
+        back = await inServer('failover', 'wait', 40000, on.program);
+        need(back.ok, `40 s after the phone sent again it isn't on program, but "${back.program}" (failover said: ${back.said.join('; ')})`);
+        await sleep(4000);
+      });
+      need(alive(phone), `the phone stopped: ${phone.tail.slice(-2).join(' | ')}`);
+      const [cutAfter, backAfter] = [(cut.at - lost) / 1000, (back.at - again) / 1000];
+      const seen = await shows(film);
+      const text = `the backup was on ${cutAfter.toFixed(1)} s after the phone was lost, and the phone ${backAfter.toFixed(1)} s after it sent again; the recording shows ${seen.map((p) => `${p.what} ${p.seconds.toFixed(1)} s`).join(', ')}; a backup whose camera is off was passed over`;
+      // Once there and once back: failover leaves 3 s between two switches, so none of them can be missed.
+      need(/camera (card )?backup (card )?camera$/.test(seen.map((p) => p.what).join(' ')), `the recording doesn't show the phone, then the backup and then the phone again: ${text} (failover said: ${back.said.join('; ')})`);
+      const late = seen.at(-2).what === 'card' ? seen.at(-2).seconds : 0;
+      need(late <= 1, `the phone was put back on before it had a picture: ${text}`);
+      need(cutAfter <= BACKUP_SECONDS && backAfter <= RETURN_SECONDS, `${text}; allowed: ${BACKUP_SECONDS} and ${RETURN_SECONDS} s`);
+      return text;
+    } finally {
+      if (on) await inServer('failover', 'off', on.program).catch(() => {});
+      if (film) fs.rmSync(film, { force: true });
+      await kill(phone);
+      for (const slot of slots) await http('DELETE', `/api/profiles/default/guest-feeds/${slot}`).catch(() => {});
+    }
   });
 }
 

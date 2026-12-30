@@ -13,6 +13,16 @@
 //       and "memory", what it uses by then (MB).
 //   node --input-type=module - canvas on|off < camera.mjs
 //       Switches CTD OBS's own vertical canvas on or off (off: Relay makes the vertical from the landscape).
+//   node --input-type=module - failover on <extra feed> < camera.mjs
+//       Makes two backup scenes: first one whose camera shows that feed, which nobody sends to, then one that is only green.
+//       Switches camera failover on with both, in this order, and with the way back. Prints "was" (was it on before), "program" (the
+//       scene on program), and what failover says about the camera of that scene ("shown") and of the first backup ("hidden"), once
+//       it said "live" and "down" for 3 s without a break, or after 30 s.
+//   node --input-type=module - failover wait <within ms> [scene] < camera.mjs
+//       Waits until that scene (without one: the green one) is on program. Prints "ok", "program", "at" (when it was, ms since 1970)
+//       and "said", all that failover wrote in CTD OBS's log.
+//   node --input-type=module - failover off <scene> < camera.mjs
+//       Puts that scene on program and takes failover and the two backup scenes away again.
 // The password is the one Relay wrote for its own use; it is read here and never printed.
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
@@ -62,7 +72,7 @@ if (order === 'outputs') {
     await new Promise((r) => setTimeout(r, 100));
   }
 }
-if (order !== 'show' && order !== 'canvas') stop(`camera.mjs doesn't know "${order}"`);
+if (!['show', 'canvas', 'failover'].includes(order)) stop(`camera.mjs doesn't know "${order}"`);
 const [slot, size] = args;
 
 const file = execFileSync('find', ['/data', '-name', 'ws-password', '-type', 'f']).toString().split('\n')[0];
@@ -94,6 +104,65 @@ await new Promise((resolve, reject) => {
 if (order === 'canvas') {
   const { responseData: r } = await ask('CallVendorRequest', { vendorName: 'aitum-vertical-canvas', requestType: 'set_enabled', requestData: { enabled: args[0] === 'on' } });
   console.log(JSON.stringify({ ok: r?.success === true, error: r?.error ?? '' }));
+  process.exit(0);
+}
+
+if (order === 'failover') {
+  const GREEN = 'Sim backup';
+  const OFF = 'Sim backup with a camera that is off';
+  const failover = async (what, requestData = {}) => {
+    const { responseData: r } = await ask('CallVendorRequest', { vendorName: 'ctd', requestType: `${what}Failover`, requestData });
+    if (!r?.ok) stop(`${what}Failover: ${r?.error ?? 'no answer'}`);
+    return r;
+  };
+  const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+  const programScene = async () => (await ask('GetCurrentProgramScene')).currentProgramSceneName;
+  const [what, first, ...rest] = args;
+  if (what === 'on') {
+    const { enabled: was } = await failover('Get');
+    const program = await programScene();
+    for (const [sceneName, inputKind, inputSettings] of [
+      [OFF, CAMERA_KIND, { profile: 'default', feed: `guest/${first}` }],
+      [GREEN, 'color_source_v3', { color: 0xff00ff00, width: 1920, height: 1080 }],
+    ]) {
+      await ask('CreateScene', { sceneName });
+      await ask('CreateInput', { sceneName, inputName: `${sceneName}: picture`, inputKind, inputSettings });
+    }
+    let now = await failover('Set', { enabled: true, returnWhenBack: true, scenes: [{ name: OFF }, { name: GREEN }] });
+    const health = (scene) => {
+      const its = now.allScenes.find((s) => s.name === scene)?.cameras.map((c) => c.name) ?? [];
+      return [...new Set(now.cameras.filter((c) => its.includes(c.source)).map((c) => c.health))].join(', ');
+    };
+    // A camera that was just given another feed is "live" from the one before for a moment, and then lost until the new one is there.
+    for (let i = 0, steady = 0; i < 60 && steady < 6; i++) {
+      await pause(500);
+      now = await failover('Get');
+      steady = health(program) === 'live' && health(OFF) === 'down' ? steady + 1 : 0;
+    }
+    console.log(JSON.stringify({ was, program, shown: health(program), hidden: health(OFF) }));
+  } else if (what === 'wait') {
+    const scene = rest.join(' ') || GREEN;
+    const end = Date.now() + Number(first);
+    const { lastAtMs: before } = await failover('Get');
+    let program = await programScene();
+    while (program !== scene && Date.now() < end) {
+      await pause(100);
+      program = await programScene();
+    }
+    const at = Date.now();
+    for (let i = 0; i < 15 && program === scene && (await failover('Get')).lastAtMs === before; i++) await pause(200); // it says so just after
+    const said = fs.readFileSync(log, 'utf8').split('\n').filter((l) => l.includes('[CTD] failover: ')).map((l) => l.split('failover: ')[1]);
+    console.log(JSON.stringify({ ok: program === scene, program, at, said }));
+  } else if (what === 'off') {
+    await failover('Set', { enabled: false, returnWhenBack: false, scenes: [] });
+    await ask('SetCurrentProgramScene', { sceneName: [first, ...rest].join(' ') });
+    await pause(1000);
+    for (const sceneName of [OFF, GREEN]) {
+      await ask('RemoveInput', { inputName: `${sceneName}: picture` }).catch(() => {});
+      await ask('RemoveScene', { sceneName }).catch(() => {});
+    }
+    console.log(JSON.stringify({ ok: true }));
+  } else stop(`camera.mjs doesn't know "failover ${what}"`);
   process.exit(0);
 }
 
