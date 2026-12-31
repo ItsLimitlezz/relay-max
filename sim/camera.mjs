@@ -140,11 +140,14 @@ if (order === 'failover') {
   } else if (what === 'on') {
     const { enabled: was } = await failover('GetFailover');
     const program = await programScene();
+    const { baseWidth, baseHeight } = await ask('GetVideoSettings');
     const backups = rest.map((r, n) => ({ scene: `${BACKUP} ${n + 1}`, feed: r.split('=')[0], health: r.split('=')[1] ?? '' }));
     for (const { scene: sceneName, feed } of backups) {
       const [inputKind, inputSettings] = feed === 'green' ? ['color_source_v3', { color: 0xff00ff00, width: 1920, height: 1080 }] : [CAMERA_KIND, { profile: 'default', feed: `guest/${feed}` }];
       await ask('CreateScene', { sceneName });
-      await ask('CreateInput', { sceneName, inputName: `${sceneName}: picture`, inputKind, inputSettings });
+      const { sceneItemId } = await ask('CreateInput', { sceneName, inputName: `${sceneName}: picture`, inputKind, inputSettings });
+      // "Fit to screen", as a person does it: at its own size a camera fills only a part of a bigger canvas, and shows() sees no backup.
+      await ask('SetSceneItemTransform', { sceneName, sceneItemId, sceneItemTransform: { positionX: 0, positionY: 0, alignment: 5, boundsType: 'OBS_BOUNDS_SCALE_INNER', boundsAlignment: 0, boundsWidth: baseWidth, boundsHeight: baseHeight } });
     }
     let now = await failover('SetFailover', { enabled: true, returnWhenBack: true, scenes: backups.map((b) => ({ name: b.scene })) });
     const health = (scene) => [...new Set(camerasOf(now, scene).map((c) => c.health))].join(', ');
