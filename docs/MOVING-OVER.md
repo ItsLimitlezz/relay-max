@@ -76,7 +76,8 @@ Going back is that tag together with the snapshot from step 2.
 | Before (prod today) | `ghcr.io/itslimitlezz/relay-pro:<prod-tag>` |
 | After | `ghcr.io/itslimitlezz/relay-max:sha-<short>`: the build that passed the sealed simulation and the test install |
 
-Never `:latest`, and never a `:max-stub-sha-<short>` build (those carry a stand-in for CTD OBS).
+Make the move itself with a commit, not `:latest`, so it is known what ran. After it, the install can
+[follow `:latest`](#following-latest). Never a `:max-stub-sha-<short>` build (those carry a stand-in for CTD OBS).
 
 ## Who and when
 
@@ -120,6 +121,31 @@ Never `:latest`, and never a `:max-stub-sha-<short>` build (those carry a stand-
    test mode first. Putting `RELAY_PRO_OBS: "0"` back stops CTD OBS and leaves `obs/` and `obs-config/` in
    place for next time.
 6. Keep the snapshot until Relay Max has run real shows.
+
+## Following `latest`
+
+`ghcr.io/itslimitlezz/relay-max:latest` is the newest build that passed the end-to-end test. With it,
+an update no longer needs the YAML edited.
+
+**Set it once:** Apps → `<prod-app>` → **Edit**, change two lines, and **Save**:
+
+```yaml
+    image: ghcr.io/itslimitlezz/relay-max:latest
+    pull_policy: always
+```
+
+**To update,** while nothing is live:
+
+1. Write down the version now running (it is at the foot of every page), and take a snapshot of `<prod-dataset>`.
+2. If the Apps page shows **Update** for the app, press it. If not, **Stop** the app and **Start** it:
+   `pull_policy: always` makes it look for a newer image each time it starts.
+3. Check it as in step 4 of the move.
+
+It doesn't update by itself while it runs. But **any** start may bring a newer version, a restart of
+the NAS too. To stay on one version for a big show, put `image:` back to that build's `sha-<short>`.
+
+**To go back:** set `image:` to the `sha-<short>` from before. If the newer version changed the
+database, restore the snapshot too ([Going back](#going-back)).
 
 ## Going back
 

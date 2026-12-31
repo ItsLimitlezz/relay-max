@@ -2,8 +2,8 @@
 #   pull request    -> checks; build amd64 (not pushed); no-AVX2 check; smoke test
 #   push to main    -> the same, then the publish job pushes :sha-<short commit>
 #   run by hand     -> the same; it publishes only when run on main
-# amd64 only for now (arm64 later). Never :latest: Relay Pro's own releases (relay-pro, tag v*) own :latest and :X.Y.Z;
-# this package is Relay Max's own (Relay-Pro's stand-in test builds are relay-pro:max-stub-sha-*).
+# amd64 only for now (arm64 later). Not :latest: latest.yml moves that, once the end-to-end
+# test has passed on the same commit. This package is Relay Max's own (Relay-Pro's stand-in test builds are relay-pro:max-stub-sha-*).
 #
 # Rights: only the publish job can write packages, only on main, only after the checks and the tested build pass. The
 # jobs that run the pull request's own Dockerfile and scripts have read access only. Every action is pinned by SHA.
@@ -46,7 +46,7 @@ jobs:
         with:
           node-version: 24
       - name: shellcheck
-        run: shellcheck image/entrypoint.sh image/test/*.sh
+        run: shellcheck image/entrypoint.sh image/move-latest.sh image/test/*.sh
       - name: Entrypoint tests (CPU line)
         run: sh image/test/entrypoint.test.sh
       - name: CTD OBS stop-check tests

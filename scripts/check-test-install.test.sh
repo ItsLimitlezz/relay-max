@@ -150,6 +150,8 @@ latest=latest
 prod_like="sha-$(printf '%s' 0000000)"
 expect_fail "the image on :latest" "$both" ': image: must be the placeholder' "" \
   "s/^    image: .*/    image: ghcr.io\\/itslimitlezz\\/relay-pro:${latest}/"
+expect_fail "the Relay Max image on :latest" "$both" ': image: must be the placeholder' "" \
+  "s/^    image: .*/    image: ghcr.io\\/itslimitlezz\\/relay-max:${latest}/"
 expect_fail "a stand-in build as the image" "$both" ': image: must be the placeholder' "" \
   's/^    image: .*/    image: ghcr.io\/itslimitlezz\/relay-pro:max-stub-sha-<short>/'
 expect_fail "the health check switched off" "$both" ': healthcheck: is required' "" \
