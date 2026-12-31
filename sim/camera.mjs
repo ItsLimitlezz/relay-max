@@ -13,16 +13,19 @@
 //       and "memory", what it uses by then (MB).
 //   node --input-type=module - canvas on|off < camera.mjs
 //       Switches CTD OBS's own vertical canvas on or off (off: Relay makes the vertical from the landscape).
-//   node --input-type=module - failover on <extra feed> < camera.mjs
-//       Makes two backup scenes: first one whose camera shows that feed, which nobody sends to, then one that is only green.
-//       Switches camera failover on with both, in this order, and with the way back. Prints "was" (was it on before), "program" (the
-//       scene on program), and what failover says about the camera of that scene ("shown") and of the first backup ("hidden"), once
-//       it said "live" and "down" for 3 s without a break, or after 30 s.
-//   node --input-type=module - failover wait <within ms> [scene] < camera.mjs
-//       Waits until that scene (without one: the green one) is on program. Prints "ok", "program", "at" (when it was, ms since 1970)
-//       and "said", all that failover wrote in CTD OBS's log.
+//   node --input-type=module - failover picture < camera.mjs
+//       Saves what the camera on program shows as its failure picture, as soon as that is mostly blue. Prints "pictures", all it has.
+//   node --input-type=module - failover on <backup>... < camera.mjs
+//       Makes a backup scene for each and switches camera failover on with them, in this order, and with the way back. A backup is
+//       "green" (nothing but that colour) or an extra feed's camera and what failover should come to say of it (<feed>=down).
+//       Prints "was" (was it on before), "program" (the scene on program), what failover says of the camera there ("shown"; or
+//       "not on program", when failover has already put a backup on), and "backups" ("scene" and "health" of each), once the shown
+//       one was "live" and the others as they should be for 3 s without a break, or after 30 s.
+//   node --input-type=module - failover wait <within ms> <scene> < camera.mjs
+//       Waits until that scene is on program. Prints "ok", "program", "at" (when it was, ms since 1970) and "said", all that
+//       failover wrote in CTD OBS's log.
 //   node --input-type=module - failover off <scene> < camera.mjs
-//       Puts that scene on program and takes failover and the two backup scenes away again.
+//       Puts that scene on program and takes failover, the backup scenes and all failure pictures away again.
 // The password is the one Relay wrote for its own use; it is read here and never printed.
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
@@ -108,56 +111,72 @@ if (order === 'canvas') {
 }
 
 if (order === 'failover') {
-  const GREEN = 'Sim backup';
-  const OFF = 'Sim backup with a camera that is off';
+  const BACKUP = 'Sim backup';
   const failover = async (what, requestData = {}) => {
-    const { responseData: r } = await ask('CallVendorRequest', { vendorName: 'ctd', requestType: `${what}Failover`, requestData });
-    if (!r?.ok) stop(`${what}Failover: ${r?.error ?? 'no answer'}`);
+    const { responseData: r } = await ask('CallVendorRequest', { vendorName: 'ctd', requestType: what, requestData });
+    if (!r?.ok) stop(`${what}: ${r?.error ?? 'no answer'}`);
     return r;
   };
   const pause = (ms) => new Promise((r) => setTimeout(r, ms));
   const programScene = async () => (await ask('GetCurrentProgramScene')).currentProgramSceneName;
-  const [what, first, ...rest] = args;
-  if (what === 'on') {
-    const { enabled: was } = await failover('Get');
+  const camerasOf = (now, scene) => {
+    const its = now.allScenes.find((s) => s.name === scene)?.cameras.map((c) => c.name) ?? [];
+    return now.cameras.filter((c) => its.includes(c.source));
+  };
+  const [what, ...rest] = args;
+  if (what === 'picture') {
+    const { source } = camerasOf(await failover('GetFailover'), await programScene())[0] ?? stop('there is no camera on program');
+    const set = async (change) => (await failover('SetFailover', { cameras: [{ source, picture: change }] })).cameras.find((c) => c.source === source).pictures;
+    let pictures = [];
+    for (let i = 0; i < 20 && !pictures.length; i++) {
+      pictures = await set('save');
+      const rgb = Buffer.from((await failover('GetFailoverPicture', { source, id: pictures.at(-1).id })).rgb, 'base64');
+      const mean = [0, 1, 2].map((k) => rgb.filter((_, n) => n % 3 === k).reduce((sum, v) => sum + v, 0) / (rgb.length / 3));
+      if (mean[2] - Math.max(mean[0], mean[1]) > 60) break;
+      pictures = await set('clear'); // it still shows the camera
+      await pause(500);
+    }
+    console.log(JSON.stringify({ source, pictures }));
+  } else if (what === 'on') {
+    const { enabled: was } = await failover('GetFailover');
     const program = await programScene();
-    for (const [sceneName, inputKind, inputSettings] of [
-      [OFF, CAMERA_KIND, { profile: 'default', feed: `guest/${first}` }],
-      [GREEN, 'color_source_v3', { color: 0xff00ff00, width: 1920, height: 1080 }],
-    ]) {
+    const backups = rest.map((r, n) => ({ scene: `${BACKUP} ${n + 1}`, feed: r.split('=')[0], health: r.split('=')[1] ?? '' }));
+    for (const { scene: sceneName, feed } of backups) {
+      const [inputKind, inputSettings] = feed === 'green' ? ['color_source_v3', { color: 0xff00ff00, width: 1920, height: 1080 }] : [CAMERA_KIND, { profile: 'default', feed: `guest/${feed}` }];
       await ask('CreateScene', { sceneName });
       await ask('CreateInput', { sceneName, inputName: `${sceneName}: picture`, inputKind, inputSettings });
     }
-    let now = await failover('Set', { enabled: true, returnWhenBack: true, scenes: [{ name: OFF }, { name: GREEN }] });
-    const health = (scene) => {
-      const its = now.allScenes.find((s) => s.name === scene)?.cameras.map((c) => c.name) ?? [];
-      return [...new Set(now.cameras.filter((c) => its.includes(c.source)).map((c) => c.health))].join(', ');
-    };
+    let now = await failover('SetFailover', { enabled: true, returnWhenBack: true, scenes: backups.map((b) => ({ name: b.scene })) });
+    const health = (scene) => [...new Set(camerasOf(now, scene).map((c) => c.health))].join(', ');
     // A camera that was just given another feed is "live" from the one before for a moment, and then lost until the new one is there.
+    let shown = '';
     for (let i = 0, steady = 0; i < 60 && steady < 6; i++) {
       await pause(500);
-      now = await failover('Get');
-      steady = health(program) === 'live' && health(OFF) === 'down' ? steady + 1 : 0;
+      now = await failover('GetFailover');
+      shown = (await programScene()) === program ? health(program) : 'not on program';
+      steady = shown === 'live' && backups.every((b) => health(b.scene) === b.health) ? steady + 1 : 0;
     }
-    console.log(JSON.stringify({ was, program, shown: health(program), hidden: health(OFF) }));
+    console.log(JSON.stringify({ was, program, shown, backups: backups.map((b) => ({ scene: b.scene, health: health(b.scene) })) }));
   } else if (what === 'wait') {
-    const scene = rest.join(' ') || GREEN;
-    const end = Date.now() + Number(first);
-    const { lastAtMs: before } = await failover('Get');
+    const [within, ...name] = rest;
+    const scene = name.join(' ');
+    const end = Date.now() + Number(within);
+    const { lastAtMs: before } = await failover('GetFailover');
     let program = await programScene();
     while (program !== scene && Date.now() < end) {
       await pause(100);
       program = await programScene();
     }
     const at = Date.now();
-    for (let i = 0; i < 15 && program === scene && (await failover('Get')).lastAtMs === before; i++) await pause(200); // it says so just after
+    for (let i = 0; i < 15 && program === scene && (await failover('GetFailover')).lastAtMs === before; i++) await pause(200); // it says so just after
     const said = fs.readFileSync(log, 'utf8').split('\n').filter((l) => l.includes('[CTD] failover: ')).map((l) => l.split('failover: ')[1]);
     console.log(JSON.stringify({ ok: program === scene, program, at, said }));
   } else if (what === 'off') {
-    await failover('Set', { enabled: false, returnWhenBack: false, scenes: [] });
-    await ask('SetCurrentProgramScene', { sceneName: [first, ...rest].join(' ') });
+    const { cameras } = await failover('GetFailover');
+    await failover('SetFailover', { enabled: false, returnWhenBack: false, scenes: [], cameras: cameras.filter((c) => c.picture).map((c) => ({ source: c.source, picture: 'clear' })) });
+    await ask('SetCurrentProgramScene', { sceneName: rest.join(' ') });
     await pause(1000);
-    for (const sceneName of [OFF, GREEN]) {
+    for (const { sceneName } of (await ask('GetSceneList')).scenes.filter((s) => s.sceneName.startsWith(BACKUP))) {
       await ask('RemoveInput', { inputName: `${sceneName}: picture` }).catch(() => {});
       await ask('RemoveScene', { sceneName }).catch(() => {});
     }

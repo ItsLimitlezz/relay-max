@@ -39,6 +39,9 @@ const LATE_SHOWN_SECONDS = 15;
 /** How soon after a phone lost its network the backup must be on (it takes about 4.5 s), and how soon after it sends again the phone (6 to 7 s). */
 const BACKUP_SECONDS = 10;
 const RETURN_SECONDS = 20;
+/** How long CTD OBS compares every picture of a camera with its failure picture before that comes, and how many pictures of it viewers may see (2 as a rule). */
+const COMPARE_SECONDS = 30;
+const FAILED_PICTURES = 5;
 /** How often obs-take-give takes both inputs away from CTD OBS and gives them back. */
 const TAKE_ROUNDS = 8;
 /** How much more memory (MB) CTD OBS may use after that. It closes and opens its video encoders every time. */
@@ -243,6 +246,20 @@ async function cameraLog(from) {
 /** Milliseconds from a moment to a line of that log, which begins with the time of day in UTC. */
 const lineAfter = (line, moment) => (((Date.parse(`1970-01-01T${line.slice(0, 12)}Z`) - moment) % 864e5) + 864e5) % 864e5;
 const extraFeed = async (slot) => ((await ok('GET', '/api/profiles/default/guest-feeds')).guestFeeds ?? []).find((f) => f.slot === slot);
+/** The extra feeds of one check, and the way to get rid of them. */
+function extraFeeds() {
+  const slots = [];
+  return {
+    async add(name) {
+      const made = await ok('POST', '/api/profiles/default/guest-feeds', { name });
+      slots.push(made.guestFeed.slot);
+      return { slot: made.guestFeed.slot, url: toRelay(made.ingest.srtUrl) };
+    },
+    async remove() {
+      for (const slot of slots) await http('DELETE', `/api/profiles/default/guest-feeds/${slot}`).catch(() => {});
+    },
+  };
+}
 /** Waits until Relay says that this extra feed is online. */
 const feedOnline = (slot, sender) =>
   until(async () => {
@@ -252,8 +269,8 @@ const feedOnline = (slot, sender) =>
 
 // ---------------------------------------------------------------- child processes
 const procs = new Set();
-function run(name, cmd, args) {
-  const child = spawn(cmd, args, { stdio: ['ignore', 'ignore', 'pipe'] });
+function run(name, cmd, args, stdin = 'ignore') {
+  const child = spawn(cmd, args, { stdio: [stdin, 'ignore', 'pipe'] });
   child.simName = name;
   child.tail = [];
   child.stderr.on('data', (d) => {
@@ -341,26 +358,43 @@ async function soundAfterPicture(file) {
 }
 const sendSrt = (feed, url) => run(`obs-srt-${feed}`, FFMPEG, [...pattern(FEEDS[feed]), '-f', 'mpegts', toRelay(url)]);
 /**
- * What a recording shows, one after the other, and for how long (s): "camera" (the test pattern), "backup" (the green of camera-failover)
- * or "card" (neither: the reconnecting card, or nothing at all). It looks five times a second, and calls a half-faded picture a card.
+ * What a recording shows, one after the other, and for how many pictures and seconds: "camera" (the test pattern), "backup" (green),
+ * "failure" (the blue screen of failingCamera) or "card" (none of them: the reconnecting card, nothing at all, or a fade halfway).
  */
 function shows(file) {
   return new Promise((resolve) => {
-    const c = spawn(FFMPEG, ['-nostdin', '-hide_banner', '-loglevel', 'error', '-i', file, '-an', '-vf', 'fps=5,scale=64:36:flags=area,signalstats,metadata=print:file=-', '-f', 'null', '-'], { stdio: ['ignore', 'pipe', 'ignore'] });
+    const c = spawn(FFMPEG, ['-nostdin', '-hide_banner', '-loglevel', 'error', '-i', file, '-an', '-vf', 'scale=64:36:flags=area,signalstats,metadata=print:file=-', '-f', 'null', '-'], { stdio: ['ignore', 'pipe', 'ignore'] });
     let out = '';
     c.stdout.on('data', (d) => (out += d));
     c.on('close', () => {
       const parts = [];
       for (const picture of out.split(/^frame:/m).slice(1)) {
-        const of = (key) => Number(picture.match(new RegExp(`signalstats\\.${key}=([-\\d.]+)`))?.[1]);
-        // Measured: camera U 115-137, V 112-131, colour 78-101; backup 43, 27, 132; card 126-132, 121-126, 5-8.
-        const what = of('UAVG') < 80 && of('VAVG') < 80 ? 'backup' : of('SATAVG') > 50 && of('VAVG') > 100 ? 'camera' : 'card';
-        if (parts.at(-1)?.what !== what) parts.push({ what, seconds: 0 });
-        parts.at(-1).seconds += 0.2;
+        const of = (key) => Number(picture.match(new RegExp(`${key}[=:]([-\\d.]+)`))?.[1]);
+        const [u, v, colour] = [of('UAVG'), of('VAVG'), of('SATAVG')];
+        // Measured: camera U 115-137, V 112-131, colour 78-101; backup 43, 27, 132; card 126-132, 121-126, 5-8; failure 191, 103, 67.
+        const what = u < 80 && v < 80 ? 'backup' : u > 160 ? 'failure' : colour > 50 && v > 100 ? 'camera' : 'card';
+        const at = of('pts_time');
+        if (parts.length) parts.at(-1).seconds = at - parts.at(-1).from;
+        if (parts.at(-1)?.what !== what) parts.push({ what, from: at, pictures: 0, seconds: 0 });
+        parts.at(-1).pictures++;
       }
       resolve(parts);
     });
   });
+}
+/** The same in words. The short ones are told in pictures too. */
+const inWords = (parts) => parts.map((p) => `${p.what} ${p.seconds.toFixed(1)} s${p.pictures <= 30 ? ` (${p.pictures} pictures)` : ''}`).join(', ');
+/**
+ * A camera on a capture card: it never stops sending, and shows the card's "no signal" screen (blue, with a white sign) for as long as it
+ * is told to. FFmpeg takes orders on its standard input: "C", then the filters, the time (-1: now), what to set, and to what.
+ */
+function failingCamera({ size, fps, kbps }, url) {
+  const args = pattern({ size, fps, kbps });
+  args.splice(args.indexOf('-c:v'), 0, '-vf', 'format=yuv420p,drawbox=t=fill:color=0x1038C8:enable=0,drawbox=x=iw/4:y=ih*2/5:w=iw/2:h=ih/5:t=fill:color=white:enable=0');
+  const camera = run('camera', FFMPEG, [...args, '-f', 'mpegts', url], 'pipe');
+  camera.stdin.on('error', () => {}); // it stopped: the check says so
+  camera.fails = (on) => camera.stdin.write(`Cdrawbox -1 enable ${on ? 1 : 0}\n`);
+  return camera;
 }
 
 // The simulated platform: MediaMTX from the image, any publisher accepted, control API on loopback only.
@@ -1285,25 +1319,20 @@ if (OBS_ON) {
   test('camera-failover', 'A camera on program is lost: a backup takes its place, and the camera comes back by itself', async () => {
     if (!serverObs()) skip('not a Max image: there is no CTD OBS in the server');
     if (await isStandIn()) skip('a stand-in image: only the real CTD OBS shows a camera');
-    const slots = [];
-    const extra = async (name) => {
-      const made = await ok('POST', '/api/profiles/default/guest-feeds', { name });
-      slots.push(made.guestFeed.slot);
-      return { slot: made.guestFeed.slot, url: toRelay(made.ingest.srtUrl) };
-    };
+    const feeds = extraFeeds();
     let phone;
     let on;
     let film;
     try {
-      const camera = await extra('Phone');
+      const camera = await feeds.add('Phone');
       const send = () => (phone = run('camera', FFMPEG, [...pattern(FEEDS.guest), '-f', 'mpegts', camera.url]));
       await feedOnline(camera.slot, send());
       const { shown } = await inServer('show', camera.slot, FEEDS.guest.size);
       need(shown.some((x) => x.visible && x.source === FEEDS.guest.size), `CTD OBS doesn't show the phone before it is lost: ${JSON.stringify(shown)}`);
-      on = await inServer('failover', 'on', (await extra('Phone that is off')).slot);
+      on = await inServer('failover', 'on', `${(await feeds.add('Phone that is off')).slot}=down`, 'green');
       need(on.was === false, 'camera failover was on in a new CTD OBS; it has to be off until a person switches it on');
       need(on.shown === 'live', `failover takes the phone on program for "${on.shown}", though it sends`);
-      need(on.hidden === 'down', `failover takes a backup's camera that doesn't send for "${on.hidden}": it doesn't know what Relay says about it`);
+      need(on.backups[0].health === 'down', `failover takes a backup's camera that doesn't send for "${on.backups[0].health}": it doesn't know what Relay says about it`);
       let lost;
       let again;
       let cut;
@@ -1312,7 +1341,7 @@ if (OBS_ON) {
         await sleep(4000);
         lost = Date.now();
         phone.kill('SIGKILL');
-        cut = await inServer('failover', 'wait', 30000);
+        cut = await inServer('failover', 'wait', 30000, on.backups[1].scene);
         need(cut.ok, `30 s after the phone was lost the backup isn't on program, but "${cut.program}" (failover said: ${cut.said.join('; ') || 'nothing'})`);
         await sleep(5000);
         again = Date.now();
@@ -1324,7 +1353,7 @@ if (OBS_ON) {
       need(alive(phone), `the phone stopped: ${phone.tail.slice(-2).join(' | ')}`);
       const [cutAfter, backAfter] = [(cut.at - lost) / 1000, (back.at - again) / 1000];
       const seen = await shows(film);
-      const text = `the backup was on ${cutAfter.toFixed(1)} s after the phone was lost, and the phone ${backAfter.toFixed(1)} s after it sent again; the recording shows ${seen.map((p) => `${p.what} ${p.seconds.toFixed(1)} s`).join(', ')}; a backup whose camera is off was passed over`;
+      const text = `the backup was on ${cutAfter.toFixed(1)} s after the phone was lost, and the phone ${backAfter.toFixed(1)} s after it sent again; the recording shows ${inWords(seen)}; a backup whose camera is off was passed over`;
       // Once there and once back: failover leaves 3 s between two switches, so none of them can be missed.
       need(/camera (card )?backup (card )?camera$/.test(seen.map((p) => p.what).join(' ')), `the recording doesn't show the phone, then the backup and then the phone again: ${text} (failover said: ${back.said.join('; ')})`);
       const late = seen.at(-2).what === 'card' ? seen.at(-2).seconds : 0;
@@ -1335,7 +1364,89 @@ if (OBS_ON) {
       if (on) await inServer('failover', 'off', on.program).catch(() => {});
       if (film) fs.rmSync(film, { force: true });
       await kill(phone);
-      for (const slot of slots) await http('DELETE', `/api/profiles/default/guest-feeds/${slot}`).catch(() => {});
+      await feeds.remove();
+    }
+  });
+
+  // A capture card doesn't go quiet when its camera is gone: it sends a "no signal" screen of its own. Saved as the camera's failure
+  // picture (ctd-obs #178), CTD OBS compares every picture of the camera with it and cuts away at once. The backup is a second phone:
+  // it has to be playing already, because nothing waits for it. Reading every picture back from the graphics card is new, so it runs
+  // for a while first, and both inputs are taken away and given back meanwhile: that is where CTD OBS hung before ctd-obs #177.
+  test('failure-picture', 'A camera shows its "no signal" screen: the backup is on after a few pictures', async () => {
+    if (!serverObs()) skip('not a Max image: there is no CTD OBS in the server');
+    if (await isStandIn()) skip('a stand-in image: only the real CTD OBS shows a camera');
+    const feeds = extraFeeds();
+    const before = await obsStatus();
+    let camera;
+    let second;
+    let on;
+    let film;
+    try {
+      const [first, other] = [await feeds.add('Capture card'), await feeds.add('Phone 2')];
+      camera = failingCamera(FEEDS.guest, first.url);
+      const green = pattern(FEEDS.guest);
+      green[green.indexOf('-i') + 1] = `color=c=0x00FF00:size=${FEEDS.guest.size}:rate=${FEEDS.guest.fps}`;
+      second = run('camera-2', FFMPEG, [...green, '-f', 'mpegts', other.url]);
+      await feedOnline(first.slot, camera);
+      await feedOnline(other.slot, second);
+      await inServer('show', first.slot, FEEDS.guest.size);
+      // As a person does it: let the card show its screen, save that, and plug the camera in again.
+      camera.fails(true);
+      const { pictures } = await inServer('failover', 'picture');
+      need(pictures.length === 1 && !pictures[0].plain, `the "no signal" screen was not saved as it is: ${JSON.stringify(pictures)}`);
+      camera.fails(false);
+      on = await inServer('failover', 'on', `${other.slot}=live`);
+      need(on.was === false, 'camera failover was on already');
+      need(on.shown === 'live', `failover takes the camera on program for "${on.shown}", though it shows its picture`);
+      need(on.backups[0].health === 'live', `the backup's camera isn't kept playing (failover says "${on.backups[0].health}")`);
+
+      const from = (await obsStatus()).health;
+      await sleep(COMPARE_SECONDS * 1000);
+      const to = (await obsStatus()).health;
+      const seconds = (Date.parse(to.at) - Date.parse(from.at)) / 1000;
+      const drawn = Math.round(seconds * (to.fpsTarget ?? 30));
+      const late = to.renderLagged - from.renderLagged;
+      const cost = `while it compared them for ${Math.round(seconds)} s, CTD OBS drew ${late} of ${drawn} pictures late, at ${to.renderTimeMs?.toFixed(1)} ms each, and its memory went ${Math.round(from.memoryMb)} -> ${Math.round(to.memoryMb)} MB`;
+      need(late <= drawn * OBS_MAX_LATE, `${cost}; the limit is ${OBS_MAX_LATE * 100} % late`);
+      const link = (both) => ok('PUT', '/api/obs-local/default', { landscape: both, vertical: both });
+      await link(false);
+      await sleep(1000);
+      await link(true);
+      const given = await inServer('outputs', relayMakesVertical(before) ? 'landscape' : 'landscape,vertical', 2500, 30000);
+      need(given.ok, `both inputs were taken away and given back, and CTD OBS doesn't send within 30 s (it says ${JSON.stringify(given.last)})`);
+      await until(async () => (await feedsOnline()) >= 2, 60000, 1000, 'both inputs to be online again after they were given back');
+
+      let again;
+      let back;
+      film = await recorded(async () => {
+        await sleep(4000);
+        camera.fails(true);
+        const cut = await inServer('failover', 'wait', 20000, on.backups[0].scene);
+        need(cut.ok, `20 s after the camera showed its "no signal" screen the backup isn't on program, but "${cut.program}" (failover said: ${cut.said.join('; ') || 'nothing'})`);
+        await sleep(5000);
+        again = Date.now();
+        camera.fails(false);
+        back = await inServer('failover', 'wait', 40000, on.program);
+        need(back.ok, `40 s after the camera had its picture again it isn't on program, but "${back.program}" (failover said: ${back.said.join('; ')})`);
+        await sleep(4000);
+      });
+      need(alive(camera) && alive(second), `a camera stopped: ${[...camera.tail.slice(-2), ...second.tail.slice(-2)].join(' | ')}`);
+      const backAfter = (back.at - again) / 1000;
+      const seen = await shows(film);
+      const failure = seen.find((p) => p.what === 'failure')?.pictures ?? 0;
+      const text = `viewers saw that screen for ${failure} pictures; the camera was back on ${backAfter.toFixed(1)} s after it had its picture again; the recording shows ${inWords(seen)}; ${cost}`;
+      // Nothing between the screen and the backup: a hard cut, and the backup had its picture. In a fade halves of both would be seen.
+      need(/^camera failure backup (card )?camera$/.test(seen.map((p) => p.what).join(' ')), `the recording doesn't show the camera, its "no signal" screen, a hard cut to the backup and the camera again: ${text} (failover said: ${back.said.join('; ')})`);
+      need(failure <= FAILED_PICTURES && backAfter <= RETURN_SECONDS, `${text}; allowed: ${FAILED_PICTURES} pictures and ${RETURN_SECONDS} s`);
+      const after = await obsStatus();
+      need((after.crashes ?? 0) === (before.crashes ?? 0) && (after.restarts ?? 0) === (before.restarts ?? 0), `CTD OBS crashed or was restarted meanwhile (crashes ${before.crashes ?? 0} -> ${after.crashes ?? 0}, restarts ${before.restarts ?? 0} -> ${after.restarts ?? 0})`);
+      return text;
+    } finally {
+      await inServer('failover', 'off', on?.program ?? 'Camera 1').catch(() => {});
+      if (film) fs.rmSync(film, { force: true });
+      await kill(camera);
+      await kill(second);
+      await feeds.remove();
     }
   });
 }
