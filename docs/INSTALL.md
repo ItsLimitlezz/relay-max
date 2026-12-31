@@ -116,7 +116,7 @@ While nothing is live and nothing is being recorded, in the folder `relay-max`:
 
 ```sh
 docker compose stop
-sudo cp -a data "data-$(date +%Y-%m-%d)"    # a copy, for the way back
+sudo cp -a data "data-$(date +%Y-%m-%d-%H%M%S)"    # a copy, for the way back
 docker compose pull && docker compose up -d
 ```
 
@@ -124,8 +124,14 @@ Everything stays: users, cameras and their addresses, overlays, scenes. Nothing 
 needs as much space as `data`, recordings included. Delete old copies when the new version has done a show.
 
 **Going back.** Note the build at the bottom of any page before you update, for example `build 1a2b3c4`. To go
-back: `docker compose down`, put the copy in the place of `data`, write `relay-max:sha-<short>` with that build
-in the `image:` line, and `docker compose up -d`. What was changed since the copy is lost.
+back to it, with the newest copy (its name has the date and the time):
+
+1. `docker compose down`
+2. `sudo mv data data-not-used`, then `sudo mv data-<date-and-time> data`
+3. In `compose.yaml`, write that build in the `image:` line, as `relay-max:sha-<short>`
+4. `docker compose up -d`
+
+What was changed since the copy is lost.
 
 ## Remove
 

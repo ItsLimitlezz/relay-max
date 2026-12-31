@@ -87,16 +87,32 @@ case "$status" in 200 | 201) fail "the setup code worked a second time" ;; esac
 
 say "6. an update keeps the user, and there is a copy"
 guide 'docker compose stop'
-# shellcheck disable=SC2016 # the guide's own text
-guide 'sudo cp -a data "data-$(date +%Y-%m-%d)"'
+# Twice: the copy of a second update on the same day must stand beside the first, not inside it.
+for _ in 1 2; do
+  # shellcheck disable=SC2016 # the guide's own text
+  guide 'sudo cp -a data "data-$(date +%Y-%m-%d-%H%M%S)"'
+  sleep 1
+done
+copies=(data-*)
+[ "${#copies[@]}" -eq 2 ] || fail "two updates left ${#copies[@]} copies"
 guide 'docker compose pull && docker compose up -d'
 wait_for 240 "healthy again" healthy
 wait_for 240 "OBS is running again" obs_runs
 [ "$(post /api/auth/login "$(jq -n --arg p "$pass" '{username: "tester", password: $p}')")" = 200 ] || fail "the user can't sign in after the update"
-sudo test -s "data-$(date +%Y-%m-%d)/app.db" || fail "the copy has no database"
+for copy in "${copies[@]}"; do
+  sudo test -s "$copy/app.db" || fail "a copy has no database"
+done
+
+say "7. going back to the copy"
+guide 'docker compose down'
+guide 'sudo mv data data-not-used'
+sudo mv "${copies[1]}" data
+guide 'docker compose up -d'
+wait_for 240 "healthy on the copy" healthy
+[ "$(post /api/auth/login "$(jq -n --arg p "$pass" '{username: "tester", password: $p}')")" = 200 ] || fail "the user can't sign in on the copy"
 guide 'docker compose exec relay-max relay-pro cli list-users' | grep -q tester || fail "list-users doesn't show the user"
 
-say "7. it goes away"
+say "8. it goes away"
 guide 'docker compose down'
 [ -z "$(docker compose ps -aq)" ] || fail "a container is left"
 echo "PASS: the beta installs as docs/INSTALL.md says ($IMAGE)"
