@@ -58,7 +58,8 @@ Not in the table above, but shipped all the same, each under its own licence:
 - **Everything under `/opt/ctd-obs`** (CTD OBS and what it links and ships: Qt, FFmpeg's libraries, x264, Mesa,
   Xvfb and more, from Ubuntu). The image has the notices in `/usr/share/doc/ctd-obs/`: `NOTICES.md` (each program
   and its licence), `SOURCES.txt` (the CTD OBS commit and the source offer), `packages.txt` (every Ubuntu package
-  with its exact version) and the licence texts. ctd-obs's `server/write-notices.sh` writes them.
+  with its exact version) and the licence texts, with those of CEF, the browser inside CTD OBS: `LICENSE.cef`
+  (BSD-3-Clause) and `CREDITS.cef.html.gz` (everything Chromium holds). ctd-obs's `server/write-notices.sh` writes them.
 
 ## Source offer
 
@@ -78,8 +79,8 @@ docker buildx bake
 section 13: people who use a changed version of such a program over a network must be offered its
 source. We offer it to everyone who uses the server, changed or not. It is the relay-pro repository
 at the image's `relay-pro/` commit, and srtla at the commit above. In the web UI, the build in the bottom line of
-every page and **Settings › About › Source code** lead to this repository, which names both commits. (Images up to
-`d183510` have a build link that leads nowhere: [still open](#still-missing), point 2.)
+every page and **Settings › About › Source code** lead to this repository, which names both commits. (In images up to
+`d183510` the build link leads nowhere.)
 
 **Written offer (CTD OBS and the other GPL-2.0 programs).** In the words of GPL-2.0, section 3(b):
 this is a written offer, valid for at least three years from the day we last distribute a given
@@ -112,8 +113,4 @@ Mesa are used unmodified.
    agreement with Google. Our reading: they don't belong in an image that we publish. The way out: a Chromium that is
    free software (Debian's package), in Relay Pro's image too. Relay's browser-driven platforms (Instagram, TikTok, X,
    Facebook profiles) have to be tried again with it. **Before the beta goes to people outside the team.**
-2. **The link to the source in the web UI** (AGPL-3.0, section 13). Fixed in relay-pro (pull request 82). It is in the
-   first image built with that commit.
-3. **The notices of CEF** (the browser inside CTD OBS, BSD-3-Clause, and what Chromium holds): `NOTICES.md` names it, but
-   CEF's own `LICENSE.txt` and credits are not in the image. ctd-obs's `write-notices.sh` can copy them.
-4. **The wording of the written offer,** read by Lucia and Lester before a release.
+2. **The wording of the written offer,** read by Lucia and Lester before a release.

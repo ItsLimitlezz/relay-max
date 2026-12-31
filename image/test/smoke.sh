@@ -5,7 +5,8 @@
 #
 # The container runs as it will in production: --shm-size 1g (CEF), --cap-drop ALL, no-new-privileges, uid 568.
 # 1. Relay alone (RELAY_PRO_OBS=0, the one way to run without CTD OBS): GET /healthz answers {"ok": true} with no
-#    "obs" (CTD OBS off means inert), and the entrypoint logged the CPU line.
+#    "obs" (CTD OBS off means inert), and the entrypoint logged the CPU line. The licence texts are in the image
+#    (docs/LICENSES.md says where).
 # 2. Nothing set: Relay Max runs CTD OBS by itself. Relay's supervisor starts it (/opt/ctd-obs/bin/ctd-obs-server,
 #    ctd-obs's own launcher) and Relay's /healthz reads "obs": "running"; CTD OBS's own /healthz answers on 127.0.0.1:4860.
 # 3. CTD OBS listens on loopback only (4860 web, 4455 obs-websocket), and its log shows the CTD plugin, the vertical
@@ -88,6 +89,12 @@ step "1. RELAY_PRO_OBS=0: Relay starts; /healthz answers; CTD OBS is off"
 start_container -e RELAY_PRO_OBS=0
 wait_relay
 jq -e 'has("obs") | not' <<<"$(relay_health)" >/dev/null || fail "CTD OBS should be off (no \"obs\" on /healthz) with RELAY_PRO_OBS=0"
+# The programs in the image may only be passed on with their notices (docs/LICENSES.md).
+for f in ctd-live-server-pro/LICENSES.md ctd-live-server-pro/LICENSES/AGPL-3.0.txt ctd-live-server-pro/LICENSES/GPL-3.0.txt \
+	ctd-obs/COPYING.ctd-obs ctd-obs/COPYING.ctd-obs-plugin ctd-obs/COPYING.vertical-canvas ctd-obs/LICENSE.cef ctd-obs/CREDITS.cef.html.gz \
+	ctd-obs/NOTICES.md ctd-obs/SOURCES.txt ctd-obs/packages.txt srtla/LICENSE srtla/SOURCE cloudflared/LICENSE; do
+	docker exec "$NAME" test -s "/usr/share/doc/$f" || fail "the image has no /usr/share/doc/$f (a licence notice)"
+done
 # The image says which product it is (ENV RELAY_EDITION=max), and Relay's page carries the name and the tag.
 [ "$(docker exec "$NAME" printenv RELAY_EDITION 2>/dev/null)" = "max" ] || fail "the image doesn't set RELAY_EDITION=max: Relay would run as Relay Pro, with no CTD OBS"
 page="$(curl -fsS --max-time 5 "http://127.0.0.1:${HOST_PORT}/" 2>/dev/null || true)"
