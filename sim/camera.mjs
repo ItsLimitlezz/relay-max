@@ -24,6 +24,8 @@
 //   node --input-type=module - failover wait <within ms> <scene> < camera.mjs
 //       Waits until that scene is on program. Prints "ok", "program", "at" (when it was, ms since 1970) and "said", all that
 //       failover wrote in CTD OBS's log.
+//   node --input-type=module - failover only <scene> < camera.mjs
+//       Leaves failover that one backup scene, and prints "ok" once it has looked at its cameras again.
 //   node --input-type=module - failover off <scene> < camera.mjs
 //       Puts that scene on program and takes failover, the backup scenes and all failure pictures away again.
 // The password is the one Relay wrote for its own use; it is read here and never printed.
@@ -174,6 +176,10 @@ if (order === 'failover') {
     for (let i = 0; i < 15 && program === scene && (await failover('GetFailover')).lastAtMs === before; i++) await pause(200); // it says so just after
     const said = fs.readFileSync(log, 'utf8').split('\n').filter((l) => l.includes('[CTD] failover: ')).map((l) => l.split('failover: ')[1]);
     console.log(JSON.stringify({ ok: program === scene, program, at, said }));
+  } else if (what === 'only') {
+    await failover('SetFailover', { scenes: [{ name: rest.join(' ') }] });
+    await pause(1500); // it looks twice a second
+    console.log(JSON.stringify({ ok: true }));
   } else if (what === 'off') {
     const { cameras } = await failover('GetFailover');
     await failover('SetFailover', { enabled: false, returnWhenBack: false, scenes: [], cameras: cameras.filter((c) => c.picture).map((c) => ({ source: c.source, picture: 'clear' })) });

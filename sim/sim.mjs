@@ -39,6 +39,11 @@ const LATE_SHOWN_SECONDS = 15;
 /** How soon after a phone lost its network the backup must be on (it takes about 4.5 s), and how soon after it sends again the phone (6 to 7 s). */
 const BACKUP_SECONDS = 10;
 const RETURN_SECONDS = 20;
+/** Between two pictures there may be a fade (it shows neither, for 0.2 s). Longer than this it was the reconnecting card. */
+const FADE_SECONDS = 1;
+/** With no backup to go to: how soon after a phone was lost its reconnecting card must be up (it takes about 2 s), and how long that is watched. */
+const CARD_SECONDS = 4;
+const ALONE_SECONDS = 12;
 /** How long CTD OBS compares every picture of a camera with its failure picture before that comes, and how many pictures of it viewers may see (2 as a rule). */
 const COMPARE_SECONDS = 30;
 const FAILED_PICTURES = 5;
@@ -1316,6 +1321,10 @@ if (OBS_ON) {
   // A phone loses its network in the middle of a show. With camera failover on (ctd-obs #172) CTD OBS goes to a backup by itself, and
   // back when the phone sends again. Nothing shows a backup's camera before, so only Relay can say whether it sends: the first backup
   // here has one that doesn't, and must be passed over. The phone sends over SRT and is gone without a goodbye, as without a network.
+  // Until the backup is on, viewers keep the phone's last picture instead of its reconnecting card (ctd-obs #179). With nowhere to go
+  // that would be wrong: everybody would sit in front of a still that looks like a camera. So the phone is lost once more, with only
+  // the dead backup left. Then the card has to come, and stay: the server gives the connection up seconds later, and a last picture
+  // that comes through at that moment is not the phone coming back.
   test('camera-failover', 'A camera on program is lost: a backup takes its place, and the camera comes back by itself', async () => {
     if (!serverObs()) skip('not a Max image: there is no CTD OBS in the server');
     if (await isStandIn()) skip('a stand-in image: only the real CTD OBS shows a camera');
@@ -1335,6 +1344,7 @@ if (OBS_ON) {
       need(on.backups[0].health === 'down', `failover takes a backup's camera that doesn't send for "${on.backups[0].health}": it doesn't know what Relay says about it`);
       let lost;
       let again;
+      let alone;
       let cut;
       let back;
       film = await recorded(async () => {
@@ -1349,15 +1359,23 @@ if (OBS_ON) {
         back = await inServer('failover', 'wait', 40000, on.program);
         need(back.ok, `40 s after the phone sent again it isn't on program, but "${back.program}" (failover said: ${back.said.join('; ')})`);
         await sleep(4000);
+        need(alive(phone), `the phone stopped: ${phone.tail.slice(-2).join(' | ')}`);
+        await inServer('failover', 'only', on.backups[0].scene);
+        phone.kill('SIGKILL');
+        alone = Date.now();
+        await sleep(ALONE_SECONDS * 1000);
+        alone = (Date.now() - alone) / 1000;
       });
-      need(alive(phone), `the phone stopped: ${phone.tail.slice(-2).join(' | ')}`);
       const [cutAfter, backAfter] = [(cut.at - lost) / 1000, (back.at - again) / 1000];
       const seen = await shows(film);
-      const text = `the backup was on ${cutAfter.toFixed(1)} s after the phone was lost, and the phone ${backAfter.toFixed(1)} s after it sent again; the recording shows ${inWords(seen)}; a backup whose camera is off was passed over`;
+      const text = `the backup was on ${cutAfter.toFixed(1)} s after the phone was lost, and the phone ${backAfter.toFixed(1)} s after it sent again; the recording shows ${inWords(seen)} (at the end the phone was lost again, with no backup left); a backup whose camera is off was passed over`;
       // Once there and once back: failover leaves 3 s between two switches, so none of them can be missed.
-      need(/camera (card )?backup (card )?camera$/.test(seen.map((p) => p.what).join(' ')), `the recording doesn't show the phone, then the backup and then the phone again: ${text} (failover said: ${back.said.join('; ')})`);
-      const late = seen.at(-2).what === 'card' ? seen.at(-2).seconds : 0;
-      need(late <= 1, `the phone was put back on before it had a picture: ${text}`);
+      need(/camera (card )?backup (card )?camera card$/.test(seen.map((p) => p.what).join(' ')), `the recording doesn't show the phone, the backup, the phone again and, once it has nowhere to go, the reconnecting card until the end: ${text} (failover said: ${back.said.join('; ')})`);
+      const between = (part) => (part.what === 'card' ? part.seconds : 0);
+      need(between(seen[seen.findIndex((p) => p.what === 'backup') - 1]) <= FADE_SECONDS, `viewers saw the reconnecting card before the backup, and not the phone's last picture: ${text}`);
+      need(between(seen.at(-3)) <= FADE_SECONDS, `the phone was put back on before it had a picture: ${text}`);
+      const cardAfter = alone - seen.at(-1).seconds;
+      need(cardAfter <= CARD_SECONDS, `with no backup left the phone's last picture stayed for ${cardAfter.toFixed(1)} s before the reconnecting card came; allowed: ${CARD_SECONDS} s: ${text}`);
       need(cutAfter <= BACKUP_SECONDS && backAfter <= RETURN_SECONDS, `${text}; allowed: ${BACKUP_SECONDS} and ${RETURN_SECONDS} s`);
       return text;
     } finally {
