@@ -29,14 +29,11 @@ runbook never opens it, never reads it and never changes it.
   names, and every step went as described. **No person has done it yet.** The end-to-end test
   presses the main buttons for every change, on GitHub's machine. Where a page and a step differ,
   write down both.
-- **The image for the first test by a person is `sha-96ce5be`.** The sealed simulation passed on it on
-  30 December 2026: 51 checks passed, none failed, one was skipped (`srtla-send`, not in the image). New
-  in it since `sha-6171622`: security updates (Node.js, npm packages, MediaMTX, cloudflared), and the
-  fixes of a review. A platform that stops receiving without a word reconnects, a full disk locks nobody
-  out, and uploads are not cut off or lost.
-- **Known in it:** when CTD OBS was killed (a power cut, for example) and the container is made new after
-  that, as an update does, every overlay in the picture can stay blank. Then stop the container, delete
-  `obs/ctd-obs/plugin_config/obs-browser/SingletonLock` in the data folder, and start it again.
+- **The image for the first test by a person is `sha-6bd02f5`.** The sealed simulation passed on it on
+  31 December 2026, with an NVIDIA card (52 checks passed, none failed, 2 were skipped) and on GitHub
+  without one (50 passed, none failed, 1 was skipped). New in it since `sha-96ce5be`: CTD OBS can draw on
+  an NVIDIA card, a lost camera can give way to a backup scene by itself, and CTD OBS no longer hangs,
+  crashes or grows when Relay takes an input away from it. Overlays also come back after a power cut.
 - Relay Pro's own test builds are `:max-stub-sha-<short>`. They carry a **stand-in** for CTD OBS,
   not CTD OBS. This runbook is not for them: a stand-in build can never be called ready with it.
 - Not `:latest` here: a test is of one build, so it is pinned to its commit.

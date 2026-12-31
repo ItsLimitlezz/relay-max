@@ -227,7 +227,9 @@ time.
   against 14 without the card, where OBS drew the landscape only. To use it, install NVIDIA's driver with its
   OpenGL part (Ubuntu: `libnvidia-gl-…`) and the NVIDIA Container Toolkit on the host, and give the
   container `devices: ["nvidia.com/gpu=all"]`. **Settings › Health and logs** says when OBS draws in
-  software. AMD and Intel cards have not been tried.
+  software. AMD and Intel cards have not been tried. If the server ran without the card before, OBS's own
+  vertical picture is still off: switch on **Settings › Video › Vertical canvas**. Then look at
+  **Vertical** in the Studio: overlays that were added before are not in it yet.
 - **Memory: 16 GB** in the machine is a good size when other programs run on it too. OBS alone takes 1 to
   3 GB.
 - The starting picture size is **1280×720 landscape and 720×1280 vertical at 30 fps**. Without a graphics
