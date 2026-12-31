@@ -45,6 +45,8 @@ wait_for() { # wait_for SECONDS WHAT COMMAND...
 healthy() { [ "$(docker inspect -f '{{.State.Health.Status}}' "$(docker compose ps -q relay-max)" 2>/dev/null)" = healthy ]; }
 obs_runs() { curl -fsk --max-time 5 "$WEB/healthz" | jq -e '.ok == true and .obs == "running"' >/dev/null; }
 code() { guide "docker compose logs | grep -oE 'Setup code: +[A-Z0-9-]+' | tail -1" | awk '{print $NF}'; }
+# Who listens on the guide's four ports on this machine. Nobody, before the start.
+holders() { sudo ss -Hltnp '( sport = :80 or sport = :443 )'; sudo ss -Hlunp '( sport = :8890 or sport = :5000 )'; }
 post() { # post PATH JSON: the status
   curl -sk -o /dev/null -w '%{http_code}' --max-time 20 -H 'content-type: application/json' -H "origin: $WEB" -d "$2" "$WEB$1"
 }
@@ -63,8 +65,10 @@ grep -qi 'bind source path' up.txt || fail "the error isn't the one the guide ex
 docker compose down >/dev/null 2>&1
 
 say "3. it starts, gets healthy, and OBS runs"
+taken=$(holders)
+[ -z "$taken" ] || fail "this machine already uses a port of the guide: $taken"
 guide 'mkdir data && sudo chown 568:568 data'
-guide 'docker compose up -d'
+guide 'docker compose up -d' || fail "it didn't start. The ports are held by: $(holders)"
 wait_for 240 "the container is healthy" healthy
 wait_for 240 "OBS is running" obs_runs
 
