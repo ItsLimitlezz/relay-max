@@ -12,7 +12,8 @@ chat, the destinations and the cameras beside it.
 It runs on the NAS or on an x86-64 Docker host. It is reached at one address with one sign-in.
 
 **It is being built.** No version has been released. The end-to-end test uses the pages this guide
-names on every change, with the real CTD OBS. Nobody has run a show with them yet. The
+names on every change, with the real CTD OBS. Nobody has run a show with them yet. To try it on a server of
+your own: [Install the beta](INSTALL.md). The project's own
 [runbook for the test install](TEST-INSTALL.md) says what has been tried and what is open. Earlier
 names of the product: CTD Live Server Pro (the test install's files still use it) and Relay Pro Max.
 
@@ -274,6 +275,7 @@ Server mode opens no new port.
 
 ## Related
 
+- [Install the beta](INSTALL.md), on a Docker server of your own.
 - [Test install: runbook](TEST-INSTALL.md).
 - [Licences and source](LICENSES.md).
 - Remote access, SRT and sign-in in detail: `relay-pro/docs/relay-pro/` (REMOTE-ACCESS.md,

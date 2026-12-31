@@ -46,7 +46,7 @@ jobs:
         with:
           node-version: 24
       - name: shellcheck
-        run: shellcheck image/entrypoint.sh image/move-latest.sh image/test/*.sh
+        run: shellcheck image/entrypoint.sh image/move-latest.sh image/move-beta.sh image/test/*.sh
       - name: Entrypoint tests (CPU line)
         run: sh image/test/entrypoint.test.sh
       - name: CTD OBS stop-check tests

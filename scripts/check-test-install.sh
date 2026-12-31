@@ -30,6 +30,9 @@ IMAGE='ghcr.io/itslimitlezz/relay-max:sha-<short>'
 TRUENAS_FILE=deploy/truenas/ctd-live-server-pro-test.yaml
 TRUENAS_DATA='/mnt/<pool>/apps/ctd-live-server-pro-test'
 DOCKER_FILE=deploy/docker/compose.yaml
+# The install file for beta testers is no test install: only its text is checked here. That it works, with its ports
+# and its data, image/test/beta-install.sh tries (.github/workflows/beta.yml).
+BETA_FILE=deploy/docker/beta.compose.yaml
 
 fails=0
 bad() { # bad FILE ITEM REASON
@@ -230,12 +233,12 @@ scan() { # scan FILE WHAT REGEX [ALLOWED]   (ALLOWED: a regex for a whole match 
 
 # Address hosts that may be written down: placeholders, variables, loopback, the example names, and
 # the public sites the docs link to.
-OK_HOST='(<[^>]*>?|\$[^/]*|\*|localhost|[0-9.]+|\[::1\]|([a-z0-9-]+\.)*example\.(com|net|org)|github\.com|ghcr\.io|sources\.debian\.org|gitlab\.freedesktop\.org)'
+OK_HOST='(<[^>]*>?|\$[^/]*|\*|localhost|[0-9.]+|\[::1\]|([a-z0-9-]+\.)*example\.(com|net|org)|github\.com|ghcr\.io|raw\.githubusercontent\.com|docs\.docker\.com|docs\.nvidia\.com|sources\.debian\.org|gitlab\.freedesktop\.org)'
 OK_IP='(127\.[0-9]+\.[0-9]+\.[0-9]+|0\.0\.0\.0|192\.0\.2\.[0-9]+|198\.51\.100\.[0-9]+|203\.0\.113\.[0-9]+)'
 # Relay Max's own image is relay-max; relay-pro is what prod runs today and Relay-Pro's stand-in test builds.
 # relay-max:latest is for an install that follows updates (docs/MOVING-OVER.md); the test files themselves can't use it
-# (the image rule above). "sha-" alone is the tag written with a shell variable after it (the runbook's paste blocks).
-OK_TAG='relay-max:(latest|sha-<short>|<version>|sha-)|relay-pro:(max-stub-sha-<short>|<prod-tag>)'
+# (the image rule above), and neither can they use relay-max:beta (docs/INSTALL.md). "sha-" alone is the tag written with a shell variable after it (the runbook's paste blocks).
+OK_TAG='relay-max:(latest|beta|sha-<short>|<version>|sha-)|relay-pro:(max-stub-sha-<short>|<prod-tag>)'
 
 check_text() { # check_text FILE
   local file=$1
@@ -253,7 +256,7 @@ check_text() { # check_text FILE
   scan "$file" "a key, token or passphrase with a value (use a placeholder in angle brackets)" \
     '(passphrase|password|passwd|token|secret|key)=[^][:space:]&"'"'"'`<>$…)|,;.*]{8,}'
   scan "$file" "looks like a setup or pairing code" '\b[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}\b'
-  scan "$file" "a relay-max or relay-pro image tag that is not a placeholder (relay-max:latest, relay-max:sha-<short>, relay-max:<version>, relay-pro:max-stub-sha-<short>, relay-pro:<prod-tag>)" \
+  scan "$file" "a relay-max or relay-pro image tag that is not a placeholder (relay-max:latest, relay-max:beta, relay-max:sha-<short>, relay-max:<version>, relay-pro:max-stub-sha-<short>, relay-pro:<prod-tag>)" \
     'relay-(max|pro):[A-Za-z0-9_<>*-]+(\.[A-Za-z0-9_<>*-]+)*' "$OK_TAG"
   scan "$file" "the production dataset written as a fact (use <prod-dataset>)" 'apps/relay[-]pro([^A-Za-z0-9-]|$)'
 }
@@ -268,7 +271,7 @@ case "${1:-}" in
     cd "$(dirname "$0")/.."
     check_compose truenas "$TRUENAS_FILE"
     check_compose docker "$DOCKER_FILE"
-    for f in "$TRUENAS_FILE" "$DOCKER_FILE" README.md docs/*.md scripts/*.sh; do
+    for f in "$TRUENAS_FILE" "$DOCKER_FILE" "$BETA_FILE" README.md docs/*.md scripts/*.sh; do
       check_text "$f"
     done
     ;;

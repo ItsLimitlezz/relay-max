@@ -1,0 +1,88 @@
+# ghcr.io/itslimitlezz/relay-max:beta = the build the beta testers have (docs/INSTALL.md).
+#
+# It moves only by hand: Actions -> Beta -> Run workflow, with the commit of a build that is already published as
+# :sha-<short>. First the build is installed on GitHub's machine the way the guide says (image/test/beta-install.sh).
+# To take a bad beta back, run it again with the commit from before (the summary names it).
+#
+# GitHub has no graphics card, so that part is a question to the person: only yes when the complete simulation
+# (sim/README.md, SIM_GPU=1) has passed on a card with this very image.
+#
+# A pull request that changes the guide, the install file or their test: the install only, with :latest.
+name: Beta
+
+on:
+  pull_request:
+    branches: [main]
+    paths: [docs/INSTALL.md, deploy/docker/beta.compose.yaml, image/test/beta-install.sh, image/move-beta.sh, .github/workflows/beta.yml]
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: The commit of the build (its image is sha-<first 7 characters>)
+        required: true
+      tested_on_card:
+        description: The complete simulation passed on a graphics card with this image
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: beta-${{ github.ref }}
+
+jobs:
+  install:
+    name: Install it as the guide says
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - name: Which image
+        id: which
+        env:
+          COMMIT: ${{ inputs.commit }}
+        run: |
+          tag=latest
+          if [ -n "$COMMIT" ]; then
+            [[ "$COMMIT" =~ ^[0-9a-f]{7,40}$ ]] || { echo "::error::not a commit: 7 to 40 characters, 0-9 and a-f"; exit 1; }
+            tag="sha-${COMMIT:0:7}"
+          fi
+          echo "ref=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/relay-max:$tag" >> "$GITHUB_OUTPUT"
+      - name: Install, sign in, update, remove
+        env:
+          IMAGE: ${{ steps.which.outputs.ref }}
+        run: image/test/beta-install.sh "$IMAGE"
+
+  beta:
+    name: Move relay-max:beta
+    needs: install
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: write
+      actions: read
+    steps:
+      - name: Tested on a card?
+        if: ${{ !inputs.tested_on_card }}
+        run: |
+          echo "::error::Not moved: the complete simulation has to pass on a graphics card with this image first."
+          exit 1
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@594f3bf4285d9ea8dc53c9a0c9c4092420091003 # v4.4.0
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Move the tag
+        env:
+          COMMIT: ${{ inputs.commit }}
+          GH_TOKEN: ${{ github.token }}
+        run: image/move-beta.sh "ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/relay-max" "$COMMIT" | tee -a "$GITHUB_STEP_SUMMARY"
