@@ -1,0 +1,40 @@
+name: Something went wrong in the beta
+description: The picture, the sound, a platform, a page, the install.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **This page is public.** Please don't post passwords, stream keys, the setup code, a camera's details or your server's address.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you saw, and what you expected. The time helps too.
+    validations:
+      required: true
+  - type: input
+    id: build
+    attributes:
+      label: Build
+      description: From the bottom line of any page.
+      placeholder: build 1a2b3c4
+    validations:
+      required: true
+  - type: input
+    id: server
+    attributes:
+      label: Server
+      description: The processor, the memory and the graphics card, or "no card".
+    validations:
+      required: true
+  - type: input
+    id: camera
+    attributes:
+      label: Camera or phone
+      description: The app and its version, and the picture size, if it is about a camera.
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: The lines around that time from Settings › Health and logs, from both logs. Keys and addresses are masked there. Please read them once before you send them.
+      render: text

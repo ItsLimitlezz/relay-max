@@ -1,0 +1,58 @@
+# Relay Max, closed beta: the install file for a server of your own (x86-64 Linux, Docker with Compose v2).
+# Relay, Overlay and CTD OBS (headless: no screen) in one container, run from the browser.
+#
+# The guide, step by step: docs/INSTALL.md. In short, in a new folder with this file in it as compose.yaml:
+#   mkdir data && sudo chown 568:568 data
+#   docker compose up -d
+#   docker compose logs | grep -oE 'Setup code: +[A-Z0-9-]+' | tail -1
+#
+# For the project's own test install (loopback ports, never a real platform) use compose.yaml beside this file.
+
+name: relay-max
+
+services:
+  relay-max:
+    # The newest beta. It changes only when you pull it: docker compose pull && docker compose up -d
+    # To stay on one build, or to go back to one, put its tag here: relay-max:sha-<short>
+    image: ghcr.io/itslimitlezz/relay-max:beta
+    user: "568:568" # the image's own user: the data folder must belong to it
+    restart: unless-stopped
+    init: true
+    # The browsers inside (overlays in the picture, some platforms) need more than Docker's 64 MB.
+    shm_size: 2gb
+    # OBS gets up to 30 s to save and quit. With less than 60 s here Docker cuts it off.
+    stop_grace_period: 60s
+    # For a server with 16 GB of memory. Keep it a few GB under what your server has, and both lines the same.
+    mem_limit: 10g
+    memswap_limit: 10g
+    # An NVIDIA card for OBS to draw on (docs/INSTALL.md, "With an NVIDIA card"): take the # away from these two lines.
+    # devices:
+    #   - nvidia.com/gpu=all
+    ports:
+      # Docker opens these ports past a firewall like ufw: your whole network can reach them.
+      - "443:8443" # the web pages (HTTPS)
+      - "80:8080" # for the free certificate (Let's Encrypt), and to lead a browser to HTTPS
+      - "8890:8890/udp" # cameras and phones over SRT, encrypted
+      - "5000:5000/udp" # cameras that bond several networks (SRTLA: BELABOX, Moblin)
+      # Never add 1935 (RTMP), 4455 (obs-websocket) or 4860 (OBS's own page): they stay inside the container.
+    environment:
+      TZ: Etc/UTC # your time zone, for example America/New_York: the times of your shows
+      # The certificate. auto: a free one for your public address once 80 and 443 are forwarded to this server;
+      # until then the server's own, which the browser warns about. self-signed: always the server's own.
+      TLS_MODE: auto
+    volumes:
+      # Everything the server knows: users, keys, accounts, overlays, OBS's scenes, recordings. Back this folder up.
+      - type: bind
+        source: ./data
+        target: /data
+        bind:
+          create_host_path: false # a missing folder is an error: Docker would make it with the wrong owner
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
